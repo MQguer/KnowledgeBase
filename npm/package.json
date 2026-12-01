@@ -28,10 +28,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MQguer/----.git"
+    "url": "git+https://github.com/MQguer/KnowledgeBase.git"
   },
-  "homepage": "https://github.com/MQguer/----#readme",
+  "homepage": "https://github.com/MQguer/KnowledgeBase#readme",
   "bugs": {
-    "url": "https://github.com/MQguer/----/issues"
+    "url": "https://github.com/MQguer/KnowledgeBase/issues"
   }
 }
