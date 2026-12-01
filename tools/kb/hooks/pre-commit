@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Optional hook; source and knowledge data can live in separate directories.
+set -euo pipefail
+CODE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="${KB_ROOT:-$CODE_ROOT}"
+if [ ! -d "$ROOT/packs" ]; then
+  echo '请设置 KB_ROOT 指向知识目录。' >&2
+  exit 2
+fi
+"${PYTHON:-$CODE_ROOT/.venv/bin/python}" "$CODE_ROOT/tools/kb/kb.py" --root "$ROOT" lint --no-symbols "$@"

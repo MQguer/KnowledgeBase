@@ -1,0 +1,76 @@
+# @gagerain/knowledge-base-skill
+
+本地知识卡片工具与 Codex Skill：沉淀、检索、校验、人工评审、离线可视化、备份迁移。没有业务样本、测试数据、设计稿或常驻服务。
+
+## 快速安装
+
+需要 Node.js 18+、Python 3.9+（含 venv/pip）。
+
+```bash
+npx @gagerain/knowledge-base-skill install
+```
+
+安装到 `~/.codex/skills/knowledge-base`，并在 Skill 自己的 `.venv` 安装 PyYAML/jsonschema。首次准备 Python 依赖需要软件源；日常使用离线可用。npm 包没有第三方 Node 依赖，也没有 postinstall 脚本；只有显式 install 命令才写入 Skill 目录和安装 Python 依赖。
+
+已经通过 ZIP 安装过同名 Skill 时：
+
+```bash
+npx @gagerain/knowledge-base-skill install --update
+```
+
+--update 保留已有虚拟环境，更新工具与说明；不要把业务知识放进 Skill 安装目录。其他同名目录不会被强行覆盖。
+
+## 对话使用
+
+在 Codex 中使用 `$knowledge-base`：
+
+- “在当前项目的 .kb 初始化空知识库。”
+- “把刚才确认的结论沉淀为草稿，注明来源和适用范围。”
+- “查找与缓存有关的历史结论，并引用卡片。”
+- “打开知识库的可视化卡片页面。”
+- “为 draft 卡片生成评审页面。”
+- “备份知识库，保留评审历史。”
+
+如果当前会话尚未列出新 Skill，可给 Agent 安装目录内的 SKILL.md 路径。详细操作在 Skill 自带 references/usage.md 中。
+
+## 命令行使用
+
+无需全局安装也可重复使用 npx：
+
+```bash
+npx @gagerain/knowledge-base-skill --root ./knowledge init
+npx @gagerain/knowledge-base-skill --root ./knowledge doctor
+npx @gagerain/knowledge-base-skill --root ./knowledge view --open
+```
+
+常用时可装全局命令：
+
+```bash
+npm install -g @gagerain/knowledge-base-skill
+kb-skill --root ./knowledge search "关键词" --full
+kb-skill --root ./knowledge lint --no-symbols
+kb-skill --root ./knowledge review build --scope draft --no-symbols
+kb-skill --root ./knowledge bundle --out ./knowledge-backup.zip
+```
+
+知识目录与 npm/Skill 安装目录独立。init 不附带示例卡；默认搜索 active/stale，找草稿时加 --status all。可视化生成可双击打开的单文件 HTML，支持搜索、筛选、引用与历史查看。
+
+评审页面默认未评审，人填写并导出 review.json 后应用；工具不会因为检查通过自动批准草稿。
+
+## 配置
+
+- `CODEX_HOME`：自定义 Codex 目录，Skill 放其 skills/knowledge-base 下。
+- `KB_ROOT`：默认知识目录，也可从项目 .kb 自动定位。
+- `KB_SKILL_PYTHON`：指定 Python 可执行文件路径。
+- `install --target <目录>`：自定义 Skill 安装目录；运行时用 `--skill-dir <目录>`。
+- `install --skip-setup`：只安装文件；之后可运行 `kb-skill setup` 准备依赖。
+
+Windows 同样通过 npx/命令行使用，不要求 Bash。更换机器后重建 Python 环境，知识库通过 bundle 迁移。
+
+如果镜像 registry 尚未同步，可显式使用官方地址：
+
+```bash
+npx --registry=https://registry.npmjs.org @gagerain/knowledge-base-skill install
+```
+
+本包当前未附加开源许可证（UNLICENSED）。

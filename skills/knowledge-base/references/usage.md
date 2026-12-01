@@ -1,0 +1,62 @@
+# 安装与使用
+
+本 Skill 只有工具和通用模板，不包含业务数据、设计稿或历史测试材料。
+
+## 安装 Skill
+
+将 ZIP 中的 `knowledge-base/` 解压到 Codex 的 skills 目录（通常 `~/.codex/skills/`；自定义 CODEX_HOME 时在其 skills 下）。目录应直接包含 SKILL.md、scripts、references 和 assets，避免多嵌套一层。
+
+首次准备依赖：
+
+```bash
+python3 ~/.codex/skills/knowledge-base/scripts/kb.py setup
+```
+
+Python 3.9+；两个运行依赖为 PyYAML 和 jsonschema，只装在 Skill/.venv。setup 需要软件源；离线环境可通过 PIP_NO_INDEX 与 PIP_FIND_LINKS 提供本地 wheel。Windows 使用 `python` 和实际安装路径，无需 Bash、Node 或 macOS 应用。迁移 Skill 时不复制 .venv，重跑 setup。
+
+可显式使用 `$knowledge-base`，例如“用 $knowledge-base 在当前项目初始化知识库”。若当前会话尚未列出新安装的 Skill，可提供 SKILL.md 的路径让 Agent 读取；无需修改其他客户端的全局配置。
+
+## 新建独立知识目录
+
+```bash
+# 后续示例先设置到本机实际入口；这个变量只是少写路径
+ENTRY="$HOME/.codex/skills/knowledge-base/scripts/kb.py"
+python3 "$ENTRY" --root /path/to/project/.kb init --pack general
+python3 "$ENTRY" --root /path/to/project/.kb doctor
+```
+
+init 不生成任何示例卡；既有配置/卡片不覆盖。默认包 general，ID 前缀 general。需要其他包可 `init --pack engineering --prefix eng`。未传 root 时会查找当前或上级知识目录/.kb；只有 init 可以在未找到时创建当前目录/.kb。KB_ROOT 也可指向独立知识目录。
+
+知识目录只需 core/schema、core/lint、packs、events；不用复制工具代码。已有兼容的知识目录可以直接 --root 使用，不需再 init。
+
+## 常用命令
+
+```bash
+python3 "$ENTRY" --root /path/to/kb search "缓存" --full
+python3 "$ENTRY" --root /path/to/kb search "缓存" --status all --limit 20
+python3 "$ENTRY" --root /path/to/kb draft /path/to/card.json
+python3 "$ENTRY" --root /path/to/kb lint --no-symbols
+python3 "$ENTRY" --root /path/to/kb index --no-symbols
+python3 "$ENTRY" --root /path/to/kb view --open
+python3 "$ENTRY" --root /path/to/kb review build --scope draft --no-symbols
+```
+
+search 是关键词检索，不需要向量模型或联网。默认 active/stale；--full 返回正文、引用和证据，--product 可过滤适用产品，--type 限制类型，--status all 包含草稿。新库或未评审草稿在默认搜索中不会出现。
+
+## 备份迁移
+
+```bash
+python3 "$ENTRY" --root /path/to/kb bundle --out /path/to/knowledge-backup.zip
+```
+
+解压到新位置，使用该机器的 Skill 入口 `--root <新目录> doctor`，然后 index/lint/view。事件保留在包中；已激活状态依赖人工评审事件，不能只搬 Markdown。
+
+不携带本机 repos.local.yaml、虚拟环境、缓存、旧生成页面和原生应用。未应用的评审会话属于生成物，迁移后重新生成；已应用的结论在卡片与事件中保留。不要解压覆盖另一套含同 ID 的知识库，先比较内容。
+
+bundle 是当前知识目录的本地备份，不按 acl 脱敏；restricted 内容也会保留。对外分享请另选允许分发的卡片，而不是直接转发整个备份。
+
+## 工具开发者
+
+Skill 运行代码由原 CLI 和查看器在构建时复制，只有一个维护源；分发包自包含，不依赖原源码路径。知识库数据与 Skill 分离，升级 Skill 不会移动或覆盖知识库。
+
+通用 Python 入口可用于支持本地 Skill 的其他 Agent。当前安装和验证面向 Codex；没有自动配置 Claude Code/JoyCode 或验证其客户端转换链路。

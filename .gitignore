@@ -1,0 +1,27 @@
+# Local-only designs, history, business data and build outputs
+/_local/
+
+# Local runtime and indexes (keep their standard locations)
+.venv/
+.venv-pack/
+.codegraph/
+.changes/
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+
+# Local data and machine/account configuration
+/.kb/
+repos.local.yaml
+.npmrc
+.env
+.env.*
+!.env.example
+
+# Backward-compatible output paths
+/generated/
+packs/*/generated/
+tools/card-viewer/packaging/.cache/
+tools/card-viewer/packaging/build/
+tools/card-viewer/packaging/dist/

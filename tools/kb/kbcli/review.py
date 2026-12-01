@@ -1,0 +1,471 @@
+# -*- coding: utf-8 -*-
+"""kb review build / apply：生成静态评审页，应用 review.json。"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import subprocess
+
+from . import events as ev
+from . import index as kb_index
+from . import lint as kb_lint
+from . import loader
+from . import overlay as kb_overlay
+from . import ops as kb_ops
+from .markdown import render_md
+
+SCHEMA_VERSION = '1.0.0'
+CHECK_KEYS = ['evidence', 'sections', 'refs', 'scope', 'forbiddenPatterns']
+
+
+def _session_id():
+    now = datetime.datetime.now()
+    h = hashlib.sha1(now.isoformat().encode()).hexdigest()[:8]
+    return now.strftime('%Y%m%d%H%M%S') + '-' + h
+
+
+def _snapshot_path(root, card_id, project=None):
+    return os.path.join(root, 'generated', 'snapshots', ((project + '__') if project else '') + card_id.replace('/', '__') + '.md')
+
+
+def _write_snapshot(root, card_id, text, project=None):
+    p = _snapshot_path(root, card_id, project)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8') as f:
+        f.write(text)
+
+
+def _card_diff(root, card_id, rel, project=None):
+    cur = loader.read_text(os.path.join(root, rel))
+    # 1) Git 历史
+    try:
+        r = subprocess.run(['git', '-C', root, 'show', 'HEAD:./' + rel], capture_output=True, text=True, timeout=8)
+        if r.returncode == 0:
+            text = '\n'.join(_simple_diff(r.stdout.splitlines(), cur.splitlines()))
+            return {'mode': 'git', 'text': text or '（无文本差异）'}
+    except Exception:
+        pass
+    # 2) 上次评审快照
+    snap = _snapshot_path(root, card_id, project)
+    if os.path.exists(snap):
+        old = loader.read_text(snap)
+        text = '\n'.join(_simple_diff(old.splitlines(), cur.splitlines()))
+        return {'mode': 'snapshot', 'text': text or '（与上次评审无差异）'}
+    # 3) 无历史
+    return {'mode': 'new', 'text': '（新增卡片，无历史版本）'}
+
+
+def _simple_diff(a, b, limit=400):
+    import difflib
+    diff = list(difflib.unified_diff(a, b, fromfile='HEAD', tofile='working', lineterm=''))
+    if len(diff) > limit:
+        diff = diff[:limit] + ['...（已截断）']
+    return diff
+
+
+def _checks_for(issues):
+    def has(prefixes):
+        return any(i.rule.startswith(tuple(prefixes)) and i.severity == 'error' for i in issues)
+    return {
+        'evidence': not has(['KB-EVD']),
+        'sections': not has(['KB-BODY-001']),
+        'refs': not has(['KB-REF']),
+        'scope': not has(['KB-VOC', 'KB-STR', 'KB-SIZE']),
+        'forbiddenPatterns': not has(['KB-BODY-002']),
+    }
+
+
+def _select(cards, scope, root, changed=None, repos=None):
+    if scope in ('draft', 'stale', 'active', 'deprecated', 'archived'):
+        return [c for c in cards if c.status == scope]
+    if scope == 'all':
+        return list(cards)
+    if scope.startswith('card:'):
+        cid = scope[5:]
+        return [c for c in cards if c.id == cid]
+    if scope == 'queue':
+        import glob as _glob
+        ids = set()
+        for qp in _glob.glob(os.path.join(root, 'packs', '*', 'generated', 'queue.yaml')):
+            try:
+                import yaml as _yaml
+                data = _yaml.safe_load(loader.read_text(qp)) or {}
+                for item in (data.get('queue') or []):
+                    ids.add(item.get('cardId'))
+            except Exception:
+                pass
+        return [c for c in cards if c.id in ids]
+    if scope == 'changed':
+        hits = kb_index.audit_changed(root, cards, changed, repos=repos)
+        if hits is None:
+            return []
+        ids = {h['cardId'] for h in hits}
+        return [c for c in cards if c.id in ids]
+    raise SystemExit('未知 scope: %s（draft/stale/active/all/changed/card:<id>）' % scope)
+
+
+def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None, legacy_patches=False, include_restricted=False):
+    cards, errors = loader.load_cards(root)
+    resolved, ov_meta = kb_overlay.resolve_cards(root, cards, project, legacy_patches)
+    issues = kb_lint.run_lint(root, cards, symbols=symbols, check_index=use_index, project=project, legacy_patches=legacy_patches)
+    by_card = {}
+    for i in issues:
+        by_card.setdefault(i.card, []).append(i.as_dict())
+    selected = _select(resolved, scope, root, repos=(symbols.repos if symbols else loader.repo_mapping(root)))
+    selected = [c for c in selected if include_restricted or c.fm.get('acl') != 'restricted']
+    session = _session_id()
+    base = out_dir or os.path.join(root, 'generated', 'review', session)
+    os.makedirs(base, exist_ok=True)
+    items = []
+    for c in selected:
+        items.append({
+            'cardId': c.id,
+            'type': c.type,
+            'title': c.fm.get('title'),
+            'domain': c.fm.get('domain'),
+            'module': c.fm.get('module'),
+            'status': c.status,
+            'owner': c.fm.get('owner'),
+            'summary': c.fm.get('summary'),
+            'scope': c.fm.get('scope') or {},
+            'path': c.rel,
+            'revision': c.fm.get('revision'),
+            'baseContentHash': c.content_hash,
+            'baseRevision': c.fm.get('revision'),
+            'sourceHash': loader.source_hash(c.path),
+            'acl': c.fm.get('acl'),
+            'bodyHtml': render_md(c.body),
+            'issues': by_card.get(c.id, []),
+            'checks': _checks_for([i for i in issues if i.card == c.id]),
+            'diff': _card_diff(root, c.id, c.rel, c.project),
+            'overrides': (ov_meta.get('overrides') or {}).get(c.id),
+            'patchedBy': (ov_meta.get('patchedBy') or {}).get(c.id, []),
+            'patchApplied': bool((ov_meta.get('patchedBy') or {}).get(c.id)),
+            'refs': c.code_refs,
+            'evidence': c.evidence_items,
+            'relations': c.relations,
+        })
+    data = {
+        'meta': {
+            'sessionId': session,
+            'scope': scope,
+            'project': project,
+            'generatedAt': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+            'cards': len(items),
+            'errors': len(errors),
+            'lint': kb_lint.summarize(issues),
+            'schemaVersion': SCHEMA_VERSION,
+        },
+        'items': items,
+        'lintAll': [i.as_dict() for i in issues],
+    }
+    template = {
+        'schemaVersion': SCHEMA_VERSION,
+        'sessionId': session,
+        'generator': {'name': 'kb', 'version': '0.2.0'},
+        'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
+        'items': [{'cardId': it['cardId'], 'action': None,
+                   'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
+                   'checks': it['checks'], 'comment': ''} for it in items],
+    }
+    manifest = {'sessionId': session, 'scope': scope, 'cards': len(items),
+                'generatedAt': data['meta']['generatedAt'], 'lint': data['meta']['lint'],
+                'parseErrors': errors, 'project': project, 'legacyPatches': legacy_patches,
+                'items': [{k: it[k] for k in ('cardId', 'baseRevision', 'baseContentHash', 'sourceHash', 'path', 'patchApplied')} for it in items]}
+    with open(os.path.join(base, 'data.json'), 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1, default=str)
+    with open(os.path.join(base, 'review.template.json'), 'w', encoding='utf-8') as f:
+        json.dump(template, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(base, 'manifest.json'), 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=1)
+    html_doc = PAGE.replace('__DATA__', json.dumps(data, ensure_ascii=False, default=str).replace('<', chr(92) + 'u003c'))
+    html_path = os.path.join(base, 'index.html')
+    with open(html_path, 'w', encoding='utf-8') as f:
+        f.write(html_doc)
+    return html_path, base, data
+
+
+def _normalize_dates(obj):
+    if isinstance(obj, dict):
+        return {k: _normalize_dates(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_normalize_dates(v) for v in obj]
+    if isinstance(obj, (datetime.date, datetime.datetime)):
+        return obj.isoformat()
+    return obj
+
+
+def _authorized(card, erp):
+    return erp and (erp == card.fm.get('owner') or erp in (card.fm.get('reviewers') or []))
+
+
+def apply(root, review_path, dry_run=False):
+    try:
+        with open(review_path, encoding='utf-8') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise SystemExit('review.json 不存在: %s' % review_path)
+    except Exception as e:
+        raise SystemExit('review.json 解析失败: %s' % e)
+    if str(data.get('schemaVersion')) != SCHEMA_VERSION:
+        raise SystemExit('review.json schemaVersion 不匹配: %s' % data.get('schemaVersion'))
+    session = data.get('sessionId', '')
+    if not re.fullmatch(r'[0-9]{14}-[a-f0-9]{8}', str(session)):
+        raise SystemExit('评审会话不存在，请重新 review build')
+    manifest_path = os.path.join(root, 'generated', 'review', session, 'manifest.json')
+    if not os.path.exists(manifest_path):
+        raise SystemExit('评审会话不存在，请重新 review build')
+    with open(manifest_path, encoding='utf-8') as f:
+        manifest = json.load(f)
+    if manifest.get('sessionId') != session or 'items' not in manifest:
+        raise SystemExit('评审基线不完整，请重新 review build')
+    baselines = {i['cardId']: i for i in manifest['items']}
+    reviewers = data.get('reviewers') or []
+    erp = (reviewers[0] or {}).get('erp') if reviewers else ''
+    cards, parse_errors = loader.load_cards(root)
+    if parse_errors:
+        raise SystemExit('卡片解析失败，请先 lint')
+    cards, ov_meta = kb_overlay.resolve_cards(root, cards, manifest.get('project'), manifest.get('legacyPatches', False))
+    if any(i.get('severity', 'error') == 'error' for i in ov_meta['issues']):
+        raise SystemExit('项目覆盖存在冲突，请先 lint --project 并修复')
+    if len({c.id for c in cards}) != len(cards):
+        raise SystemExit('存在重复卡片 id，请先 lint')
+    current_issues = kb_lint.run_lint(root, cards)
+    by_id = {c.id: c for c in cards}
+    aliases = {}
+    for c in cards:
+        for a in (c.fm.get('aliases') or []):
+            aliases[a] = c.id
+    report = {'applied': 0, 'conflict': 0, 'invalid': 0, 'unauthorized': 0, 'notFound': 0, 'details': []}
+    touched, seen = False, set()
+    for item in data.get('items') or []:
+        cid = item.get('cardId')
+        real = by_id.get(cid) or by_id.get(aliases.get(cid))
+        action = item.get('action')
+        if cid in seen:
+            report['invalid'] += 1
+            report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': '重复评审条目'})
+            continue
+        seen.add(cid)
+        if not real:
+            report['notFound'] += 1
+            report['details'].append({'cardId': cid, 'result': 'notFound'})
+            continue
+        if not erp or not _authorized(real, erp):
+            report['unauthorized'] += 1
+            report['details'].append({'cardId': cid, 'result': 'unauthorized', 'reviewer': erp})
+            continue
+        baseline = baselines.get(cid)
+        current_baseline = (real.fm.get('revision'), real.content_hash)
+        submitted = (item.get('baseRevision'), item.get('baseContentHash'))
+        expected = (baseline.get('baseRevision'), baseline.get('baseContentHash')) if baseline else None
+        if not baseline or submitted != current_baseline or submitted != expected or baseline.get('sourceHash') != loader.source_hash(real.path):
+            report['conflict'] += 1
+            report['details'].append({'cardId': cid, 'result': 'conflict', 'reason': 'revision/内容/会话基线不一致，请重新生成评审页'})
+            continue
+        if action not in ('approve', 'needsChange', 'reject'):
+            report['invalid'] += 1
+            report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': 'action 非法或为空'})
+            continue
+        if real.status not in ('draft', 'stale', 'active') or baseline.get('patchApplied'):
+            report['invalid'] += 1
+            report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': '当前状态或旧 patch 预览不支持评审回写'})
+            continue
+        blocked = any(i.severity == 'error' and i.card == real.id for i in current_issues)
+        checks_ok = all((item.get('checks') or {}).get(k) is True for k in CHECK_KEYS)
+        if action == 'approve' and (blocked or not checks_ok):
+            report['invalid'] += 1
+            report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': 'approve 需要本地校验及人工 checks 全部通过'})
+            continue
+        if action in ('needsChange', 'reject') and not (item.get('comment') or '').strip():
+            report['invalid'] += 1
+            report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': '%s 必须填写 comment' % action})
+            continue
+        fm = _normalize_dates(json.loads(json.dumps(real.fm, default=str)))
+        body = real.body
+        before_status = real.status
+        today = datetime.date.today().isoformat()
+        fb = {'at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+              'by': erp, 'action': action, 'comment': (item.get('comment') or '').strip(),
+              'sessionId': data.get('sessionId')}
+        fm.setdefault('reviewFeedback', []).append(fb)
+        if action == 'approve':
+            if before_status != 'active':
+                kb_ops.validate_transition(before_status, 'active')
+            fm['status'] = 'active'
+            fm['lastReviewedAt'] = today
+            fm['lastReviewedBy'] = erp
+            fm['reviewers'] = sorted(set((fm.get('reviewers') or []) + [erp]))
+        elif action == 'reject':
+            if before_status == 'draft':
+                kb_ops.validate_transition(before_status, 'archived')
+                fm['status'] = 'archived'
+                fm['deletedAt'] = today
+            else:
+                report['details'].append({'cardId': cid, 'result': 'needsManualAction',
+                                          'reason': '生效或待复审卡不自动降级，请人工 transition'})
+        if dry_run:
+            report['applied'] += 1
+            report['details'].append({'cardId': cid, 'result': 'dry-run', 'action': action})
+            continue
+        fm['revision'] = real.fm.get('revision', 1) + 1
+        new_text = loader.dump_card(fm, body)
+        with open(real.path, 'w', encoding='utf-8') as f:
+            f.write(new_text)
+        _write_snapshot(root, real.id, new_text, real.project)
+        new_fm, new_body, _ = loader.parse_card(real.path)
+        new_hash = loader.canonical_hash(new_fm, new_body)
+        by_id[real.id] = loader.Card(root, real.path, new_fm, new_body)
+        touched = True
+        if action == 'approve':
+            ev.append_event(root, ev.make_event(root, real, 'transition', before_status, 'active', erp,
+                                                '评审通过', 'review:' + str(data.get('sessionId')),
+                                                before_hash=real.content_hash, after_hash=new_hash))
+            ev.append_event(root, ev.make_event(root, real, 'reviewed', 'active', 'active', erp,
+                                                '评审通过', 'review:' + str(data.get('sessionId')),
+                                                before_hash=new_hash, after_hash=new_hash, result='approve'))
+        elif action == 'needsChange':
+            ev.append_event(root, ev.make_event(root, real, 'reviewed', before_status, before_status, erp,
+                                                '评审要求修改', 'review:' + str(data.get('sessionId')),
+                                                before_hash=real.content_hash, after_hash=new_hash, result='needsChange'))
+        else:
+            aft = fm.get('status')
+            ev.append_event(root, ev.make_event(root, real, 'reviewed', before_status, aft, erp,
+                                                '评审拒绝', 'review:' + str(data.get('sessionId')),
+                                                before_hash=real.content_hash, after_hash=new_hash, result='reject'))
+        report['applied'] += 1
+        report['details'].append({'cardId': cid, 'result': 'applied', 'action': action})
+    if touched and not dry_run:
+        cards2, _ = loader.load_cards(root)
+        resolved, meta = kb_overlay.resolve_cards(root, cards2)
+        kb_index.build_index(root, resolved, overlay_meta=meta)
+    return report
+
+
+PAGE = r'''<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>知识基座 · 评审</title>
+<style>
+:root{--bg:#f7f8fa;--panel:#fff;--line:#e5e7eb;--text:#1f2328;--muted:#6b7280;--brand:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--chip:#eef2ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--panel:#161a21;--line:#2a2f3a;--text:#e6e8eb;--muted:#9aa4b2;--brand:#60a5fa;--chip:#1e2a44}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:9;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:16px;margin:0}
+.stats{display:flex;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.stats b{color:var(--text)}
+input,textarea,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.layout{display:grid;grid-template-columns:280px 340px 1fr;height:calc(100vh - 56px)}
+aside{padding:10px;overflow:auto;border-right:1px solid var(--line);background:var(--panel)}
+.list{overflow:auto;border-right:1px solid var(--line);background:var(--panel)}
+main{overflow:auto;padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:3px 9px;font-size:12px;cursor:pointer}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.card{padding:9px 11px;border-bottom:1px solid var(--line);cursor:pointer}.card.sel{background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.card .t{font-weight:600}.card .id{font-size:11px;color:var(--muted);word-break:break-all}
+.badge{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:4px;color:var(--muted)}
+.badge.err{color:var(--bad);border-color:var(--bad)}.badge.warn{color:var(--warn);border-color:var(--warn)}
+h2{margin:0 0 2px;font-size:19px}.sub{color:var(--muted);font-size:12px;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}th,td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+th{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+pre.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;overflow:auto;font-size:12px}
+pre.diff{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;overflow:auto;font-size:12px;max-height:320px}
+.reviewbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);margin-top:12px}
+.reviewbox label{display:block;margin:4px 0}.reviewbox .row{display:flex;gap:14px;flex-wrap:wrap}
+.checks{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0}
+.actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;cursor:pointer}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.muted{color:var(--muted);font-size:12px}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:none}
+</style></head><body>
+<header>
+  <h1>知识基座 · 评审</h1>
+  <div class="stats" id="stats"></div>
+  <span class="muted">评审人 ERP：</span><input id="reviewer" placeholder="erp（必填）" size="16">
+  <button class="primary" id="export">导出 review.json</button>
+  <button id="copy">复制评审摘要</button>
+</header>
+<div class="layout">
+  <aside id="filters"></aside>
+  <div class="list" id="list"></div>
+  <main id="detail"></main>
+</div>
+<div id="toast"></div>
+<script id="kb-data" type="application/json">__DATA__</script>
+<script>
+const DATA=JSON.parse(document.getElementById('kb-data').textContent);
+const CHECKS=['evidence','sections','refs','scope','forbiddenPatterns'];
+const state={sel:null,f:{type:new Set(),status:new Set(),err:new Set()},form:{}};
+function el(t,a,...k){const e=document.createElement(t);for(const [x,v] of Object.entries(a||{})){if(x==='class')e.className=v;else if(x==='html')e.innerHTML=v;else if(x==='checked'||x==='disabled')e[x]=!!v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k){if(c==null)continue;e.appendChild(typeof c==='string'?document.createTextNode(c):c)}return e}
+function badge(t,c){return el('span',{class:'badge '+(c||'')},t)}
+function initForm(){for(const it of DATA.items){state.form[it.cardId]={action:null,checks:{...it.checks},comment:''}}}
+function renderStats(){const m=DATA.meta,s=document.getElementById('stats');s.innerHTML='';
+  for(const [k,v] of [['会话',m.sessionId],['范围',m.scope],['卡片',m.cards],['Lint 错误',m.lint.errors],['Lint 警告',m.lint.warnings],['生成',m.generatedAt.replace('T',' ')]]) s.appendChild(el('span',{},k+' ',el('b',{},String(v))));
+}
+function renderFilters(){const f=document.getElementById('filters');f.innerHTML='';
+  const mk=(title,vals,set)=>{const box=el('div',{class:'facet'},el('h3',{style:'font-size:12px;color:var(--muted)'},title));const cs=el('div',{class:'chips'});
+    for(const v of vals){const on=set.has(v);cs.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?set.delete(v):set.add(v);renderFilters();renderList()}},v))}box.appendChild(cs);f.appendChild(box)};
+  const types=[...new Set(DATA.items.map(i=>i.type))],st=[...new Set(DATA.items.map(i=>i.status))];
+  mk('类型',types,state.f.type);mk('状态',st,state.f.status);
+  const er=el('div',{class:'chips'});['有错误','无错误'].forEach((lab,idx)=>{const on=state.f.err.has(idx);er.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?state.f.err.delete(idx):state.f.err.add(idx);renderFilters();renderList()}},lab))});
+  f.appendChild(el('div',{},el('h3',{style:'font-size:12px;color:var(--muted)'},'Lint'),er));
+}
+function match(i){if(state.f.type.size&&!state.f.type.has(i.type))return false;if(state.f.status.size&&!state.f.status.has(i.status))return false;
+  if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.has(0)&&!has)return false;if(state.f.err.has(1)&&has)return false}return true}
+function renderList(){const list=document.getElementById('list');list.innerHTML='';
+  const items=DATA.items.filter(match);
+  for(const i of items){const errs=i.issues.filter(x=>x.severity==='error').length;
+    list.appendChild(el('div',{class:'card'+(state.sel===i.cardId?' sel':''),onclick:()=>select(i.cardId)},
+      el('div',{class:'t'},i.title),el('div',{class:'id'},i.cardId),
+      el('div',{},badge(i.type),badge(i.status),errs?badge('错误 '+errs,'err'):badge('无错误'))))}
+  if(!items.length)list.appendChild(el('p',{class:'muted',style:'padding:12px'},'无匹配项'));
+}
+function select(id){state.sel=id;renderList();renderDetail()}
+function renderDetail(){const d=document.getElementById('detail');const it=DATA.items.find(x=>x.cardId===state.sel);
+  if(!it){d.innerHTML='<p class="muted">从左侧选择一张卡片</p>';return}
+  const form=state.form[it.cardId];d.innerHTML='';
+  d.appendChild(el('h2',{},it.title));d.appendChild(el('div',{class:'sub'},it.cardId+'　'+it.path));
+  d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision)));
+  const kw=el('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0'});
+  for(const [k,v] of [['域/模块',(it.domain||'')+' / '+(it.module||'')],['负责人',it.owner],['摘要',it.summary]]) kw.appendChild(el('div',{style:'border:1px solid var(--line);border-radius:8px;padding:6px 8px'},el('div',{style:'font-size:11px;color:var(--muted)'},k),el('div',{},v||'—')));
+  d.appendChild(kw);
+  if(it.acl==='restricted')d.appendChild(el('p',{style:'color:var(--bad)'},'受限内容：仅在本地评审，请勿分发页面'));
+  d.appendChild(el('h3',{},'范围、引用与证据'),el('pre',{class:'code'},JSON.stringify({scope:it.scope,refs:it.refs,evidence:it.evidence,relations:it.relations},null,2)));
+  if(it.issues.length){const t=el('table',{},el('thead',{},el('tr',{},el('th',{},'级别'),el('th',{},'规则'),el('th',{},'说明'))),el('tbody',{},...it.issues.map(x=>el('tr',{},el('td',{},x.severity),el('td',{},x.rule),el('td',{},x.message)))));
+    d.appendChild(el('h3',{},'Lint 结果'),t)} else d.appendChild(el('h3',{},'Lint 结果'),el('p',{class:'muted'},'无问题'));
+  d.appendChild(el('h3',{},'正文'));d.appendChild(el('div',{html:it.bodyHtml}));
+  d.appendChild(el('h3',{},'变更对比'));d.appendChild(el('pre',{class:'diff'},it.diff.text));
+  const box=el('div',{class:'reviewbox'});
+  box.appendChild(el('div',{class:'row'},el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='approve',onchange:()=>{form.action='approve';renderDetail()}}),' 通过（approve）'),
+    el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='needsChange',onchange:()=>{form.action='needsChange';renderDetail()}}),' 需修改（needsChange）'),
+    el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='reject',onchange:()=>{form.action='reject';renderDetail()}}),' 拒绝（reject）')));
+  const cks=el('div',{class:'checks'});
+  for(const k of CHECKS){const cb=el('input',{type:'checkbox'});cb.checked=!!form.checks[k];cb.addEventListener('change',()=>{form.checks[k]=cb.checked;renderDetail()});
+    cks.appendChild(el('label',{},cb,' '+k))}
+  box.appendChild(el('div',{},'检查项（approve 需全选）',cks));
+  const ta=el('textarea',{rows:'3',style:'width:100%',placeholder:'needsChange / reject 必须填写说明'},form.comment);ta.addEventListener('input',()=>{form.comment=ta.value});
+  box.appendChild(el('div',{},'评审意见',ta));
+  const allOk=CHECKS.every(k=>form.checks[k]);const can=form.action==='approve'?allOk:!!form.action&&!!(form.comment||'').trim();
+  box.appendChild(el('div',{class:'actions'},el('button',{class:'primary',disabled:!can,onclick:()=>{toast('已记录到表单；点击右上角导出 review.json');}},can?'已填写':'请补齐检查项/意见'),
+    el('button',{onclick:()=>{document.getElementById('export').click()}},'导出 review.json')));
+  d.appendChild(box);
+}
+function collect(){const erp=document.getElementById('reviewer').value.trim();
+  const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment}});
+  return {schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.2.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+function download(){const erp=document.getElementById('reviewer').value.trim();if(!erp){alert('请先填写评审人 ERP');return}
+  const obj=collect();if(!obj.items.length){alert('请先明确填写至少一张卡的评审结论');return}
+  if(obj.items.some(i=>i.action==='approve'?!CHECKS.every(k=>i.checks[k]):!i.comment.trim())){alert('请补齐检查项或修改意见');return}
+  const blob=new Blob([JSON.stringify(obj,null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='review.json';a.click();URL.revokeObjectURL(a.href);toast('已导出 review.json，请执行 kb review apply')}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+document.getElementById('export').addEventListener('click',download);
+document.getElementById('copy').addEventListener('click',async()=>{const erp=document.getElementById('reviewer').value.trim();
+  const lines=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return it.cardId+' '+f.action+(f.comment?'（'+f.comment+'）':'')});
+  const txt='评审人 '+erp+'\n'+lines.join('\n');try{await navigator.clipboard.writeText(txt);toast('已复制')}catch(e){alert(txt)}});
+initForm();renderStats();renderFilters();renderList();
+</script></body></html>
+'''.replace('__SV__', SCHEMA_VERSION)

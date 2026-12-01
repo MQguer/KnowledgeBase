@@ -1,0 +1,6 @@
+interface:
+  display_name: "知识基座"
+  short_description: "沉淀与检索知识卡片，支持本地校验、人工评审、离线可视化及备份迁移"
+  default_prompt: "使用 $knowledge-base 帮我沉淀或查找知识，并按需要生成可视化卡片页面。"
+policy:
+  allow_implicit_invocation: true

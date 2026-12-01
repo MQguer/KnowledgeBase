@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Verify the distributed skill in a fresh directory, without business samples."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SkillPackageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='kb-skill-test-')
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        builder = ROOT / 'tools/package_skill.py'
+        self.assertTrue(builder.exists(), 'Missing distributable knowledge-base skill builder')
+        result = subprocess.run([sys.executable, str(builder), '--out', str(self.base / 'dist')], capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        with zipfile.ZipFile(self.base / 'dist/knowledge-base.skill.zip') as z:
+            z.extractall(self.base / 'unpacked')
+        self.skill = self.base / 'unpacked/knowledge-base'
+        self.entry = self.skill / 'scripts/kb.py'
+        self.data = self.base / 'knowledge with spaces'
+
+    def run_kb(self, *args, expect=0, root=True, cwd=None):
+        command = [sys.executable, str(self.entry)]
+        if root:
+            command += ['--root', str(self.data)]
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1'); env.pop('KB_ROOT', None)
+        r = subprocess.run(command + list(args), capture_output=True, text=True, env=env, cwd=cwd or self.base)
+        self.assertEqual(expect, r.returncode, r.stdout + r.stderr)
+        return r
+
+    def init(self):
+        self.run_kb('init', '--pack', 'general')
+
+    def draft(self):
+        self.init()
+        payload = {'id': 'general/design/cache/lru', 'type': 'decision', 'title': '采用 LRU 缓存淘汰策略',
+                   'summary': '缓存满时优先淘汰最近最少使用的条目。', 'owner': 'tester',
+                   'refs': {'codeRefs': []}, 'evidence': {'items': [{'kind': 'doc', 'ref': 'fixture-note', 'status': 'valid'}]},
+                   'body': '## 背景\n缓存容量有限。\n## 备选方案\nLRU 或 FIFO。\n## 取舍\n选择 LRU。\n## 后续影响\n维护访问顺序。\n'}
+        self.payload = self.base / 'card.json'; self.payload.write_text(json.dumps(payload, ensure_ascii=False))
+        self.run_kb('draft', str(self.payload))
+
+    def test_distribution_is_minimal_and_self_contained(self):
+        names = [str(p.relative_to(self.skill)) for p in self.skill.rglob('*') if p.is_file()]
+        self.assertIn('SKILL.md', names)
+        self.assertIn('scripts/runtime/tools/card-viewer/build.py', names)
+        self.assertIn('scripts/runtime/tools/kb/kbcli/review.py', names)
+        for name in names:
+            self.assertFalse(set(Path(name).parts) & {'packs', 'events', 'generated', 'dist', '__pycache__', '.venv'})
+            self.assertNotIn('design-v1.0', name)
+            self.assertFalse(name.endswith(('selftest.py', 'regression.py', '.app', '.dmg')))
+            if Path(name).suffix in ('.py', '.md', '.yaml', '.txt'):
+                text = (self.skill / name).read_text()
+                self.assertNotIn(__import__('getpass').getuser(), text)
+
+    def test_init_is_empty_and_does_not_replace_existing_data(self):
+        self.init()
+        self.assertFalse(list(self.data.glob('packs/*/cards/**/*.md')))
+        pack = self.data / 'packs/general/pack.yaml'
+        pack.write_text(pack.read_text() + '\n# local note\n')
+        before = pack.read_bytes()
+        self.init()
+        self.assertEqual(before, pack.read_bytes())
+        self.run_kb('doctor')
+        self.run_kb('index', '--no-symbols')
+        self.run_kb('lint', '--index', '--no-symbols')
+
+    def test_draft_search_review_and_visualization(self):
+        self.draft()
+        self.run_kb('lint', '--no-symbols')
+        self.assertEqual([], json.loads(self.run_kb('search', 'LRU').stdout)['items'])
+        found = json.loads(self.run_kb('search', 'LRU', '--status', 'all', '--full').stdout)
+        self.assertEqual(1, len(found['items']))
+        self.assertIn('缓存容量有限', found['items'][0]['body'])
+        self.run_kb('review', 'build', '--scope', 'draft', '--no-symbols')
+        template = next(self.data.glob('generated/review/*/review.template.json'))
+        p = json.loads(template.read_text()); p['reviewers'] = [{'erp': 'tester'}]
+        p['items'][0]['action'] = 'approve'
+        p['items'][0]['checks'] = dict.fromkeys(p['items'][0]['checks'], True)
+        payload = self.base / 'review.json'; payload.write_text(json.dumps(p))
+        self.run_kb('review', 'apply', str(payload), '--dry-run')
+        self.run_kb('review', 'apply', str(payload))
+        self.run_kb('review', 'apply', str(payload), expect=1)
+        self.assertEqual('active', json.loads(self.run_kb('search', 'LRU').stdout)['items'][0]['status'])
+        self.run_kb('view')
+        data = json.loads((self.data / 'generated/viewer/data.json').read_text())
+        self.assertEqual(1, len(data['cards']))
+        self.assertTrue(data['cards'][0]['history']['events'])
+        self.assertIn('LRU', (self.data / 'generated/viewer/index.html').read_text())
+        self.run_kb('lint', '--index', '--no-symbols')
+
+    def test_draft_does_not_overwrite_or_activate(self):
+        self.draft()
+        original = next(self.data.glob('packs/*/cards/**/*.md')).read_bytes()
+        self.run_kb('draft', str(self.payload), expect=1)
+        self.assertEqual(original, next(self.data.glob('packs/*/cards/**/*.md')).read_bytes())
+        p = json.loads(self.payload.read_text()); p['status'] = 'active'; self.payload.write_text(json.dumps(p))
+        self.run_kb('draft', str(self.payload), expect=1)
+
+    def test_search_is_read_only_and_backup_retains_events(self):
+        self.draft()
+        self.run_kb('search', 'LRU', '--status', 'all')
+        self.assertFalse(list(self.data.glob('events/usage/*.jsonl')))
+        (self.data / 'repos.local.yaml').write_text('repos: {private: /private/only-local}')
+        backup = self.base / 'backup.zip'
+        self.run_kb('bundle', '--out', str(backup))
+        with zipfile.ZipFile(backup) as z:
+            self.assertNotIn('repos.local.yaml', z.namelist())
+            self.assertTrue(any(n.startswith('packs/general/cards/') for n in z.namelist()))
+            z.extractall(self.base / 'migrated')
+        self.data = self.base / 'migrated'
+        self.run_kb('lint', '--no-symbols')
+
+    def test_root_discovery_and_missing_root(self):
+        self.run_kb('search', 'x', root=False, expect=1)
+        self.data = self.base / '.kb'
+        self.init()
+        nested = self.base / 'project/sub'; nested.mkdir(parents=True)
+        result = self.run_kb('doctor', root=False, cwd=nested)
+        self.assertTrue(json.loads(result.stdout)['ok'])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

@@ -1,0 +1,43 @@
+# 规则目录（说明用途），不是可执行 DSL。校验逻辑唯一位于 kbcli/lint.py 与 card.schema.yaml。
+version: 1.1.0
+rules:
+  - {id: KB-SCHEMA, severity: error, name: 字段结构与类型}
+  - {id: KB-STR-001, severity: error, name: 必填字段}
+  - {id: KB-STR-002, severity: error, name: 未声明字段}
+  - {id: KB-STR-003, severity: error, name: 枚举值}
+  - {id: KB-STR-004, severity: error, name: facets 不含自身}
+  - {id: KB-STR-005, severity: error, name: ID 格式}
+  - {id: KB-STR-006, severity: error, name: 版本格式}
+  - {id: KB-VOC-001, severity: error, name: 包级领域词表}
+  - {id: KB-VOC-002, severity: error, name: 包级模块词表}
+  - {id: KB-VOC-003, severity: warn, name: 标签建议}
+  - {id: KB-SIZE-001, severity: error, name: 标题长度}
+  - {id: KB-SIZE-002, severity: error, name: 摘要长度}
+  - {id: KB-SIZE-003, severity: warn, name: 引用过多}
+  - {id: KB-BODY-001, severity: warn, name: 正文分节建议}
+  - {id: KB-BODY-002, severity: error, name: 禁用不稳定引用和代码快照}
+  - {id: KB-REF-002, severity: error, name: 引用结构}
+  - {id: KB-REF-003, severity: error, name: 类型所需引用}
+  - {id: KB-REF-004, severity: error, name: 符号解析，仓库缺失时为提示}
+  - {id: KB-REF-005, severity: error, name: 测试引用格式}
+  - {id: KB-REF-006, severity: error, name: 测试存在性}
+  - {id: KB-EVD-001, severity: error, name: 生效卡片证据，草稿缺失为提示}
+  - {id: KB-EVD-003, severity: error, name: 声明可信度一致性}
+  - {id: KB-EVD-004, severity: error, name: 可信度只能下调}
+  - {id: KB-STATE-001, severity: error, name: 生效卡有评审人}
+  - {id: KB-STATE-002, severity: error, name: 生效卡有通过事件}
+  - {id: KB-STATE-003, severity: error, name: 废弃卡有替代说明}
+  - {id: KB-TIME-001, severity: warn, name: 复审到期提醒}
+  - {id: KB-TIME-002, severity: error, name: 有效期顺序}
+  - {id: KB-REL-001, severity: error, name: 关系目标存在}
+  - {id: KB-REL-002, severity: error, name: 有向依赖无环}
+  - {id: KB-REL-003, severity: error, name: 替代目标已废弃}
+  - {id: KB-REL-004, severity: error, name: 冲突双向声明}
+  - {id: KB-IDX-001, severity: error, name: 全部包索引与卡片一致}
+  - {id: KB-IDX-002, severity: error, name: ID 与 alias 唯一}
+  - {id: KB-IDX-003, severity: error, name: 内容与最近事件一致}
+  - {id: KB-OVL-001, severity: error, name: 覆盖目标与类型}
+  - {id: KB-OVL-002, severity: error, name: 旧补丁字段或结构非法}
+  - {id: KB-OVL-003, severity: error, name: 多个整卡覆盖冲突}
+  - {id: KB-OVL-004, severity: error, name: 旧补丁版本冲突}
+  - {id: KB-OVL-LEGACY, severity: warn, name: 旧补丁未应用提示}

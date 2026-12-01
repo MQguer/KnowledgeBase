@@ -1,0 +1,14 @@
+{
+  "name": "@gagerain/knowledge-base-skill",
+  "version": "0.1.0",
+  "description": "Local knowledge cards, review workflows and offline visualization as an installable AI skill",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=18" },
+  "bin": { "kb-skill": "bin/kb-skill.cjs" },
+  "files": ["bin/", "skill/", "README.md"],
+  "keywords": ["skill", "codex", "knowledge-base", "markdown", "offline", "visualization"],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

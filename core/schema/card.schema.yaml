@@ -1,0 +1,444 @@
+$schema: http://json-schema.org/draft-07/schema#
+$id: kb:card:1.0.0
+title: Knowledge Card
+type: object
+additionalProperties: false
+required:
+- id
+- type
+- title
+- domain
+- module
+- status
+- owner
+- summary
+- scope
+- reviewIntervalDays
+- version
+- schemaVersion
+- revision
+- acl
+- refs
+- evidence
+properties:
+  id:
+    type: string
+    pattern: ^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+$
+    maxLength: 120
+  type:
+    enum:
+    - rule
+    - interface
+    - flow
+    - concept
+    - pitfall
+    - decision
+  facets:
+    type: array
+    uniqueItems: true
+    items:
+      enum:
+      - rule
+      - interface
+      - flow
+      - concept
+      - pitfall
+      - decision
+  title:
+    type: string
+    minLength: 1
+    maxLength: 60
+  domain:
+    type: string
+    minLength: 1
+  module:
+    type: string
+    minLength: 1
+  status:
+    enum:
+    - draft
+    - active
+    - stale
+    - deprecated
+    - archived
+  owner:
+    type: string
+    minLength: 1
+  reviewers:
+    type: array
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+  summary:
+    type: string
+    minLength: 1
+    maxLength: 200
+  scope:
+    type: object
+    additionalProperties: false
+    required:
+    - products
+    - environments
+    - periodTypes
+    properties:
+      products:
+        type: array
+        items:
+          type: string
+          minLength: 1
+      environments:
+        type: array
+        items:
+          enum:
+          - dev
+          - test
+          - pre
+          - prod
+          - all
+      periodTypes:
+        type: array
+        items:
+          type: string
+          minLength: 1
+      conditions:
+        type: array
+        items:
+          type: string
+          minLength: 1
+  validFrom:
+    type: string
+    format: date
+  validUntil:
+    type: string
+    format: date
+  reviewIntervalDays:
+    type: integer
+    minimum: 1
+    maximum: 3650
+  lastReviewedAt:
+    type: string
+    format: date
+  lastReviewedBy:
+    type: string
+    minLength: 1
+  nextReviewAt:
+    type: string
+    format: date
+  deprecatedAt:
+    type: string
+    format: date
+  archiveAfterDays:
+    type: integer
+    minimum: 0
+  version:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+  schemaVersion:
+    type: string
+    pattern: ^[0-9]+\.[0-9]+\.[0-9]+$
+  revision:
+    type: integer
+    minimum: 1
+  contentHash:
+    type: string
+    pattern: ^sha256:[0-9a-f]{64}$
+  aliases:
+    type: array
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+  supersedes:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  replacedBy:
+    type: string
+    minLength: 1
+  splitFrom:
+    type: string
+    minLength: 1
+  splitInto:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  mergedFrom:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  mergedInto:
+    type: string
+    minLength: 1
+  migratedFrom:
+    type: string
+    minLength: 1
+  migratedTo:
+    type: string
+    minLength: 1
+  overrideOf:
+    type: string
+    minLength: 1
+  patchOf:
+    type: string
+    minLength: 1
+  confidence:
+    enum:
+    - high
+    - medium
+    - low
+  confidenceOverride:
+    enum:
+    - high
+    - medium
+    - low
+  tierOverride:
+    enum:
+    - P0
+    - P1
+    - P2
+  manualScore:
+    type: integer
+    minimum: 1
+    maximum: 5
+  acl:
+    enum:
+    - public
+    - internal
+    - restricted
+  deletedAt:
+    type: string
+    format: date
+  reviewFeedback:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - at
+      - by
+      - action
+      - sessionId
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          minLength: 1
+        action:
+          enum:
+          - approve
+          - needsChange
+          - reject
+        comment:
+          type: string
+        sessionId:
+          type: string
+          minLength: 1
+  refs:
+    type: object
+    additionalProperties: false
+    required:
+    - codeRefs
+    properties:
+      codeRefs:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - kind
+          - ref
+          properties:
+            repo:
+              type: string
+              minLength: 1
+            kind:
+              enum:
+              - method
+              - class
+              - package
+              - table
+              - mapper
+              - api
+              - config
+              - component
+              - hook
+              - sql
+              - log-key
+            ref:
+              type: string
+              minLength: 1
+            asOf:
+              type: string
+              minLength: 7
+              maxLength: 40
+            note:
+              type: string
+              maxLength: 80
+      tests:
+        type: array
+        items:
+          type: string
+          pattern: ^[A-Za-z0-9_$]+#[A-Za-z0-9_$]+$
+      changeRefs:
+        type: array
+        items:
+          type: string
+          minLength: 1
+  evidence:
+    type: object
+    additionalProperties: false
+    required:
+    - items
+    properties:
+      items:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required:
+          - kind
+          - ref
+          - status
+          properties:
+            kind:
+              enum:
+              - test
+              - code
+              - query
+              - doc
+              - review
+              - run
+            ref:
+              type: string
+              minLength: 1
+            verifiedAt:
+              type: string
+              format: date
+            verifiedBy:
+              type: string
+              minLength: 1
+            status:
+              enum:
+              - valid
+              - stale
+  relations:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - targetId
+      properties:
+        type:
+          enum:
+          - dependsOn
+          - refines
+          - contradicts
+          - supersedes
+          - related
+        targetId:
+          type: string
+          minLength: 1
+        note:
+          type: string
+          maxLength: 120
+  enforcement:
+    enum:
+    - lint
+    - test
+    - checklist
+    - manual
+  checkMethod:
+    type: string
+    minLength: 1
+  exceptions:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  contract:
+    type: object
+    additionalProperties: false
+    required:
+    - input
+    - output
+    properties:
+      input:
+        type: string
+        minLength: 1
+      output:
+        type: string
+        minLength: 1
+      errors:
+        type: array
+        items:
+          type: string
+          minLength: 1
+  compatibility:
+    type: string
+    minLength: 1
+  callers:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  entrypoint:
+    type: object
+    additionalProperties: false
+    required:
+    - kind
+    - ref
+    properties:
+      kind:
+        enum:
+        - method
+        - api
+      ref:
+        type: string
+        minLength: 1
+  transactionBoundary:
+    enum:
+    - transactional
+    - non-transactional
+    - mixed
+    - na
+  failureModes:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  terms:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  similarConcepts:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  triggerKeywords:
+    type: array
+    items:
+      type: string
+      minLength: 1
+  decidedAt:
+    type: string
+    format: date
+  decidedBy:
+    type: string
+    minLength: 1
+  tags:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    uniqueItems: true

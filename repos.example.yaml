@@ -1,0 +1,4 @@
+# 复制到知识目录的 repos.local.yaml；路径相对于知识目录。
+repos:
+  sample-service: ../sample-service
+  sample-web: ../sample-web

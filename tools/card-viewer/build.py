@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""知识基座 · 本地卡片可视化生成器（纯静态，无服务）
+
+用法：
+  python3 build.py                 # 默认以本工具上两级目录为知识基座根
+  python3 build.py --root <dir>    # 指定知识基座根（包含 packs/ 与 core/）
+  python3 build.py --open          # 生成后尝试用系统默认浏览器打开
+
+产物（只写这里，不改任何卡片/文档）：
+  <root>/generated/viewer/index.html   # 自包含单页（内联数据/CSS/JS，无网络请求）
+  <root>/generated/viewer/data.json    # 同源数据快照（便于审计/排错）
+
+依赖：Python 3.8+ 与 PyYAML（pip install pyyaml）。
+历史来源（优先级）：events/cards/<id>.jsonl > Git 提交历史 > 文件 mtime（标注为推断）。
+"""
+import argparse
+import datetime as dt
+import glob
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+try:
+    import yaml
+except Exception:  # pragma: no cover
+    print('ERROR: 需要 PyYAML，请先执行：pip install pyyaml', file=sys.stderr)
+    sys.exit(2)
+
+
+KB_TOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'kb'))
+if KB_TOOLS not in sys.path:
+    sys.path.insert(0, KB_TOOLS)
+from kbcli.loader import read_text, parse_card, derive_confidence, load_cards
+from kbcli.events import read_events as load_events
+from kbcli.markdown import render_md
+from kbcli.overlay import resolve_cards
+
+
+def esc(s):
+    return html.escape('' if s is None else str(s), quote=True)
+
+
+_GIT_ROOT = None
+
+
+def git_root(root):
+    global _GIT_ROOT
+    if _GIT_ROOT is not None:
+        return _GIT_ROOT or None
+    try:
+        r = subprocess.run(['git', '-C', root, 'rev-parse', '--show-toplevel'],
+                           capture_output=True, text=True, timeout=5)
+        _GIT_ROOT = r.stdout.strip() if r.returncode == 0 else ''
+    except Exception:
+        _GIT_ROOT = ''
+    return _GIT_ROOT or None
+
+
+def load_git_history(root, path, limit=50):
+    gr = git_root(root)
+    if not gr:
+        return []
+    rel = os.path.relpath(path, gr)
+    try:
+        r = subprocess.run(['git', '-C', gr, 'log', '--follow', '--format=%h%x1f%an%x1f%ad%x1f%s',
+                            '--date=iso', '-n', str(limit), '--', rel],
+                           capture_output=True, text=True, timeout=8)
+        if r.returncode != 0:
+            return []
+    except Exception:
+        return []
+    out = []
+    for line in r.stdout.splitlines():
+        parts = line.split('\x1f')
+        if len(parts) == 4:
+            out.append({'commit': parts[0], 'by': parts[1], 'at': parts[2], 'message': parts[3]})
+    return out
+
+
+def scan(root, project=None, legacy_patches=False, include_restricted=False):
+    cards = []
+    loaded, errors = load_cards(root)
+    resolved, meta = resolve_cards(root, loaded, project=project, legacy_patches=legacy_patches)
+    errors.extend(meta['issues'])
+    for card in resolved:
+        fm, body, path, rel, cid = card.fm, card.body, card.path, card.rel, card.id
+        if fm.get('acl') == 'restricted' and not include_restricted:
+            continue
+        events = load_events(root, cid, card.project)
+        git = load_git_history(root, path)
+        mtime = dt.datetime.fromtimestamp(os.stat(path).st_mtime).astimezone().isoformat(timespec='seconds')
+        cards.append({
+            'id': cid,
+            'type': fm.get('type'),
+            'facets': fm.get('facets') or [],
+            'title': fm.get('title'),
+            'domain': fm.get('domain'),
+            'module': fm.get('module'),
+            'status': fm.get('status'),
+            'owner': fm.get('owner'),
+            'reviewers': fm.get('reviewers') or [],
+            'summary': fm.get('summary'),
+            'scope': fm.get('scope') or {},
+            'version': fm.get('version'),
+            'schemaVersion': fm.get('schemaVersion'),
+            'revision': fm.get('revision'),
+            'acl': fm.get('acl'),
+            'reviewIntervalDays': fm.get('reviewIntervalDays'),
+            'validUntil': str(fm.get('validUntil') or ''),
+            'confidence': derive_confidence(fm),
+            'refs': fm.get('refs') or {},
+            'evidence': fm.get('evidence') or {},
+            'relations': fm.get('relations') or [],
+            'reviewFeedback': fm.get('reviewFeedback') or [],
+            'aliases': fm.get('aliases') or [],
+            'supersedes': fm.get('supersedes') or [],
+            'splitFrom': fm.get('splitFrom') or '',
+            'splitInto': fm.get('splitInto') or [],
+            'mergedFrom': fm.get('mergedFrom') or [],
+            'mergedInto': fm.get('mergedInto') or '',
+            'migratedFrom': fm.get('migratedFrom') or '',
+            'migratedTo': fm.get('migratedTo') or '',
+            'deprecatedAt': str(fm.get('deprecatedAt') or ''),
+            'deletedAt': str(fm.get('deletedAt') or ''),
+            'bodyHtml': render_md(body),
+            'bodyText': body or '',
+            'path': rel,
+            'mtime': mtime,
+            'history': {'events': events, 'git': git},
+        })
+    return cards, errors
+
+
+def counts(cards, key):
+    out = {}
+    for c in cards:
+        k = c.get(key) or '(未设置)'
+        out[k] = out.get(k, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def build(root, out_dir, project=None, legacy_patches=False, include_restricted=False):
+    cards, errors = scan(root, project, legacy_patches, include_restricted)
+    rules_count = 0
+    rules_path = os.path.join(root, 'core', 'lint', 'rules.yaml')
+    if os.path.exists(rules_path):
+        try:
+            rules_count = len((yaml.safe_load(read_text(rules_path)) or {}).get('rules') or [])
+        except Exception:
+            rules_count = 0
+    packs = []
+    for p in sorted(glob.glob(os.path.join(root, 'packs', '*', 'pack.yaml'))):
+        try:
+            packs.append(yaml.safe_load(read_text(p)))
+        except Exception:
+            pass
+    type_counts = counts(cards, 'type')
+    status_counts = counts(cards, 'status')
+    domain_counts = counts(cards, 'domain')
+    confidence_counts = counts(cards, 'confidence')
+    data = {
+        'meta': {
+            'generatedAt': dt.datetime.now().astimezone().isoformat(timespec='seconds'),
+            'root': root,
+            'cards': len(cards),
+            'errors': errors,
+            'rules': rules_count,
+            'packs': packs,
+            'counts': {'type': type_counts, 'status': status_counts,
+                       'domain': domain_counts, 'confidence': confidence_counts},
+            'git': bool(git_root(root)),
+        },
+        'cards': cards,
+    }
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1, default=str)
+    html_doc = PAGE.replace('__DATA__', json.dumps(data, ensure_ascii=False, default=str).replace('<', chr(92) + 'u003c'))
+    out_html = os.path.join(out_dir, 'index.html')
+    with open(out_html, 'w', encoding='utf-8') as f:
+        f.write(html_doc)
+    return out_html, data
+
+
+PAGE = r'''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>知识基座 · 卡片视图</title>
+<style>
+:root{--bg:#f7f8fa;--panel:#fff;--line:#e5e7eb;--text:#1f2328;--muted:#6b7280;--brand:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--chip:#eef2ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--panel:#161a21;--line:#2a2f3a;--text:#e6e8eb;--muted:#9aa4b2;--brand:#60a5fa;--chip:#1e2a44}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+.stats{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.stats b{color:var(--text)}
+input[type=search]{flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.layout{display:grid;grid-template-columns:250px 360px 1fr;gap:0;height:calc(100vh - 55px)}
+aside{padding:12px;overflow:auto;border-right:1px solid var(--line);background:var(--panel)}
+.list{border-right:1px solid var(--line);overflow:auto;background:var(--panel)}
+main{overflow:auto;padding:16px 20px}
+.group-title{font-size:12px;color:var(--muted);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.facet{margin:0 0 12px}.facet h3{font-size:12px;color:var(--muted);margin:10px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--text);border-radius:999px;padding:3px 10px;cursor:pointer;font-size:12px}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.chip .n{opacity:.75;margin-left:4px}
+.card{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.card:hover{background:color-mix(in srgb,var(--brand) 6%,transparent)}
+.card.sel{background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.card .t{font-weight:600;margin-bottom:2px}
+.card .id{font-size:11px;color:var(--muted);word-break:break-all}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;border:1px solid var(--line);margin-right:4px;color:var(--muted)}
+.badge.type{border-color:var(--brand);color:var(--brand)}
+.badge.high{color:var(--ok);border-color:var(--ok)}.badge.medium{color:var(--warn);border-color:var(--warn)}.badge.low{color:var(--bad);border-color:var(--bad)}
+.badge.draft{color:var(--warn);border-color:var(--warn)}.badge.active{color:var(--ok);border-color:var(--ok)}
+.badge.stale,.badge.deprecated,.badge.archived{color:var(--bad);border-color:var(--bad)}
+.detail h2{margin:0 0 4px;font-size:20px}.detail .sub{color:var(--muted);font-size:12px;margin-bottom:12px;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:12px 0}
+.kv{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel)}
+.kv .k{font-size:11px;color:var(--muted)}.kv .v{font-size:13px;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:color-mix(in srgb,var(--brand) 5%,transparent);font-weight:600}
+code{background:color-mix(in srgb,var(--brand) 8%,transparent);padding:1px 4px;border-radius:4px;font-size:12px}
+pre.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto}
+.empty{color:var(--muted);padding:24px;text-align:center}
+.timeline{list-style:none;padding:0;margin:8px 0}
+.timeline li{border-left:2px solid var(--line);padding:0 0 10px 12px;margin-left:6px}
+.timeline .when{font-size:11px;color:var(--muted)}
+.tag{display:inline-block;font-size:11px;border:1px dashed var(--line);border-radius:6px;padding:1px 6px;margin:2px 4px 2px 0;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted)}
+a{color:var(--brand);text-decoration:none;cursor:pointer}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.list{max-height:32vh}aside{max-height:28vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>知识基座 · 卡片视图</h1>
+  <div class="stats" id="stats"></div>
+  <input id="q" type="search" placeholder="搜索标题 / id / 摘要 / 正文（按 / 聚焦）">
+</header>
+<div class="layout">
+  <aside id="filters"></aside>
+  <div class="list" id="list"></div>
+  <main id="detail"><div class="empty">从左侧选择一张卡片</div></main>
+</div>
+<script id="kb-data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('kb-data').textContent);
+const state = {q:'', types:new Set(), domains:new Set(), statuses:new Set(), confidences:new Set(), sel:null};
+const types = Object.keys(DATA.meta.counts.type||{});
+const domains = Object.keys(DATA.meta.counts.domain||{});
+const statuses = Object.keys(DATA.meta.counts.status||{});
+const confidences = Object.keys(DATA.meta.counts.confidence||{});
+function el(tag, attrs, ...kids){const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs||{})){ if(k==='class') e.className=v; else if(k==='html') e.innerHTML=v; else if(k.startsWith('on')) e.addEventListener(k.slice(2),v); else e.setAttribute(k,v);} for(const k of kids){ if(k==null) continue; e.appendChild(typeof k==='string'?document.createTextNode(k):k);} return e;}
+function badge(text, cls){return el('span',{class:'badge '+(cls||'')}, text);}
+function renderStats(){
+  const m=DATA.meta; const s=document.getElementById('stats'); s.innerHTML='';
+  const items=[['卡片',m.cards],['规则',m.rules],['类型',Object.keys(m.counts.type).length],['域',Object.keys(m.counts.domain).length],['Git',m.git?'可用':'无'],['生成',m.generatedAt.replace('T',' ')]];
+  for(const [k,v] of items){ s.appendChild(el('span',{}, k+' ', el('b',{}, String(v)))); }
+  const dist=(counts)=>Object.entries(counts||{}).map(([k,v])=>k+' '+v).join(' · ');
+  s.appendChild(el('span',{}, '类型 ', el('b',{}, dist(m.counts.type))));
+  s.appendChild(el('span',{}, '状态 ', el('b',{}, dist(m.counts.status))));
+  if((m.errors||[]).length) s.appendChild(el('span',{class:'badge low'}, '解析失败 '+m.errors.length));
+}
+function chip(text, on, n, onclick){const c=el('button',{class:'chip'+(on?' on':''),onclick},text); if(n!=null) c.appendChild(el('span',{class:'n'},'('+n+')')); return c;}
+function renderFilters(){
+  const f=document.getElementById('filters'); f.innerHTML='';
+  const mk=(title, vals, set, counts)=>{const box=el('div',{class:'facet'}, el('h3',{},title)); const cs=el('div',{class:'chips'});
+    for(const v of vals){ cs.appendChild(chip(v, set.has(v), counts[v], ()=>{ set.has(v)?set.delete(v):set.add(v); renderFilters(); renderList(); })); }
+    box.appendChild(cs); f.appendChild(box);};
+  mk('类型', types, state.types, DATA.meta.counts.type);
+  mk('状态', statuses, state.statuses, DATA.meta.counts.status);
+  mk('置信度', confidences, state.confidences, DATA.meta.counts.confidence);
+  mk('域', domains, state.domains, DATA.meta.counts.domain);
+  const clear=el('button',{class:'chip',onclick:()=>{state.types.clear();state.domains.clear();state.statuses.clear();state.confidences.clear();state.q='';document.getElementById('q').value='';renderFilters();renderList();}},'清空筛选');
+  f.appendChild(clear);
+}
+function match(c){
+  if(state.types.size && !state.types.has(c.type)) return false;
+  if(state.domains.size && !state.domains.has(c.domain)) return false;
+  if(state.statuses.size && !state.statuses.has(c.status)) return false;
+  if(state.confidences.size && !state.confidences.has(c.confidence)) return false;
+  if(state.q){ const q=state.q.toLowerCase(); const hay=(c.title+' '+c.id+' '+(c.summary||'')+' '+(c.bodyText||'')).toLowerCase(); if(!hay.includes(q)) return false; }
+  return true;
+}
+function renderList(){
+  const list=document.getElementById('list'); list.innerHTML='';
+  const cards=DATA.cards.filter(match);
+  const groups={};
+  for(const c of cards){ const k=(c.domain||'')+' / '+(c.module||''); (groups[k]=groups[k]||[]).push(c); }
+  for(const k of Object.keys(groups).sort()){
+    list.appendChild(el('div',{class:'group-title'}, k+' ('+groups[k].length+')'));
+    for(const c of groups[k].sort((a,b)=>a.title.localeCompare(b.title,'zh'))){
+      const item=el('div',{class:'card'+(state.sel===c.id?' sel':''), 'data-id':c.id, onclick:()=>select(c.id)},
+        el('div',{class:'t'}, c.title||'(无标题)'),
+        el('div',{class:'id'}, c.id),
+        el('div',{style:'margin-top:4px'}, badge(c.type,'type'), badge(c.status,c.status), badge(c.confidence,c.confidence)));
+      list.appendChild(item);
+    }
+  }
+  if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
+}
+function section(title, node){ if(!node) return null; const box=el('section',{}, el('h3',{},title)); if(typeof node==='string') box.appendChild(el('p',{html:node})); else box.appendChild(node); return box; }
+function kv(k,v){return el('div',{class:'kv'}, el('div',{class:'k'},k), el('div',{class:'v'}, v==null||v===''?'—':String(v)));}
+function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
+function renderDetail(){
+  const d=document.getElementById('detail');
+  const c=DATA.cards.find(x=>x.id===state.sel); if(!c){ d.innerHTML='<div class="empty">从左侧选择一张卡片</div>'; return; }
+  d.innerHTML=''; const wrap=el('div',{class:'detail'});
+  wrap.appendChild(el('h2',{}, c.title||'(无标题)'));
+  wrap.appendChild(el('div',{class:'sub'}, c.id+'　'+c.path));
+  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence)));
+  const g=el('div',{class:'grid'});
+  for(const [k,v] of [['域 / 模块',(c.domain||'')+' / '+(c.module||'')],['负责人',c.owner],['复审人',(c.reviewers||[]).join(', ')],['版本',c.version],['修订号',c.revision],['schema',c.schemaVersion],['可见性',c.acl],['复审周期',c.reviewIntervalDays+' 天'],['有效期至',c.validUntil],['文件时间',c.mtime]]) g.appendChild(kv(k,v));
+  wrap.appendChild(g);
+  wrap.appendChild(el('p',{html:'<b>摘要：</b>'+esc(c.summary||'—')}));
+  const sc=c.scope||{}; const tags=el('div',{});
+  for(const k of ['products','environments','periodTypes']) for(const v of (sc[k]||[])) tags.appendChild(el('span',{class:'tag'}, k+':'+v));
+  for(const v of (sc.conditions||[])) tags.appendChild(el('span',{class:'tag'}, '条件:'+v));
+  if((c.aliases||[]).length) for(const v of c.aliases) tags.appendChild(el('span',{class:'tag'}, 'alias:'+v));
+  if(tags.childNodes.length) wrap.appendChild(section('适用范围', tags));
+  const life=el('div',{class:'grid'});
+  for(const [k,v] of [['状态',c.status],['版本',c.version],['修订号',c.revision],['废弃时间',c.deprecatedAt],['删除时间',c.deletedAt]]) life.appendChild(kv(k,v));
+  if((c.aliases||[]).length) life.appendChild(kv('别名（旧 ID）',(c.aliases||[]).join(', ')));
+  if((c.supersedes||[]).length) life.appendChild(kv('取代', (c.supersedes||[]).join(', ')));
+  if(c.splitFrom) life.appendChild(kv('拆分来源', c.splitFrom));
+  if((c.splitInto||[]).length) life.appendChild(kv('拆分去向', (c.splitInto||[]).join(', ')));
+  if((c.mergedFrom||[]).length) life.appendChild(kv('合并来源', (c.mergedFrom||[]).join(', ')));
+  if(c.mergedInto) life.appendChild(kv('合并去向', c.mergedInto));
+  if(c.migratedFrom) life.appendChild(kv('迁移来源', c.migratedFrom));
+  if(c.migratedTo) life.appendChild(kv('迁移去向', c.migratedTo));
+  wrap.appendChild(section('身份与生命周期', life));
+  wrap.appendChild(section('正文', el('div',{html:c.bodyHtml||''})));
+  const refs=(c.refs||{}).codeRefs||[];
+  if(refs.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','repo','ref','note'].map(h=>el('th',{},h)))),el('tbody',{},...refs.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.repo||''),el('td',{},r.ref||''),el('td',{},r.note||''))))); wrap.appendChild(section('代码引用 ('+refs.length+')', t));}
+  const tests=(c.refs||{}).tests||[]; if(tests.length) wrap.appendChild(section('测试引用', el('ul',{},...tests.map(t=>el('li',{},t)))));
+  const items=((c.evidence||{}).items)||[];
+  if(items.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','ref','status','verifiedAt'].map(h=>el('th',{},h)))),el('tbody',{},...items.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.ref||''),el('td',{},r.status||''),el('td',{},r.verifiedAt?String(r.verifiedAt):''))))); wrap.appendChild(section('证据 ('+items.length+')', t));}
+  const rels=c.relations||[];
+  if(rels.length){ const ul=el('ul',{}); for(const r of rels){ const a=el('a',{onclick:()=>select(r.targetId)}, r.targetId); ul.appendChild(el('li',{}, r.type+' → ', a, r.note?el('span',{class:'hint'},'（'+r.note+'）'):null)); } wrap.appendChild(section('关系', ul)); }
+  if((c.reviewFeedback||[]).length){ const ul=el('ul',{class:'timeline'}); for(const f of c.reviewFeedback){ ul.appendChild(el('li',{}, el('div',{}, f.action||''), el('div',{class:'when'}, (f.at||'')+' · '+(f.by||'')), el('div',{}, f.comment||''))); } wrap.appendChild(section('评审意见', ul)); }
+  const evs=(c.history||{}).events||[]; const gits=(c.history||{}).git||[];
+  const tl=el('ul',{class:'timeline'});
+  for(const e of evs){ tl.appendChild(el('li',{}, el('div',{}, (e.op||'event')+'　'+(e.result||'')), el('div',{class:'when'}, (e.at||'')+' · '+(e.by||'')+' · '+(e.source||'')), el('div',{}, e.reason||''))); }
+  for(const gitem of gits){ tl.appendChild(el('li',{}, el('div',{}, 'commit '+gitem.commit), el('div',{class:'when'}, (gitem.at||'')+' · '+(gitem.by||'')), el('div',{}, gitem.message||''))); }
+  if(!evs.length && !gits.length) tl.appendChild(el('li',{}, el('div',{class:'hint'},'未发现事件日志或 Git 历史'), el('div',{class:'when'}, '文件时间：'+c.mtime+'（推断）')));
+  wrap.appendChild(section('操作历史（事件 / Git / 文件时间）', tl));
+  if(c.acl==='restricted')wrap.prepend(el('p',{style:'color:#dc2626'},'受限内容：请勿分发页面'));
+  d.appendChild(wrap);
+}
+document.getElementById('q').addEventListener('input', e=>{state.q=e.target.value; renderList();});
+document.addEventListener('keydown', e=>{ if(e.key==='/' && document.activeElement!==document.getElementById('q')){e.preventDefault();document.getElementById('q').focus();} if(e.key==='Escape'){state.q='';document.getElementById('q').value='';renderList();} });
+function fromHash(){
+  const m=location.hash.match(/^#\/card\/(.+)$/); if(!m) return;
+  const id=decodeURIComponent(m[1]); if(DATA.cards.some(c=>c.id===id)){ state.sel=id; renderList(); renderDetail(); }
+}
+window.addEventListener('hashchange', fromHash);
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+renderStats(); renderFilters(); renderList(); fromHash();
+</script>
+</body>
+</html>
+'''
+
+
+def main():
+    default_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    ap = argparse.ArgumentParser(description='知识基座本地卡片视图生成器（纯静态）')
+    ap.add_argument('--root', default=default_root, help='知识基座根目录（含 packs/ 与 core/）')
+    ap.add_argument('--out', default=None, help='输出目录，默认 <root>/generated/viewer')
+    ap.add_argument('--project', help='显式选择项目覆盖')
+    ap.add_argument('--legacy-patches', action='store_true', help='兼容旧字段补丁')
+    ap.add_argument('--include-restricted', action='store_true')
+    ap.add_argument('--open', action='store_true', help='生成后尝试用默认浏览器打开')
+    args = ap.parse_args()
+    root = os.path.abspath(args.root)
+    out_dir = os.path.abspath(args.out or os.path.join(root, 'generated', 'viewer'))
+    if not os.path.isdir(os.path.join(root, 'packs')):
+        print('ERROR: %s 下未找到 packs/，请用 --root 指定知识基座根' % root, file=sys.stderr)
+        sys.exit(2)
+    out_html, data = build(root, out_dir, args.project, args.legacy_patches, args.include_restricted)
+    print('已生成：%s' % out_html)
+    print('卡片 %d 张；解析失败 %d；规则 %d 条；数据快照 %s' % (
+        data['meta']['cards'], len(data['meta']['errors']), data['meta']['rules'],
+        os.path.join(out_dir, 'data.json')))
+    if args.open:
+        try:
+            if sys.platform == 'darwin':
+                subprocess.run(['open', out_html], check=False)
+            elif os.name == 'nt':
+                os.startfile(out_html)  # type: ignore[attr-defined]
+            else:
+                subprocess.run(['xdg-open', out_html], check=False)
+        except Exception as e:
+            print('（自动打开失败：%s，请手动打开上面的 HTML）' % e, file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()
