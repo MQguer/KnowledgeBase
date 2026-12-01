@@ -1,0 +1,141 @@
+npm/bin/kb-skill.cjs
+  s_5ed1053d7b9299::t_c2e204d5db4e8c 80-81
+  s_5ed1053d7b9299::t_1782abe890aebc 82-84
+skills/knowledge-base/references/visualization.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 30-33
+  s_5ed1053d7b9299::t_1782abe890aebc 34-35
+skills/knowledge-base/SKILL.md
+  s_5ed1053d7b9299::t_1782abe890aebc 3,29,40,51
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 31,44
+  s_5ed1053d7b9299::t_4e587337286cdb 41
+tools/kb/kbcli/symbols.py
+  s_5ed1053d7b9299::t_62e94b002ae126 73,141-143
+npm/package.json
+  s_5ed1053d7b9299::t_1782abe890aebc 3
+  s_5ed1053d7b9299::t_8da809855c1a89 6-24,28,32
+  s_5ed1053d7b9299::t_26c5fd6ca97da5 29-31,33-35
+tools/npm_test.py
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 82
+tools/kb/kbcli/loader.py
+  s_5ed1053d7b9299::t_1877f673d44b06 57,178-179
+  s_5ed1053d7b9299::t_62e94b002ae126 160-162
+  s_5ed1053d7b9299::t_90e2401fe97054 58
+tools/kb/kbcli/ops.py
+  s_5ed1053d7b9299::t_1877f673d44b06 56-57,250-253,255-258,264-271
+  s_5ed1053d7b9299::t_a1ee84c0a0e1a5 80-85,88,117,138-140,181-182,254
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 259-263
+  s_5ed1053d7b9299::t_a3696ff4e768b5 192-194
+skills/knowledge-base/references/workflows.md
+  s_5ed1053d7b9299::t_a1ee84c0a0e1a5 26,30
+  s_5ed1053d7b9299::t_1782abe890aebc 1-25,27-29,31-84
+skills/knowledge-base/scripts/kb.py
+  s_5ed1053d7b9299::t_55c9b46268bc0c 107-108,155,175-176,187,190
+  s_5ed1053d7b9299::t_ca193049a4e6bf 127-129
+tools/kb/kbcli/workflow.py
+  s_5ed1053d7b9299::t_a1ee84c0a0e1a5 39,78
+  s_5ed1053d7b9299::t_62e94b002ae126 1-25,27-36,38,40,42-46,48-73,75-77,79-82,84-86,88-105
+  s_5ed1053d7b9299::t_7600842f29f444 26,37,41,47,74,83,87
+core/schema/card.schema.yaml
+  s_5ed1053d7b9299::t_ca193049a4e6bf 333-345
+  s_5ed1053d7b9299::t_1877f673d44b06 36-37,362-363,462-503
+tools/kb/kbcli/revisions.py
+  s_5ed1053d7b9299::t_a1ee84c0a0e1a5 80-90
+  s_5ed1053d7b9299::t_bfd9ce6bb7745f 20-21
+  s_5ed1053d7b9299::t_29500937b85b18 1-19,22-56,58-65,71-72,77
+  s_5ed1053d7b9299::t_91d1a6da24b419 57,66-70,73-76,78-79
+tools/kb/kbcli/knowledge.py
+  s_5ed1053d7b9299::t_5d89f2b61d0586 1-50,52-62,64-106,109-128,130-149,155-160,162-163,165-174,176-185
+  s_5ed1053d7b9299::t_62e94b002ae126 150,175
+  s_5ed1053d7b9299::t_04b814eada1087 51,63,107-108,129,151-154,161,164,186-199
+tools/package_skill.py
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 25
+skills/knowledge-base/references/maintenance.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 39-42
+  s_5ed1053d7b9299::t_1782abe890aebc 43-44
+tools/kb/kbcli/index.py
+  s_5ed1053d7b9299::t_1877f673d44b06 187-188
+tools/kb/aggregate_test.py
+  s_5ed1053d7b9299::t_d332e494c4cd76 1-42,44-115,145-154,156-161,164-165
+  s_5ed1053d7b9299::t_55c9b46268bc0c 43
+  s_5ed1053d7b9299::t_98800fd965386f 125-138
+  s_5ed1053d7b9299::t_f7134f4f6b2c17 116-124,155
+  s_5ed1053d7b9299::t_b296f8c60c801f 139-144,162-163
+skills/knowledge-base/assets/templates/requirement.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 1-20
+skills/knowledge-base/references/usage.md
+  s_5ed1053d7b9299::t_a1ee84c0a0e1a5 30
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 63-75
+  s_5ed1053d7b9299::t_1782abe890aebc 76-77
+tools/kb/kbcli/feedback.py
+  s_5ed1053d7b9299::t_29500937b85b18 1-61
+  s_5ed1053d7b9299::t_62e94b002ae126 62-68
+tools/kb/kbcli/lint.py
+  s_5ed1053d7b9299::t_1877f673d44b06 21-22,114,116,119-127,132-135,158-167
+tools/kb/kbcli/review.py
+  s_5ed1053d7b9299::t_1877f673d44b06 15,141-143,159,265-266,312,314-325,327-328,349,409-412
+  s_5ed1053d7b9299::t_55c9b46268bc0c 492,523-526,545-546,550,560
+  s_5ed1053d7b9299::t_bfd9ce6bb7745f 279-280
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 350-351
+  s_5ed1053d7b9299::t_1c6617dc631ba1 391,527
+  s_5ed1053d7b9299::t_a0e363ccbf0aed 9,16,85-86,116-122,132,144-147,160,194-195,254-256,285-293,309-311,313,364,368-384,387-390,392-397,399,401,404-408,528-530
+skills/knowledge-base/references/authoring.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 12-13,52-53
+  s_5ed1053d7b9299::t_1782abe890aebc 54-55
+tools/kb/sustainability_test.py
+  s_5ed1053d7b9299::t_bfd9ce6bb7745f 35,75,117,134-182
+  s_5ed1053d7b9299::t_c9f5c99537e933 1-34,36-74,76-116,118-133,183-221
+README.md
+  s_5ed1053d7b9299::t_1782abe890aebc 24,43-44,79
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 22-23,41-42,80
+skills/knowledge-base/assets/templates/module.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 1-19
+tools/kb/kbcli/sources.py
+  s_5ed1053d7b9299::t_29500937b85b18 1-38,40-42,44,46-69,71-87,89-103
+  s_5ed1053d7b9299::t_70567da58ab703 39,43,45,70,88,104-128
+tools/kb/kbcli/cli.py
+  s_5ed1053d7b9299::t_55c9b46268bc0c 162-203,244,250-262
+  s_5ed1053d7b9299::t_62e94b002ae126 234,292-293
+  s_5ed1053d7b9299::t_bfd9ce6bb7745f 39-44,48
+  s_5ed1053d7b9299::t_a8dd6f60f436f5 212,263,294
+tools/card-viewer/build.py
+  s_5ed1053d7b9299::t_55c9b46268bc0c 39,91,109-111,185-186,271,295,298,306,322,347,358,379-392
+  s_5ed1053d7b9299::t_bfd9ce6bb7745f 38,92-93,112-114,190,266,300,331-340,369-373
+tools/kb/kbcli/aggregate.py
+  s_5ed1053d7b9299::t_1877f673d44b06 1-9,12-23,25-64
+  s_5ed1053d7b9299::t_f7134f4f6b2c17 10-11,24
+npm/README.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 81-82
+  s_5ed1053d7b9299::t_1782abe890aebc 83
+  s_5ed1053d7b9299::t_c97f93913aa59c 5-8,84
+tools/skill_test.py
+  s_5ed1053d7b9299::t_f7134f4f6b2c17 100-132,136-138,147-148,154
+  s_5ed1053d7b9299::t_f378e5db32b9d0 133-135,139-146,149-153,155
+skills/knowledge-base/references/aggregation.md
+  s_5ed1053d7b9299::t_9c4ca24d2bbac7 1-69
+NPM-USAGE.md
+  s_5ed1053d7b9299::t_5aeb394a8a1dd7 3,35,47
+SKILL-USAGE.md
+  s_5ed1053d7b9299::t_2187cb862149a6 19-22,94-95
+tools/kb/README.md
+  s_5ed1053d7b9299::t_506fcae8c00172 25-26
+tools/kb/aggregate-ui-test.js
+  s_5ed1053d7b9299::t_a939ee572ba9aa 1-41
+tools/kb/review-ui-test.js
+  s_5ed1053d7b9299::t_ed05bc424fbd2e 23-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "594bdeeccd40e3dc244ee26653accef001aa0d97",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
