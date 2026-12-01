@@ -1,0 +1,144 @@
+NPM-USAGE.md
+  s_5ed1053d7b9299::t_afeef7dd5c1513 34-47
+  s_5ed1053d7b9299::t_fef8aecb9d154e 1-33,48-61
+tools/kb/regression.py
+  s_5ed1053d7b9299::t_6d83d879ab515b 18-223
+  s_5ed1053d7b9299::t_54c34c6776785a 1-17,224-253
+tools/kb/ci/lint.sh
+  s_5ed1053d7b9299::t_99ca07e47eb84f 2-11
+  s_5ed1053d7b9299::t_48ba484e32ef77 1
+.gitignore
+  s_5ed1053d7b9299::t_60c6a948501e14 1-23
+  s_5ed1053d7b9299::t_7e75723d37565f 24-27
+tools/skill_test.py
+  s_5ed1053d7b9299::t_6d83d879ab515b 62
+  s_5ed1053d7b9299::t_17cedd3470b1b4 1-61,63-132
+tools/card-viewer/run.sh
+  s_5ed1053d7b9299::t_afeef7dd5c1513 4
+  s_5ed1053d7b9299::t_a99e0bc0641234 1-3
+tools/install.sh
+  s_5ed1053d7b9299::t_afeef7dd5c1513 7-8
+  s_5ed1053d7b9299::t_a4220f4385f50b 1-6
+tools/kb/README.md
+  s_5ed1053d7b9299::t_afeef7dd5c1513 3-24
+  s_5ed1053d7b9299::t_e149597b5c122e 1-2
+tools/package_skill.py
+  s_5ed1053d7b9299::t_afeef7dd5c1513 43
+  s_5ed1053d7b9299::t_283ff937afa06d 1-42,44-46
+tools/bundle.py
+  s_5ed1053d7b9299::t_afeef7dd5c1513 4-25
+  s_5ed1053d7b9299::t_7996be2e4c4e13 1-3,26-34
+README.md
+  s_5ed1053d7b9299::t_afeef7dd5c1513 1-84
+tools/card-viewer/README.md
+  s_5ed1053d7b9299::t_afeef7dd5c1513 3-6
+  s_5ed1053d7b9299::t_6bb8f3048696a3 1-2,7-18
+tools/kb/hooks/pre-commit
+  s_5ed1053d7b9299::t_99ca07e47eb84f 2-10
+  s_5ed1053d7b9299::t_9cdaf2da86c9f3 1
+tools/package_npm.py
+  s_5ed1053d7b9299::t_afeef7dd5c1513 32
+  s_5ed1053d7b9299::t_9da75737b8cfe0 1-31,33-34
+tools/repository_test.py
+  s_5ed1053d7b9299::t_f12cd1dd62227e 1-74
+tools/kb/fixtures.py
+  s_5ed1053d7b9299::t_5c955b50ffe5c0 1-67
+SKILL-USAGE.md
+  s_5ed1053d7b9299::t_afeef7dd5c1513 27-87
+  s_5ed1053d7b9299::t_d1ee3610f218f7 1-26,88-89
+repos.example.yaml
+  s_5ed1053d7b9299::t_60c6a948501e14 1-4
+tools/card-viewer/smoke.py
+  s_5ed1053d7b9299::t_6d83d879ab515b 13-26
+  s_5ed1053d7b9299::t_1cfb2b6e6d7eb7 1-12,27-73
+kb
+  s_5ed1053d7b9299::t_afeef7dd5c1513 9
+  s_5ed1053d7b9299::t_c8efe2eebebc30 1-8
+tools/card-viewer/packaging/build_macos.sh
+  s_5ed1053d7b9299::t_afeef7dd5c1513 7-49
+  s_5ed1053d7b9299::t_e1a06e96c34493 1-6,50
+tools/kb/hooks/README.md
+  s_5ed1053d7b9299::t_99ca07e47eb84f 16-17
+  s_5ed1053d7b9299::t_92c14794d89a5c 1-15,18-20
+tools/card-viewer/packaging/README.md
+  s_5ed1053d7b9299::t_afeef7dd5c1513 3-11
+  s_5ed1053d7b9299::t_a384ca75cfdc02 1-2,12-26
+tools/kb/selftest.py
+  s_5ed1053d7b9299::t_99ca07e47eb84f 119,138,143
+  s_5ed1053d7b9299::t_6d83d879ab515b 16-118,120-137,142,155-175
+  s_5ed1053d7b9299::t_6dd80fcb29c7ac 1-15,139-141,144-154,176-201
+core/lint/rules.yaml
+  s_5ed1053d7b9299::t_31ff4a20398132 1-43
+core/schema/card.schema.yaml
+  s_5ed1053d7b9299::t_aa6e4a8bce9ee5 1-444
+npm/README.md
+  s_5ed1053d7b9299::t_f5b523bb439343 1-76
+npm/bin/kb-skill.cjs
+  s_5ed1053d7b9299::t_e49057619c4526 1-102
+npm/package.json
+  s_5ed1053d7b9299::t_1b32243b6326d7 1-14
+skills/knowledge-base/SKILL.md
+  s_5ed1053d7b9299::t_e963e3360bebd0 1-55
+skills/knowledge-base/agents/openai.yaml
+  s_5ed1053d7b9299::t_6ae888fdb47a23 1-6
+skills/knowledge-base/assets/templates/card.md
+  s_5ed1053d7b9299::t_e66e6aef145736 1-24
+skills/knowledge-base/references/authoring.md
+  s_5ed1053d7b9299::t_f775d9b764819a 1-49
+skills/knowledge-base/references/maintenance.md
+  s_5ed1053d7b9299::t_7ba83f24b165d4 1-38
+skills/knowledge-base/references/usage.md
+  s_5ed1053d7b9299::t_d47ca359c0223c 1-62
+skills/knowledge-base/references/visualization.md
+  s_5ed1053d7b9299::t_3912995415c4f2 1-29
+tools/card-viewer/build.py
+  s_5ed1053d7b9299::t_c7aa400a2a39ac 1-408
+tools/card-viewer/cardview.py
+  s_5ed1053d7b9299::t_3bc77d61b731f2 1-169
+tools/card-viewer/packaging/cardview.spec
+  s_5ed1053d7b9299::t_e4ece7fc35769a 1-47
+tools/card-viewer/packaging/requirements.txt
+  s_5ed1053d7b9299::t_a294bbe5cfe308 1-3
+tools/kb/kb.py
+  s_5ed1053d7b9299::t_ab2ec6b6a9b02d 1-13
+tools/kb/kbcli/__init__.py
+  s_5ed1053d7b9299::t_146b4644c9de2f 1
+tools/kb/kbcli/cli.py
+  s_5ed1053d7b9299::t_b265937a34eff7 1-246
+tools/kb/kbcli/events.py
+  s_5ed1053d7b9299::t_cb0e8587005c65 1-116
+tools/kb/kbcli/index.py
+  s_5ed1053d7b9299::t_4b5abc1b7c439c 1-271
+tools/kb/kbcli/lint.py
+  s_5ed1053d7b9299::t_d56c990f942c8a 1-301
+tools/kb/kbcli/loader.py
+  s_5ed1053d7b9299::t_12653486f50e60 1-196
+tools/kb/kbcli/markdown.py
+  s_5ed1053d7b9299::t_d39ee1b5f27635 1-62
+tools/kb/kbcli/ops.py
+  s_5ed1053d7b9299::t_ad648e5cf020b4 1-231
+tools/kb/kbcli/overlay.py
+  s_5ed1053d7b9299::t_5176af9ba469cf 1-169
+tools/kb/kbcli/review.py
+  s_5ed1053d7b9299::t_37b4cbdc320d39 1-471
+tools/kb/kbcli/symbols.py
+  s_5ed1053d7b9299::t_b8147ebf5d1de2 1-290
+tools/npm_test.py
+  s_5ed1053d7b9299::t_f41e8d5825bf37 1-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dd87e190e60e765436a34efb79d4ff05cbed65aa",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
