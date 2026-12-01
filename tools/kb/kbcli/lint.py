@@ -18,6 +18,8 @@ SECTIONS = {
     'flow': ['## 链路步骤', '## 事务边界', '## 失败与回滚'],
     'concept': ['## 定义', '## 边界', '## 与相近概念的区别'],
     'pitfall': ['## 现象', '## 根因', '## 排查路径', '## 方案', '## 影响', '## 验证'],
+    'module': ['## 模块说明', '## 模块边界'],
+    'requirement': ['## 需求说明', '## 验收与完成总结'],
     'decision': ['## 背景', '## 备选方案', '## 取舍', '## 后续影响'],
 }
 STRONG = {'rule': {'method', 'config'}, 'interface': {'method', 'api'}, 'flow': {'method'},
@@ -109,13 +111,28 @@ def _check_alias(cards, out):
 def _check_relations(cards, known, out):
     by_id = {c.id: c for c in cards}
     edges = {}
+    contains_edges = {}
     for c in cards:
+        seen = set()
         for rel in c.relations:
             tid = rel.get('targetId')
+            key = (rel.get('type'), tid)
+            if rel.get('type') in ('contains', 'involves'):
+                if key in seen:
+                    out.append(Issue('KB-REL-005', 'error', c.id, '重复聚合关系: %s' % tid))
+                seen.add(key)
+                if tid == c.id:
+                    out.append(Issue('KB-REL-005', 'error', c.id, '聚合不能自引用'))
+                if c.type not in ('module', 'requirement') or (rel['type'] == 'involves' and c.type != 'requirement'):
+                    out.append(Issue('KB-REL-005', 'error', c.id, '聚合关系来源类型不合法'))
             if tid not in known:
                 out.append(Issue('KB-REL-001', 'error', c.id, '关系目标不存在: %s' % tid))
                 continue
             typ = rel.get('type')
+            if typ == 'contains':
+                contains_edges.setdefault(c.id, set()).add(tid)
+                if c.type == 'requirement' and by_id.get(tid) and by_id[tid].type != 'requirement':
+                    out.append(Issue('KB-REL-005', 'error', c.id, 'contains 必须指向子需求；参考资料请用 involves'))
             if typ in ('dependsOn', 'refines', 'supersedes'):
                 edges.setdefault(c.id, set()).add(tid)
             if typ == 'supersedes':
@@ -138,9 +155,16 @@ def _check_relations(cards, known, out):
                 dfs(v, stack + [v])
         color[u] = 2
 
-    for n in list(edges):
-        if color.get(n) is None:
-            dfs(n, [n])
+    for graph in (edges, contains_edges):
+        edges = graph
+        color.clear()
+        for n in list(edges):
+            if color.get(n) is None:
+                dfs(n, [n])
+    from .aggregate import open_children
+    for c in cards:
+        if c.type == 'requirement' and c.fm.get('workStatus') == 'closed' and open_children(c, by_id):
+            out.append(Issue('KB-STATE-004', 'error', c.id, '已关闭需求仍有未关闭子需求'))
 
 
 def _check_refs(card, symbols, out):

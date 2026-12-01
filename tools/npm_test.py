@@ -79,7 +79,7 @@ class NpmDistributionTests(unittest.TestCase):
         self.run_bin('--root', self.data, 'view')
         data = json.loads((self.data / 'generated/viewer/data.json').read_text())
         self.assertEqual([], data['cards'])
-        self.assertIn('0.1.0', self.run_bin('--version').stdout)
+        self.assertIn(json.loads((ROOT/'npm/package.json').read_text())['version'], self.run_bin('--version').stdout)
 
     def test_custom_target_and_unrelated_existing_directory(self):
         custom = self.base / 'custom skill'

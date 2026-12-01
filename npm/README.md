@@ -2,6 +2,10 @@
 
 本地知识卡片工具与 Codex Skill：沉淀、检索、校验、人工评审、离线可视化、备份迁移。没有业务样本、测试数据、设计稿或常驻服务。
 
+## 0.3.0 能力
+
+支持模块/需求聚合、独立知识修订、任务上下文、需求收尾、来源跟踪、相似检查及使用反馈。升级后对旧知识目录执行 `kb-skill --root ./knowledge upgrade`，然后重新 lint/index/view。
+
 ## 快速安装
 
 需要 Node.js 18+、Python 3.9+（含 venv/pip）。
@@ -74,3 +78,7 @@ npx --registry=https://registry.npmjs.org @gagerain/knowledge-base-skill install
 ```
 
 本包当前未附加开源许可证（UNLICENSED）。
+
+模块/需求聚合卡支持 contains / involves。更新安装后对旧知识目录运行 `kb-skill --root ./knowledge upgrade`，再 lint/index/view；旧 Schema 自动备份。需求的人工完成评审通过后 closed，相关知识不会自动激活。
+
+持续维护命令：revise、context、closeout、health、similar、feedback、report。卡片、sources、revisions 与反馈事件均可通过 bundle 迁移。

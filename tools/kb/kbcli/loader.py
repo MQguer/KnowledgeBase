@@ -54,6 +54,8 @@ def canonical_hash(fm, body):
         'relations': fm.get('relations') or [],
         'body': body or '',
     }
+    if fm.get('type') == 'requirement':
+        payload.update(workStatus=fm.get('workStatus', 'open'), closedAt=str(fm['closedAt']) if fm.get('closedAt') else None)
     blob = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(blob.encode('utf-8')).hexdigest()
 
@@ -155,7 +157,9 @@ def derive_confidence(fm):
     if any((i or {}).get('status') == 'stale' for i in items):
         base = 'low'
     else:
-        kinds = {(i or {}).get('kind') for i in items}
+        kinds = {(i or {}).get('kind') for i in items if i.get('status') == 'valid'
+                 and (i.get('kind') not in ('test', 'run') or not i.get('verification')
+                      or (i.get('verification') == 'executed' and i.get('result') == 'passed' and i.get('verifiedAt')))}
         base = 'high' if {'test', 'code'} <= kinds else ('medium' if 'code' in kinds else 'low')
     over = fm.get('confidenceOverride')
     return max((base, over), key=lambda x: order[x]) if over in order else base
@@ -171,6 +175,8 @@ def with_defaults(fm):
                 'scope': {'products': [], 'environments': ['all'], 'periodTypes': []}}
     if len(parts) == 4:
         defaults.update(domain=parts[1], module=parts[2])
+    if out.get('type') == 'requirement':
+        defaults['workStatus'] = 'open'
     for k, v in defaults.items():
         out.setdefault(k, v)
     return out

@@ -53,6 +53,8 @@ def _rebuild(root):
 def transition(root, card_id, to, by, reason, human=False, replacement=None):
     card = _load_one(root, card_id)
     before = card.status
+    if to == 'draft' and card.type == 'requirement' and card.fm.get('workStatus') == 'closed':
+        raise SystemExit('已关闭需求请使用 reopen')
     validate_transition(before, to)
     if to == 'active':
         raise SystemExit('激活请使用 review build/apply；--by-human 为保留的兼容参数')
@@ -75,8 +77,15 @@ def transition(root, card_id, to, by, reason, human=False, replacement=None):
     return {'cardId': card.id, 'from': before, 'to': to}
 
 
+def _no_pending_revision(root,card):
+    from . import revisions
+    if revisions.directory(root,card.id).exists():
+        raise SystemExit('存在独立修订稿，请先完成评审或 revise --discard 后继续')
+
+
 def rename(root, card_id, new_id):
     card = _load_one(root, card_id)
+    _no_pending_revision(root,card)
     if card.id == new_id:
         return {'cardId': card.id, 'note': 'id 未变化'}
     cards, _ = loader.load_cards(root)
@@ -105,6 +114,7 @@ def rename(root, card_id, new_id):
 
 def split(root, card_id, into_ids, titles=None):
     card = _load_one(root, card_id)
+    _no_pending_revision(root,card)
     titles = titles or []
     if len(titles) < len(into_ids):
         titles += [card.fm.get('title', '') + '（拆分子卡）'] * (len(into_ids) - len(titles))
@@ -125,6 +135,9 @@ def split(root, card_id, into_ids, titles=None):
         fm['id'] = nid
         fm['title'] = titles[idx] if idx < len(titles) else card.fm.get('title')
         fm['status'] = 'draft'
+        if card.type == 'requirement':
+            fm['workStatus'] = 'open'
+            fm.pop('closedAt', None)
         fm['splitFrom'] = card.id
         fm['version'] = '1.0.0'
         fm['revision'] = 1
@@ -165,6 +178,8 @@ def merge(root, ids, into_id, title=None):
     if len(ids) < 2:
         raise SystemExit('merge 至少需要两张卡')
     cards = [_load_one(root, i) for i in ids]
+    for card in cards:
+        _no_pending_revision(root,card)
     types = {c.type for c in cards}
     if len(types) != 1:
         raise SystemExit('仅支持同类型卡片融合，当前类型: %s' % sorted(types))
@@ -174,6 +189,9 @@ def merge(root, ids, into_id, title=None):
     fm['id'] = into_id
     fm['title'] = title or (cards[0].fm.get('title', '') + '（合并）')
     fm['status'] = 'draft'
+    if cards[0].type == 'requirement':
+        fm['workStatus'] = 'open'
+        fm.pop('closedAt', None)
     fm['mergedFrom'] = ids
     fm['version'] = '1.0.0'
     fm['revision'] = 1
@@ -229,3 +247,25 @@ def record_usage(root, card_id, kind, source='cli'):
     with open(p, 'a', encoding='utf-8') as f:
         f.write(json.dumps(evt, ensure_ascii=False) + '\n')
     return evt
+
+
+def reopen(root, card_id, by, reason):
+    card = _load_one(root, card_id)
+    _no_pending_revision(root,card)
+    if card.type != 'requirement' or card.fm.get('workStatus') != 'closed':
+        raise SystemExit('reopen 仅适用于已关闭需求')
+    if card.status not in ('active', 'stale'):
+        raise SystemExit('请先恢复已归档或废弃的卡片，再重新打开需求')
+    cards, _ = loader.load_cards(root)
+    parents = [c.id for c in cards if c.type == 'requirement' and c.fm.get('workStatus') == 'closed'
+               and any(r.get('type') == 'contains' and r.get('targetId') == card.id for r in c.relations)]
+    if parents:
+        raise SystemExit('请先重新打开已关闭父需求: ' + ', '.join(parents))
+    fm = dict(card.fm)
+    fm.update(status='draft', workStatus='open')
+    fm.pop('closedAt', None)
+    new_hash = _write(root, card, fm, card.body)
+    ev.append_event(root, ev.make_event(root, card, 'reopened', card.status, 'draft', by, reason, 'manual',
+                                      before_hash=card.content_hash, after_hash=new_hash))
+    _rebuild(root)
+    return {'cardId': card.id, 'status': 'draft', 'workStatus': 'open'}

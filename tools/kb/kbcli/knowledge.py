@@ -1,0 +1,199 @@
+"""Task-oriented local retrieval, quality hints and requirement closeout reports."""
+import datetime
+import re
+from pathlib import Path
+
+from . import aggregate, feedback, loader, revisions, sources
+
+
+def terms(text):
+    text=re.sub(r'([a-z])([A-Z])',r'\1 \2',text or '').casefold()
+    words=set(re.findall(r'[a-z0-9]+',text))
+    for phrase in re.findall(r'[\u4e00-\u9fff]+',text):
+        words.update(phrase[i:i+2] for i in range(len(phrase)-1))
+        if len(phrase)==1:words.add(phrase)
+    return words-{'the','and','for','with','synthetic','fixture','说明','范围','相关','知识','卡片','需求'}
+
+
+def evidence_quality(card):
+    warnings=[];executed=[];accepted=[]
+    for e in card.evidence_items:
+        if e.get('kind') in ('test','run'):
+            if e.get('verification')=='executed' and e.get('result')=='passed' and e.get('verifiedAt') and e.get('status')=='valid':
+                executed.append(e['ref'])
+                if not e.get('scope'):warnings.append('执行证据未说明覆盖场景: '+e['ref'])
+            else:warnings.append('仅凭测试/运行引用不能认定已执行通过: '+e.get('ref',''))
+        if e.get('verification')=='accepted' and e.get('status')=='valid':accepted.append(e.get('ref'))
+    return {'executedEvidence':executed,'acceptedEvidence':accepted,'warnings':warnings,
+            'scopeCoverage':'只覆盖证据中明确说明的场景；人工评审不等同执行验证'}
+
+
+def _visible(cards,include_restricted):return [c for c in cards if include_restricted or c.fm.get('acl')!='restricted']
+
+
+def _scope(card,product=None,period=None,environment=None):
+    sc=card.fm.get('scope') or {}
+    for key,wanted in [('products',product),('periodTypes',period),('environments',environment)]:
+        values=sc.get(key) or []
+        if wanted and values and 'all' not in values and wanted not in values:return False
+    return True
+
+
+def _warnings(card):
+    out=[]
+    if card.status!='active':out.append('知识状态: '+card.status)
+    if card.fm.get('validUntil') and str(card.fm['validUntil'])<datetime.date.today().isoformat():out.append('已超过有效期')
+    if (card.fm.get('scope') or {}).get('conditions'):out.append('需核对正文中的额外适用条件')
+    if card.type=='decision':out.append('决策/建议需核实是否已采纳及其适用范围')
+    return out+evidence_quality(card)['warnings']
+
+
+def context(root,cards,query,module=None,requirement=None,product=None,period=None,environment=None,status='active,stale',limit=12,include_restricted=False,max_chars=24000):
+    cards=_visible(cards,include_restricted);known={c.id:c for c in cards}
+    allowed=None;anchor=requirement or module
+    if anchor:
+        if anchor in known:
+            if requirement and known[anchor].type!='requirement':raise SystemExit('requirement 必须指向需求卡')
+            if module and known[anchor].type!='module':raise SystemExit('module ID 必须指向模块卡')
+            allowed={anchor}|{x['id'] for x in aggregate.describe(known[anchor],known,True)['members']}
+        elif '/' in anchor or requirement:
+            raise SystemExit('范围卡片不存在或不可见')
+        else:allowed={c.id for c in cards if c.fm.get('module')==anchor}
+    q=terms(query)
+    if not q or limit<1 or max_chars<1:raise SystemExit('请提供实际任务关键词和正数 limit')
+    items=[]
+    for c in cards:
+        if allowed is not None and c.id not in allowed:continue
+        if status!='all' and c.status not in status.split(','):continue
+        if not _scope(c,product,period,environment):continue
+        title=terms(c.fm.get('title','')+' '+c.id);summary=terms(c.fm.get('summary',''));body=terms(c.body)
+        score=4*len(q&title)+2*len(q&summary)+len(q&body)
+        if score==0:continue
+        items.append({'id':c.id,'title':c.fm.get('title'),'type':c.type,'status':c.status,'score':score,
+            'summary':c.fm.get('summary'),'body':c.body,'scope':c.fm.get('scope'),'refs':c.code_refs,
+            'evidence':c.evidence_items,'warnings':_warnings(c),'citation':{'cardId':c.id,'path':c.rel,'revision':c.fm['revision'],'contentHash':c.content_hash}})
+    items.sort(key=lambda x:(-x['score'],x['id']))
+    selected=items[:limit];matched=set()
+    for x in selected:matched |= q&terms(x['title']+' '+x['summary']+' '+x['body'])
+    allowance=max_chars//max(1,len(selected))
+    for x in selected:
+        if len(x['body'])>allowance:
+            x['body']=x['body'][:allowance]
+            x['warnings'].append('正文已按上下文预算截断；请按引用读取完整卡片')
+    groups={}
+    for x in selected:groups.setdefault(x['type'],[]).append(x['id'])
+    warnings=sorted({w for x in selected for w in x['warnings']})
+    gaps=[] if selected else ['未找到符合状态与适用范围的知识；请核对源码/资料，确认后再补充草稿']
+    if selected and q-matched:gaps.append('以下任务关键词未被现有卡片覆盖，仅作为核查线索: '+', '.join(sorted(q-matched)))
+    return {'query':query,'items':selected,'groups':groups,'warnings':warnings,'gaps':gaps,
+            'truncated':len(items)>limit,'retrieval':'本地词项与中文双字匹配；相关性候选不代表完整影响面或适用结论'}
+
+
+def overlap_scope(a,b):
+    for key in ('products','periodTypes','environments'):
+        x=set((a.fm.get('scope') or {}).get(key) or []);y=set((b.fm.get('scope') or {}).get(key) or [])
+        if x and y and 'all' not in x|y and not x&y:return False
+    return True
+
+
+def similar(cards,card=None,query='',limit=10,include_restricted=False):
+    cards=_visible(cards,include_restricted)
+    text=(card.fm.get('title','')+' '+card.fm.get('summary','')+' '+card.body) if card else query
+    q=terms(text);out=[]
+    refs={(r.get('repo'),r.get('kind'),r.get('ref')) for r in card.code_refs} if card else set()
+    for c in cards:
+        if card and c.id==card.id:continue
+        t=terms(c.fm.get('title','')+' '+c.fm.get('summary','')+' '+c.body)
+        share=q&t;score=len(share)/max(1,len(q|t) if card else len(q))
+        declared=False
+        shared_refs=refs&{(r.get('repo'),r.get('kind'),r.get('ref')) for r in c.code_refs}
+        # Check both directions explicitly; a stated conflict is a candidate even without textual similarity.
+        if card:declared=any(r.get('type')=='contradicts' and r.get('targetId')==c.id for r in card.relations) or any(r.get('type')=='contradicts' and r.get('targetId')==card.id for r in c.relations)
+        if score<0.18 and not shared_refs and not declared:continue
+        reasons=[]
+        if share:reasons.append('共享词项: '+', '.join(sorted(share)[:12]))
+        if shared_refs:reasons.append('共享代码来源')
+        if declared:reasons.append('已声明 contradicts 关系，需核对双方结论')
+        same_scope=not card or overlap_scope(card,c)
+        if not same_scope:reasons.append('适用范围不同，应分别判断')
+        neg=lambda s:bool(re.search(r'禁止|不得|无需|不允许|\bnever\b|\bmust not\b',s))
+        possible=bool(card and same_scope and len(share)>=3 and neg(card.body)!=neg(c.body))
+        if possible:reasons.append('存在相反约束措辞，可能是条件差异；需人工核实')
+        out.append({'id':c.id,'title':c.fm.get('title'),'status':c.status,'score':round(score+bool(shared_refs),3),
+                    'reasons':reasons,'possibleConflict':possible or declared,'scopeOverlap':same_scope,
+                    'exactContentMatch':bool(card and re.sub(r'\s+','',card.body)==re.sub(r'\s+','',c.body))})
+    out.sort(key=lambda x:(-x['score'],x['id']))
+    return {'items':out[:limit],'notice':'相似/冲突候选仅供核查，不自动合并、废弃或改写结论'}
+
+
+def closeout(root,cards,cid,include_restricted=False,repos=None):
+    cards=_visible(cards,include_restricted);known={c.id:c for c in cards};req=known.get(cid)
+    if req is None or req.type!='requirement':raise SystemExit('请指定可见需求卡')
+    members=aggregate.describe(req,known,True)['members'];ids={x['id'] for x in members}
+    current_revisions={c.id for c in revisions.pending(root)[0]}
+    issues=[];actions=[]
+    for member in members:
+        c=known[member['id']];warnings=_warnings(c)
+        if c.id in current_revisions:warnings.append('有未应用修订稿')
+        if warnings:issues.append({'id':c.id,'warnings':warnings,'owner':c.fm.get('owner')})
+        if c.id in current_revisions:actions.append({'action':'reviewRevision','id':c.id})
+        elif c.status=='draft':actions.append({'action':'reviewDraft','id':c.id})
+        elif c.status=='stale':actions.append({'action':'verifyOrRevise','id':c.id})
+    candidates=[]
+    q=terms(req.fm.get('title','')+' '+req.fm.get('summary','')+' '+req.body)
+    for c in cards:
+        if c.id in ids or c.id==req.id:continue
+        same_module=c.fm.get('domain')==req.fm.get('domain') and c.fm.get('module')==req.fm.get('module')
+        shared=q&terms(c.fm.get('title','')+' '+c.fm.get('summary',''))
+        if same_module and shared:
+            candidates.append({'id':c.id,'title':c.fm.get('title'),'reason':'同模块且共享需求词项；可能遗漏，也可能不在范围内'})
+    relevant=[f for f in feedback.visible_items(root,cards) if not f.get('resolved') and (f.get('module') in ids|{cid} or bool(set(f.get('cards',[]))&ids) or (f.get('query') and bool(terms(f['query'])&q)))]
+    source_issues=sources.scan(root,[known[cid] for cid in ids],repos if repos is not None else loader.repo_mapping(root))['items']
+    for issue in source_issues:
+        if issue['reason'] in ('sourceChanged','sourceUnavailable','sourceUnresolved','sourceUntracked','expired','reviewDue'):
+            actions.append({'action':'verifySource','id':issue['cardId'],'reason':issue['reason']})
+    previous=next((e for e in reversed(events_for(root,cid)) if e.get('op')=='closed'),None)
+    old=(previous or {}).get('members',{})
+    now=aggregate.member_hashes(req,known)
+    delta={'added':sorted(set(now)-set(old)),'removed':sorted(set(old)-set(now)),
+           'changed':[x for x in set(old)&set(now) if old[x]!=now[x]],'baseline':'lastClosed' if previous else 'none'}
+    if not previous:delta['notice']='首次收尾无历史完成基线，不能据此判断全部实现变化'
+    for f in relevant:actions.append({'action':'createOrLocateCard' if f['kind']=='miss' else 'resolveFeedback','feedbackId':f['id']})
+    for c in candidates:actions.append({'action':'confirmMembership','id':c['id']})
+    return {'requirement':cid,'workStatus':req.fm.get('workStatus'),'members':members,'openChildren':aggregate.open_children(req,known),
+            'issues':issues,'sourceIssues':source_issues,'candidates':candidates,'feedback':relevant,'membershipChanges':delta,'actions':actions,
+            'completionChecklist':['核对实际验收结果与最终实现','确认新增行为是否需要新卡片','梳理遗漏/多余关联','处理临时结论与待确认建议','记录未完成事项去向'],
+            'notice':'报告辅助人工收尾；候选与草稿不自动阻断，子需求关闭及人工验收仍按完成评审执行'}
+
+
+def events_for(root,cid):
+    from .events import read_events
+    return read_events(root,cid)
+
+
+def report(root,cards,include_restricted=False):
+    cards=_visible(cards,include_restricted);known={c.id for c in cards};records=[f for f in feedback.visible_items(root,cards) if not f.get('cards') or set(f.get('cards',[]))<=known]
+    counts={kind:sum(f['kind']==kind for f in records) for kind in ('useful','error','miss')}
+    counts['open']=sum(not f.get('resolved') for f in records)
+    pending_cards,_=revisions.pending(root)
+    referenced={r.get('targetId') for c in cards for r in c.relations}
+    return {'cards':len(cards),'feedback':counts,'unresolvedFeedback':[f for f in records if not f.get('resolved')],
+            'pendingRevisions':[c.id for c in pending_cards if c.id in known],
+            'orphans':[c.id for c in cards if c.id not in referenced and not c.relations],
+            'knowledgeUse':[{'cardId':c.id,'useful':sum(c.id in f.get('cards',[]) and f['kind']=='useful' for f in records),'errors':sum(c.id in f.get('cards',[]) and f['kind']=='error' for f in records)} for c in cards],
+            'qualityWarnings':[{'cardId':c.id,**evidence_quality(c)} for c in cards if evidence_quality(c)['warnings']],
+            'notice':'反馈按实际使用显式记录；引用次数和卡片数量不等同知识价值或正确性'}
+
+
+def markdown(data):
+    if 'query' in data and 'groups' in data:
+        lines=['# 任务知识上下文',data['query'],'']
+        for item in data['items']:
+            cite=item['citation']
+            lines += ['## '+item['title'], '来源：'+cite['cardId']+'；revision='+str(cite['revision'])+'；'+cite['path'],
+                      '状态：'+item['status'], '适用范围：'+str(item['scope'])]
+            lines += ['注意：'+w for w in item['warnings']]
+            lines += [item['body'],'']
+        lines += ['## 知识缺口']+data['gaps']
+        return '\n'.join(lines)+'\n'
+    return '# 知识维护报告\n\n```json\n'+__import__('json').dumps(data,ensure_ascii=False,indent=2,default=str)+'\n```\n'

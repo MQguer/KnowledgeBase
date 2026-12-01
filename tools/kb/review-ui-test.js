@@ -20,3 +20,8 @@ assert.equal(vm.runInContext("el('button',{disabled:false}).disabled",context),f
 vm.runInContext("state.form.one.action='approve'",context);
 assert.equal(vm.runInContext('collect().items.length',context),1);
 console.log('review UI: PASS');
+
+vm.runInContext("DATA.items.push({cardId:'request',type:'requirement',checks:{acceptance:false,membership:false}});initForm()",context);
+assert.equal(vm.runInContext("checksFor(DATA.items[2]).includes('acceptance') && checksFor(DATA.items[2]).includes('membership')",context),true);
+assert.equal(vm.runInContext("state.form.request.checks.membership",context),false);
+assert.equal(vm.runInContext("state.form.request.action",context),null);

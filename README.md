@@ -19,6 +19,9 @@ npx @gagerain/knowledge-base-skill install
 - “查找缓存相关的已有结论，并引用原卡片。”
 - “打开知识库的可视化卡片页面。”
 - “为草稿生成评审页面。”
+- “建立模块卡，聚合子模块和已有知识。”
+- “整理需求关联，完成评审后关闭需求。”
+- “针对当前任务整理适用知识，修订已有结论并记录使用反馈。”
 
 已有同名 Skill 使用 `install --update`。安装不会创建样例知识，也不会移动现有数据。详见 [Skill 使用说明](SKILL-USAGE.md) 和 [npm 使用说明](npm/README.md)。
 
@@ -34,6 +37,10 @@ npx @gagerain/knowledge-base-skill --root ./knowledge search "关键词" --full
 可视化生成单个 HTML，双击即可离线搜索、筛选和查看卡片/历史。人工评审使用独立评审页面，人填写结论并导出 JSON 后再应用；检查通过不会自动激活草稿。
 
 卡片、词表和评审事件保存在自己的知识目录。普通检索不写入数据；备份迁移时保留事件，工具安装目录可以独立升级。
+
+模块卡与需求卡的关系、完成评审和重开操作见 [聚合卡片说明](skills/knowledge-base/references/aggregation.md)。更新 Skill 后，旧知识目录执行 `upgrade` 更新 Schema；卡片和事件保持原位。
+
+持续修订、任务上下文、需求收尾、来源检查、去重和反馈处理见 [持续使用说明](skills/knowledge-base/references/workflows.md)。
 
 ## 从源码使用
 
@@ -69,6 +76,8 @@ Skill 与 npm 使用同一份工具源码，构建时通过白名单封装。默
 ## 验证
 
 ```bash
+.venv/bin/python tools/kb/sustainability_test.py
+.venv/bin/python tools/kb/aggregate_test.py
 .venv/bin/python tools/kb/regression.py
 .venv/bin/python tools/kb/selftest.py
 .venv/bin/python tools/card-viewer/smoke.py

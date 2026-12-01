@@ -97,6 +97,62 @@ class SkillPackageTests(unittest.TestCase):
         self.assertIn('LRU', (self.data / 'generated/viewer/index.html').read_text())
         self.run_kb('lint', '--index', '--no-symbols')
 
+    def test_aggregate_requirement_completion_and_legacy_schema_upgrade(self):
+        self.draft()
+        original=next(self.data.glob('packs/*/cards/**/*.md')).read_bytes()
+        schema=self.data/'core/schema/card.schema.yaml'
+        schema.write_text('type: object\n')
+        self.run_kb('upgrade')
+        self.assertTrue(list(self.data.glob('generated/schema-upgrades/*/card.schema.yaml')))
+        self.assertEqual(original,next(self.data.glob('packs/*/cards/**/*.md')).read_bytes())
+        self.run_kb('upgrade')
+        p=json.loads(self.payload.read_text())
+        p.update(id='general/design/cache/cache-module',type='module',title='Cache module',
+                 relations=[{'type':'contains','targetId':'general/design/cache/lru'}],
+                 body='## 模块说明\nCache scope.\n## 模块边界\nLocal caching.\n')
+        self.payload.write_text(json.dumps(p));self.run_kb('draft',str(self.payload))
+        p.update(id='general/design/cache/cache-request',type='requirement',title='Cache request',
+                 relations=[{'type':'involves','targetId':'general/design/cache/cache-module'}],
+                 body='## 需求说明\nCache behavior.\n## 验收与完成总结\nFixture verified.\n')
+        self.payload.write_text(json.dumps(p));self.run_kb('draft',str(self.payload))
+        members=json.loads(self.run_kb('members','general/design/cache/cache-module','--recursive','--candidates').stdout)
+        self.assertEqual(1,len(members['members']));self.assertEqual(1,len(members['incoming']))
+        self.assertEqual(1,len(json.loads(self.run_kb('search','Cache','--type','requirement','--work-status','open','--status','all').stdout)['items']))
+        self.run_kb('review','build','--scope','card:general/design/cache/cache-request','--no-symbols')
+        template=next(self.data.glob('generated/review/*/review.template.json'))
+        r=json.loads(template.read_text());r['reviewers']=[{'erp':'tester'}]
+        r['items'][0].update(action='approve',checks=dict.fromkeys(r['items'][0]['checks'],True))
+        output=self.base/'review.json';output.write_text(json.dumps(r))
+        self.run_kb('review','apply',str(output),'--dry-run');self.run_kb('review','apply',str(output))
+        found=json.loads(self.run_kb('search','Cache','--type','requirement','--work-status','closed').stdout)['items']
+        self.assertEqual(1,len(found))
+        self.run_kb('view');self.run_kb('lint','--index','--no-symbols')
+        self.run_kb('reopen','general/design/cache/cache-request','--reason','Scope expanded')
+        self.run_kb('lint','--index','--no-symbols')
+
+    def test_installed_sustainable_workflow_promotes_revision_and_records_feedback(self):
+        self.draft();cid='general/design/cache/lru'
+        self.run_kb('review','build','--scope','draft','--no-symbols')
+        template=next(self.data.glob('generated/review/*/review.template.json'))
+        r=json.loads(template.read_text());r['reviewers']=[{'erp':'tester'}]
+        r['items'][0].update(action='approve',checks=dict.fromkeys(r['items'][0]['checks'],True))
+        output=self.base/'review.json';output.write_text(json.dumps(r));self.run_kb('review','apply',str(output))
+        draft=json.loads(self.run_kb('revise',cid,'--reason','New cache behavior').stdout)
+        candidate=Path(draft['path']);candidate.write_text(candidate.read_text()+'\nNew cache behavior verified.\n')
+        before=json.loads(self.run_kb('context','LRU').stdout)
+        self.assertNotIn('New cache behavior',before['items'][0]['body'])
+        self.run_kb('lint','--revisions','--no-symbols')
+        self.run_kb('review','build','--scope','revisions','--no-symbols')
+        template=next(p.parent/'review.template.json' for p in self.data.glob('generated/review/*/data.json') if json.loads(p.read_text())['meta']['scope']=='revisions')
+        r=json.loads(template.read_text());r['reviewers']=[{'erp':'tester'}]
+        r['items'][0].update(action='approve',checks=dict.fromkeys(r['items'][0]['checks'],True))
+        output.write_text(json.dumps(r));self.run_kb('review','apply',str(output),'--dry-run');self.run_kb('review','apply',str(output))
+        after=json.loads(self.run_kb('context','LRU').stdout);self.assertIn('New cache behavior',after['items'][0]['body'])
+        feedback=json.loads(self.run_kb('feedback','add','--kind','miss','--query','cache concurrency','--note','Missing scenario').stdout)
+        self.run_kb('feedback','resolve',feedback['id'],'--card',cid,'--note','Verified updated scope')
+        self.run_kb('similar','--card',cid);self.run_kb('similar','--query','cache');self.run_kb('health','scan');self.run_kb('report');self.run_kb('view')
+        self.run_kb('lint','--index','--no-symbols')
+
     def test_draft_does_not_overwrite_or_activate(self):
         self.draft()
         original = next(self.data.glob('packs/*/cards/**/*.md')).read_bytes()

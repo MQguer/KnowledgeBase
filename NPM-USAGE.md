@@ -1,6 +1,6 @@
 # npm 分发与使用
 
-已于 2026-12-01 发布到官方 npm：`@gagerain/knowledge-base-skill@0.1.0`，latest 为 0.1.0。底层 Skill/CLI 与独立 ZIP 共用维护源。
+官方 npm 包名为 `@gagerain/knowledge-base-skill`。源码版本见 npm/package.json，在线版本通过 `npm view @gagerain/knowledge-base-skill version --registry=https://registry.npmjs.org` 确认。Skill/CLI 与独立 ZIP 共用维护源。
 
 ## 他人安装
 
@@ -32,7 +32,7 @@ npx @gagerain/knowledge-base-skill --root ./knowledge view --open
 ```bash
 python3 tools/package_npm.py
 npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local/build/npm
-npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.1.0.tgz --dry-run --registry=https://registry.npmjs.org
+npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.3.0.tgz --dry-run --registry=https://registry.npmjs.org
 ```
 
 构建使用白名单：Node 命令入口、package.json、npm README、已有最小 Skill。没有设计文档、业务卡片、历史事件、原测试、虚拟环境或机器路径。
@@ -44,7 +44,7 @@ npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.1.0.tgz --dry-run
 ```bash
 npm login --registry=https://registry.npmjs.org
 npm whoami --registry=https://registry.npmjs.org
-npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.1.0.tgz --access public --registry=https://registry.npmjs.org
+npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.3.0.tgz --access public --registry=https://registry.npmjs.org
 npm view @gagerain/knowledge-base-skill version --registry=https://registry.npmjs.org
 ```
 

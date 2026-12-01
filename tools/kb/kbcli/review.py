@@ -6,11 +6,14 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 
 from . import events as ev
 from . import index as kb_index
 from . import lint as kb_lint
 from . import loader
+from . import aggregate
+from . import revisions, sources, knowledge
 from . import overlay as kb_overlay
 from . import ops as kb_ops
 from .markdown import render_md
@@ -79,6 +82,8 @@ def _checks_for(issues):
 def _select(cards, scope, root, changed=None, repos=None):
     if scope in ('draft', 'stale', 'active', 'deprecated', 'archived'):
         return [c for c in cards if c.status == scope]
+    if scope == 'revisions':
+        return revisions.pending(root)[0]
     if scope == 'all':
         return list(cards)
     if scope.startswith('card:'):
@@ -108,7 +113,13 @@ def _select(cards, scope, root, changed=None, repos=None):
 def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None, legacy_patches=False, include_restricted=False):
     cards, errors = loader.load_cards(root)
     resolved, ov_meta = kb_overlay.resolve_cards(root, cards, project, legacy_patches)
-    issues = kb_lint.run_lint(root, cards, symbols=symbols, check_index=use_index, project=project, legacy_patches=legacy_patches)
+    revision_cards, revision_errors = revisions.pending(root) if scope == 'revisions' else ([], [])
+    if revision_cards and project:
+        raise SystemExit('修订稿当前针对基础卡；项目覆盖请维护对应覆盖卡')
+    errors.extend(revision_errors)
+    revision_by_id = {c.id: c for c in revision_cards}
+    review_cards = [revision_by_id.get(c.id, c) for c in resolved]
+    issues = kb_lint.run_lint(root, review_cards, symbols=symbols, check_index=use_index and not revision_cards, project=project, legacy_patches=legacy_patches)
     by_card = {}
     for i in issues:
         by_card.setdefault(i.card, []).append(i.as_dict())
@@ -118,6 +129,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     base = out_dir or os.path.join(root, 'generated', 'review', session)
     os.makedirs(base, exist_ok=True)
     items = []
+    by_id = {c.id: c for c in review_cards}
     for c in selected:
         items.append({
             'cardId': c.id,
@@ -126,6 +138,13 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'domain': c.fm.get('domain'),
             'module': c.fm.get('module'),
             'status': c.status,
+            'workStatus': c.fm.get('workStatus'),
+            'aggregation': aggregate.describe(c, {k: v for k, v in by_id.items() if include_restricted or v.fm.get('acl') != 'restricted'}),
+            'memberHashes': aggregate.member_hashes(c, by_id) if c.type == 'requirement' else {},
+            'revisionBase': revisions.baseline(root, c.id) if c.id in revision_by_id else None,
+            'sourceState': sources.snapshot(c, symbols),
+            'quality': knowledge.evidence_quality(c),
+            'closeout': knowledge.closeout(root, list(by_id.values()), c.id, include_restricted, symbols.repos if symbols else None) if c.type == 'requirement' else None,
             'owner': c.fm.get('owner'),
             'summary': c.fm.get('summary'),
             'scope': c.fm.get('scope') or {},
@@ -137,8 +156,8 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'acl': c.fm.get('acl'),
             'bodyHtml': render_md(c.body),
             'issues': by_card.get(c.id, []),
-            'checks': _checks_for([i for i in issues if i.card == c.id]),
-            'diff': _card_diff(root, c.id, c.rel, c.project),
+            'checks': dict(_checks_for([i for i in issues if i.card == c.id]), **({'acceptance': False, 'membership': False} if c.type == 'requirement' else {})),
+            'diff': {'mode': 'live', 'text': '\n'.join(_simple_diff(loader.read_text(os.path.join(root, revisions.baseline(root, c.id)['path'])).splitlines(), loader.read_text(c.path).splitlines()))} if c.id in revision_by_id else _card_diff(root, c.id, c.rel, c.project),
             'overrides': (ov_meta.get('overrides') or {}).get(c.id),
             'patchedBy': (ov_meta.get('patchedBy') or {}).get(c.id, []),
             'patchApplied': bool((ov_meta.get('patchedBy') or {}).get(c.id)),
@@ -172,7 +191,8 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     manifest = {'sessionId': session, 'scope': scope, 'cards': len(items),
                 'generatedAt': data['meta']['generatedAt'], 'lint': data['meta']['lint'],
                 'parseErrors': errors, 'project': project, 'legacyPatches': legacy_patches,
-                'items': [{k: it[k] for k in ('cardId', 'baseRevision', 'baseContentHash', 'sourceHash', 'path', 'patchApplied')} for it in items]}
+                'sourceRepos': symbols.repos if symbols else {},
+                'items': [{k: it[k] for k in ('cardId', 'baseRevision', 'baseContentHash', 'sourceHash', 'path', 'patchApplied', 'memberHashes', 'revisionBase', 'sourceState')} for it in items]}
     with open(os.path.join(base, 'data.json'), 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1, default=str)
     with open(os.path.join(base, 'review.template.json'), 'w', encoding='utf-8') as f:
@@ -231,6 +251,9 @@ def apply(root, review_path, dry_run=False):
         raise SystemExit('项目覆盖存在冲突，请先 lint --project 并修复')
     if len({c.id for c in cards}) != len(cards):
         raise SystemExit('存在重复卡片 id，请先 lint')
+    live_by_id = {c.id: c for c in cards}
+    pending_by_id = {c.id: c for c in revisions.pending(root)[0]}
+    cards = [pending_by_id[c.id] if baselines.get(c.id, {}).get('revisionBase') and c.id in pending_by_id else c for c in cards]
     current_issues = kb_lint.run_lint(root, cards)
     by_id = {c.id: c for c in cards}
     aliases = {}
@@ -239,7 +262,8 @@ def apply(root, review_path, dry_run=False):
             aliases[a] = c.id
     report = {'applied': 0, 'conflict': 0, 'invalid': 0, 'unauthorized': 0, 'notFound': 0, 'details': []}
     touched, seen = False, set()
-    for item in data.get('items') or []:
+    initial_hashes = {c.id: c.content_hash for c in cards}
+    for item in aggregate.children_first(data.get('items') or [], by_id):
         cid = item.get('cardId')
         real = by_id.get(cid) or by_id.get(aliases.get(cid))
         action = item.get('action')
@@ -252,11 +276,21 @@ def apply(root, review_path, dry_run=False):
             report['notFound'] += 1
             report['details'].append({'cardId': cid, 'result': 'notFound'})
             continue
-        if not erp or not _authorized(real, erp):
+        authority = live_by_id.get(cid) if baselines.get(cid, {}).get('revisionBase') else real
+        if not erp or not _authorized(authority, erp):
             report['unauthorized'] += 1
             report['details'].append({'cardId': cid, 'result': 'unauthorized', 'reviewer': erp})
             continue
         baseline = baselines.get(cid)
+        revision_base = baseline.get('revisionBase') if baseline else None
+        live = live_by_id.get(cid) if revision_base else None
+        if revision_base and (not live or live.content_hash != revision_base['contentHash']
+                or live.fm['revision'] != revision_base['revision']
+                or loader.source_hash(live.path) != revision_base['sourceHash']
+                or real.type != live.type or real.path == live.path):
+            report['conflict'] += 1
+            report['details'].append({'cardId': cid, 'result': 'conflict', 'reason': '正式版本或修订基线已变化，请重新创建修订'})
+            continue
         current_baseline = (real.fm.get('revision'), real.content_hash)
         submitted = (item.get('baseRevision'), item.get('baseContentHash'))
         expected = (baseline.get('baseRevision'), baseline.get('baseContentHash')) if baseline else None
@@ -272,8 +306,26 @@ def apply(root, review_path, dry_run=False):
             report['invalid'] += 1
             report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': '当前状态或旧 patch 预览不支持评审回写'})
             continue
+        if action == 'approve' and baseline.get('sourceState', {}).get('files'):
+            changed_sources, unavailable = sources.compare(baseline['sourceState'], manifest.get('sourceRepos', {}), root)
+            if changed_sources or unavailable:
+                report['conflict'] += 1
+                report['details'].append({'cardId': cid, 'result': 'conflict', 'reason': '来源文件已变化或无法核对，请重新生成评审'})
+                continue
+        if action == 'approve' and real.type == 'requirement':
+            changed = any(initial_hashes.get(cid) != h for cid, h in baseline.get('memberHashes', {}).items())
+            if changed:
+                report['conflict'] += 1
+                report['details'].append({'cardId': real.id, 'result': 'conflict', 'reason': '关联卡片已变化，请重新生成需求完成评审'})
+                continue
+            pending = aggregate.open_children(real, by_id)
+            if pending:
+                report['invalid'] += 1
+                report['details'].append({'cardId': real.id, 'result': 'invalid', 'reason': '子需求未关闭: ' + ', '.join(pending)})
+                continue
         blocked = any(i.severity == 'error' and i.card == real.id for i in current_issues)
-        checks_ok = all((item.get('checks') or {}).get(k) is True for k in CHECK_KEYS)
+        keys = CHECK_KEYS + (['acceptance', 'membership'] if real.type == 'requirement' else [])
+        checks_ok = all((item.get('checks') or {}).get(k) is True for k in keys)
         if action == 'approve' and (blocked or not checks_ok):
             report['invalid'] += 1
             report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': 'approve 需要本地校验及人工 checks 全部通过'})
@@ -294,6 +346,9 @@ def apply(root, review_path, dry_run=False):
             if before_status != 'active':
                 kb_ops.validate_transition(before_status, 'active')
             fm['status'] = 'active'
+            if real.type == 'requirement':
+                fm['workStatus'] = 'closed'
+                fm.setdefault('closedAt', today)
             fm['lastReviewedAt'] = today
             fm['lastReviewedBy'] = erp
             fm['reviewers'] = sorted(set((fm.get('reviewers') or []) + [erp]))
@@ -306,19 +361,55 @@ def apply(root, review_path, dry_run=False):
                 report['details'].append({'cardId': cid, 'result': 'needsManualAction',
                                           'reason': '生效或待复审卡不自动降级，请人工 transition'})
         if dry_run:
+            by_id[real.id] = live if live and action == 'reject' else loader.Card(root, real.path, fm, body)
             report['applied'] += 1
             report['details'].append({'cardId': cid, 'result': 'dry-run', 'action': action})
             continue
+        if live and action != 'approve':
+            if action == 'reject':
+                revisions.archive(root, real)
+                by_id[real.id] = live
+            else:
+                fm['status'] = 'draft'
+                fm['revision'] = real.fm['revision'] + 1
+                with open(real.path, 'w', encoding='utf-8') as f:
+                    f.write(loader.dump_card(fm, body))
+            ev.append_event(root, ev.make_event(root, live, 'revision-feedback', live.status, live.status, erp,
+                                               item.get('comment') or action, 'review:' + session, result=action))
+            report['applied'] += 1
+            report['details'].append({'cardId': cid, 'result': 'applied', 'action': action})
+            continue
+        target_path = live.path if live else real.path
+        if live:
+            revisions.archive(root, real, live, keep_pending=True)
         fm['revision'] = real.fm.get('revision', 1) + 1
         new_text = loader.dump_card(fm, body)
-        with open(real.path, 'w', encoding='utf-8') as f:
-            f.write(new_text)
+        fd, staged = tempfile.mkstemp(prefix='.review-', dir=os.path.dirname(target_path))
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                f.write(new_text)
+            os.chmod(staged, os.stat(target_path).st_mode & 0o777)
+            os.replace(staged, target_path)
+        finally:
+            if os.path.exists(staged):
+                os.unlink(staged)
+        if live:
+            revisions.finish(root, real.id)
         _write_snapshot(root, real.id, new_text, real.project)
-        new_fm, new_body, _ = loader.parse_card(real.path)
+        new_fm, new_body, _ = loader.parse_card(target_path)
         new_hash = loader.canonical_hash(new_fm, new_body)
-        by_id[real.id] = loader.Card(root, real.path, new_fm, new_body)
+        by_id[real.id] = loader.Card(root, target_path, new_fm, new_body)
         touched = True
         if action == 'approve':
+            if baseline.get('sourceState', {}).get('files'):
+                sources.save(root, by_id[real.id], baseline['sourceState'], confirmed=True, note='人工评审通过时的来源基线', by=erp)
+            if live:
+                ev.append_event(root, ev.make_event(root, live, 'revision-applied', live.status, 'active', erp,
+                    '修订评审通过并替换正式版本', 'review:' + session, before_hash=live.content_hash, after_hash=new_hash))
+            if real.type == 'requirement' and real.fm.get('workStatus') != 'closed':
+                ev.append_event(root, ev.make_event(root, real, 'closed', before_status, 'active', erp,
+                    '需求完成评审通过', 'review:' + session, before_hash=real.content_hash, after_hash=new_hash,
+                    extra={'members': aggregate.member_hashes(real, by_id)}))
             ev.append_event(root, ev.make_event(root, real, 'transition', before_status, 'active', erp,
                                                 '评审通过', 'review:' + str(data.get('sessionId')),
                                                 before_hash=real.content_hash, after_hash=new_hash))
@@ -398,6 +489,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <script>
 const DATA=JSON.parse(document.getElementById('kb-data').textContent);
 const CHECKS=['evidence','sections','refs','scope','forbiddenPatterns'];
+function checksFor(it){return it.type==='requirement'?[...CHECKS,'acceptance','membership']:CHECKS}
 const state={sel:null,f:{type:new Set(),status:new Set(),err:new Set()},form:{}};
 function el(t,a,...k){const e=document.createElement(t);for(const [x,v] of Object.entries(a||{})){if(x==='class')e.className=v;else if(x==='html')e.innerHTML=v;else if(x==='checked'||x==='disabled')e[x]=!!v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k){if(c==null)continue;e.appendChild(typeof c==='string'?document.createTextNode(c):c)}return e}
 function badge(t,c){return el('span',{class:'badge '+(c||'')},t)}
@@ -428,7 +520,14 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   if(!it){d.innerHTML='<p class="muted">从左侧选择一张卡片</p>';return}
   const form=state.form[it.cardId];d.innerHTML='';
   d.appendChild(el('h2',{},it.title));d.appendChild(el('div',{class:'sub'},it.cardId+'　'+it.path));
-  d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision)));
+  d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision),it.workStatus?badge(it.workStatus):null));
+  if(it.type==='requirement')d.appendChild(el('p',{class:'muted'},'这是需求完成评审：通过并应用后关闭需求；请确认验收结果、最终关联清单和子需求完成情况。关联卡片不会自动获批。'));
+  const members=(it.aggregation||{}).members||[];
+  if(members.length)d.appendChild(el('h3',{},'关联成员与子需求'),el('ul',{},...members.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:'')))));
+  if((it.sourceState||{}).unresolved?.length)d.appendChild(el('h3',{},'尚未定位的来源'),el('pre',{class:'code'},JSON.stringify(it.sourceState.unresolved,null,2)));
+  if(it.revisionBase)d.appendChild(el('p',{class:'muted'},'独立修订评审：通过后替换正式版；需修改或拒绝均保留当前正式版。'));
+  if(it.closeout){d.appendChild(el('h3',{},'需求收尾与知识整理'));d.appendChild(el('pre',{class:'code'},JSON.stringify(it.closeout,null,2)));}
+  if((it.quality||{}).warnings?.length)d.appendChild(el('h3',{},'证据验证边界'),el('ul',{},...it.quality.warnings.map(x=>el('li',{},x))));
   const kw=el('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0'});
   for(const [k,v] of [['域/模块',(it.domain||'')+' / '+(it.module||'')],['负责人',it.owner],['摘要',it.summary]]) kw.appendChild(el('div',{style:'border:1px solid var(--line);border-radius:8px;padding:6px 8px'},el('div',{style:'font-size:11px;color:var(--muted)'},k),el('div',{},v||'—')));
   d.appendChild(kw);
@@ -443,12 +542,12 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
     el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='needsChange',onchange:()=>{form.action='needsChange';renderDetail()}}),' 需修改（needsChange）'),
     el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='reject',onchange:()=>{form.action='reject';renderDetail()}}),' 拒绝（reject）')));
   const cks=el('div',{class:'checks'});
-  for(const k of CHECKS){const cb=el('input',{type:'checkbox'});cb.checked=!!form.checks[k];cb.addEventListener('change',()=>{form.checks[k]=cb.checked;renderDetail()});
-    cks.appendChild(el('label',{},cb,' '+k))}
+  for(const k of checksFor(it)){const cb=el('input',{type:'checkbox'});cb.checked=!!form.checks[k];cb.addEventListener('change',()=>{form.checks[k]=cb.checked;renderDetail()});
+    cks.appendChild(el('label',{},cb,' '+({acceptance:'验收结果与完成总结已核对',membership:'最终关联清单已梳理、子需求已完成'}[k]||k)))}
   box.appendChild(el('div',{},'检查项（approve 需全选）',cks));
   const ta=el('textarea',{rows:'3',style:'width:100%',placeholder:'needsChange / reject 必须填写说明'},form.comment);ta.addEventListener('input',()=>{form.comment=ta.value});
   box.appendChild(el('div',{},'评审意见',ta));
-  const allOk=CHECKS.every(k=>form.checks[k]);const can=form.action==='approve'?allOk:!!form.action&&!!(form.comment||'').trim();
+  const allOk=checksFor(it).every(k=>form.checks[k]);const can=form.action==='approve'?allOk:!!form.action&&!!(form.comment||'').trim();
   box.appendChild(el('div',{class:'actions'},el('button',{class:'primary',disabled:!can,onclick:()=>{toast('已记录到表单；点击右上角导出 review.json');}},can?'已填写':'请补齐检查项/意见'),
     el('button',{onclick:()=>{document.getElementById('export').click()}},'导出 review.json')));
   d.appendChild(box);
@@ -458,7 +557,7 @@ function collect(){const erp=document.getElementById('reviewer').value.trim();
   return {schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.2.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function download(){const erp=document.getElementById('reviewer').value.trim();if(!erp){alert('请先填写评审人 ERP');return}
   const obj=collect();if(!obj.items.length){alert('请先明确填写至少一张卡的评审结论');return}
-  if(obj.items.some(i=>i.action==='approve'?!CHECKS.every(k=>i.checks[k]):!i.comment.trim())){alert('请补齐检查项或修改意见');return}
+  if(obj.items.some(i=>i.action==='approve'?!checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k]):!i.comment.trim())){alert('请补齐检查项或修改意见');return}
   const blob=new Blob([JSON.stringify(obj,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='review.json';a.click();URL.revokeObjectURL(a.href);toast('已导出 review.json，请执行 kb review apply')}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}

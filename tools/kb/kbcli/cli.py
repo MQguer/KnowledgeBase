@@ -36,10 +36,16 @@ def _symbols(root, args):
 def cmd_lint(args):
     root = _root(args)
     cards, errors = loader.load_cards(root)
+    if getattr(args, 'revisions', False):
+        from . import revisions
+        pending, pending_errors = revisions.pending(root)
+        errors.extend(pending_errors)
+        candidates = {c.id: c for c in pending}
+        cards = [candidates.get(c.id, c) for c in cards]
     if getattr(args, 'changed', False) or getattr(args, 'staged', False):
         print('INFO: --staged/--changed 兼容参数：当前全量校验卡片（含关系目标）', file=sys.stderr)
     sym = _symbols(root, args)
-    issues = kb_lint.run_lint(root, cards, symbols=sym, check_index=getattr(args, 'index', False),
+    issues = kb_lint.run_lint(root, cards, symbols=sym, check_index=getattr(args, 'index', False) and not getattr(args, 'revisions', False),
                               project=getattr(args, 'project', None), legacy_patches=getattr(args, 'legacy_patches', False))
     summary = kb_lint.summarize(issues)
     if errors:
@@ -153,6 +159,48 @@ def cmd_view(args):
     return 0
 
 
+def cmd_members(args):
+    from . import aggregate
+    root = _root(args)
+    cards, errors = loader.load_cards(root)
+    cards, meta = kb_overlay.resolve_cards(root, cards, args.project)
+    if errors or meta['issues']:
+        raise SystemExit('卡片或项目覆盖解析失败，请先 lint')
+    visible = {c.id: c for c in cards if args.include_restricted or c.fm.get('acl') != 'restricted'}
+    card = visible.get(args.card_id)
+    if card is None:
+        raise SystemExit('卡片不存在或不可见')
+    data = aggregate.describe(card, visible, args.recursive)
+    data.update(id=card.id, type=card.type, workStatus=card.fm.get('workStatus'))
+    if args.candidates and card.type == 'module':
+        linked = {m['id'] for m in aggregate.describe(card, visible, True)['members']}
+        data['candidates'] = [{'id': c.id, 'title': c.fm.get('title'), 'type': c.type} for c in visible.values()
+                              if c.id != card.id and c.id not in linked
+                              and c.fm.get('domain') == card.fm.get('domain')
+                              and c.fm.get('module') == card.fm.get('module')]
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_upgrade(args):
+    from pathlib import Path
+    import datetime
+    import shutil
+    root = Path(_root(args))
+    source = Path(__file__).resolve().parents[3] / 'core/schema/card.schema.yaml'
+    target = root / 'core/schema/card.schema.yaml'
+    changed = target.read_bytes() != source.read_bytes()
+    backup = None
+    if changed:
+        backup = root / 'generated/schema-upgrades' / datetime.datetime.now().strftime('%Y%m%d%H%M%S%f') / target.name
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(target, backup)
+        shutil.copy2(source, target)
+    print(json.dumps({'schemaUpdated': changed, 'backup': str(backup) if backup else None,
+                      'next': 'lint --no-symbols; index --no-symbols; view'}, ensure_ascii=False))
+    return 0
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog='kb', description='知识基座 CLI（工具链）')
     ap.add_argument('--root', help='知识基座根（包含 packs/ 与 core/）')
@@ -161,6 +209,7 @@ def build_parser():
     p = sub.add_parser('lint', help='schema/规则/引用/索引校验')
     p.add_argument('--json', action='store_true')
     p.add_argument('--index', action='store_true', help='校验索引一致性')
+    p.add_argument('--revisions', action='store_true', help='以待审修订稿代入正式卡校验，不修改正式版')
     p.add_argument('--changed', action='store_true', help='兼容参数；当前全量校验卡片')
     p.add_argument('--staged', action='store_true')
     p.add_argument('--no-symbols', action='store_true')
@@ -182,7 +231,7 @@ def build_parser():
     p = sub.add_parser('review', help='评审页生成与回写')
     rsub = p.add_subparsers(dest='review_cmd')
     pb = rsub.add_parser('build')
-    pb.add_argument('--scope', default='draft', help='draft|stale|active|all|changed|card:<id>')
+    pb.add_argument('--scope', default='draft', help='draft|stale|active|all|changed|revisions|card:<id>')
     pb.add_argument('--index', action='store_true')
     pb.add_argument('--no-symbols', action='store_true')
     pb.add_argument('--repo-root'); pb.add_argument('--repo', action='append')
@@ -192,11 +241,25 @@ def build_parser():
     pa.add_argument('--dry-run', action='store_true')
     pa.set_defaults(func=cmd_review_apply)
 
-    p = sub.add_parser('transition', help='状态迁移（active 需 --by-human）')
+    p = sub.add_parser('transition', help='状态迁移（active 需人工评审；关闭需求重开用 reopen）')
     p.add_argument('card_id'); p.add_argument('--to', required=True)
     p.add_argument('--by', default=__import__('getpass').getuser()); p.add_argument('--reason', default='manual')
     p.add_argument('--by-human', action='store_true'); p.add_argument('--replacement')
     p.set_defaults(func=lambda a: print(kb_ops.transition(_root(a), a.card_id, a.to, a.by, a.reason, a.by_human, a.replacement)) or 0)
+
+    p = sub.add_parser('members', help='聚合成员、反向引用及模块遗漏候选（只读）')
+    p.add_argument('card_id'); p.add_argument('--recursive', action='store_true')
+    p.add_argument('--candidates', action='store_true')
+    p.add_argument('--project'); p.add_argument('--include-restricted', action='store_true')
+    p.set_defaults(func=cmd_members)
+
+    p = sub.add_parser('reopen', help='重新打开已关闭需求，恢复 draft/open')
+    p.add_argument('card_id'); p.add_argument('--reason', required=True)
+    p.add_argument('--by', default=__import__('getpass').getuser())
+    p.set_defaults(func=lambda a: print(kb_ops.reopen(_root(a), a.card_id, a.by, a.reason)) or 0)
+
+    p = sub.add_parser('upgrade', help='更新知识目录 Schema（保留旧文件备份，不改卡片）')
+    p.set_defaults(func=cmd_upgrade)
 
     p = sub.add_parser('rename', help='重命名卡片 id（写 aliases）')
     p.add_argument('card_id'); p.add_argument('new_id')
@@ -225,6 +288,9 @@ def build_parser():
     p.add_argument('--out'); p.add_argument('--open', action='store_true')
     p.add_argument('--include-restricted', action='store_true')
     p.set_defaults(func=cmd_view)
+
+    from . import workflow
+    workflow.register(sub, _root, _symbols)
 
     p = sub.add_parser('version')
     p.set_defaults(func=lambda a: print('kb 0.2.0') or 0)

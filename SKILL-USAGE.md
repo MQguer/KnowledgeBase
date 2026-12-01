@@ -16,6 +16,10 @@
 | 应用结果 | `用 $knowledge-base 应用我从评审页面导出的 /path/to/review.json。` |
 | 维护检查 | `用 $knowledge-base 检查 /path/to/kb 的结构和引用，先只报告问题。` |
 | 代码影响 | `用 $knowledge-base 根据仓库映射分析未提交代码对知识卡片的影响。` |
+| 聚合知识 | `用 $knowledge-base 为缓存模块建立模块卡，关联子模块与已有知识。` |
+| 任务上下文 | `用 $knowledge-base 为当前任务整理适用知识、引用与待核实条件。` |
+| 正式卡修订 | `用 $knowledge-base 为这张正式卡创建独立修订稿，旧版继续可用。` |
+| 需求收尾 | `用 $knowledge-base 检查该需求的知识变更、遗漏和未解决反馈。` |
 | 迁移备份 | `用 $knowledge-base 将 /path/to/kb 备份到 /path/to/backup.zip，保留评审历史。` |
 
 知识目录与 Skill 安装目录分开；新库为空，不导入任何测试样例。已有知识库直接指定路径即可，不需要迁移到 Skill 内。
@@ -87,3 +91,5 @@ knowledge-base/
 源码位于本项目 `skills/knowledge-base`；运行代码维护源仍为 tools/kb 与 tools/card-viewer。`python3 tools/package_skill.py` 使用白名单在 `_local/build/skills` 生成独立安装目录与 ZIP，避免手工维护第二套代码。
 
 本次面向 Codex 安装与验证；Python 入口可供其他 Agent 调用，但未自动修改或验证 Claude Code/JoyCode 的客户端适配。
+
+模块与需求聚合详见 [聚合说明](skills/knowledge-base/references/aggregation.md)；独立修订、来源检查、相似候选和实际使用反馈详见 [持续维护](skills/knowledge-base/references/workflows.md)。旧知识目录更新 Skill 后运行 `upgrade`，再 lint/index/view；旧 Schema 自动备份。

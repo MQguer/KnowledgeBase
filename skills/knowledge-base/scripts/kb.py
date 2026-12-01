@@ -104,6 +104,8 @@ def draft(root, args):
     data = dict(data)
     if data.get('status', 'draft') != 'draft':
         raise ValueError('draft 只创建草稿；激活请使用人工评审结果')
+    if data.get('workStatus', 'open') != 'open' or data.get('closedAt'):
+        raise ValueError('新需求只能为 open；关闭请使用人工完成评审')
     cid = data.get('id', '')
     if not isinstance(cid, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*){3}', cid):
         raise ValueError('id 应为 prefix/domain/module/slug，使用小写字母、数字、连字符')
@@ -122,6 +124,9 @@ def draft(root, args):
     data.setdefault('owner', getpass.getuser())
     data.setdefault('refs', {'codeRefs': []})
     data.setdefault('evidence', {'items': []})
+    for item in data.get('evidence', {}).get('items', []):
+        if item.get('kind') in ('test', 'run'):
+            item.setdefault('verification', 'source')
     data['status'] = 'draft'
     data['revision'] = 1
     fm = loader.with_defaults(data)
@@ -147,6 +152,7 @@ def search(root, args):
     parser.add_argument('query')
     parser.add_argument('--status', default='active,stale', help='逗号分隔，或 all')
     parser.add_argument('--type')
+    parser.add_argument('--work-status', choices=['open', 'closed'])
     parser.add_argument('--product')
     parser.add_argument('--project')
     parser.add_argument('--legacy-patches', action='store_true')
@@ -166,6 +172,8 @@ def search(root, args):
             continue
         if opts.type and c.type != opts.type:
             continue
+        if opts.work_status and fm.get('workStatus') != opts.work_status:
+            continue
         if fm.get('acl') == 'restricted' and not opts.include_restricted:
             continue
         products = (fm.get('scope') or {}).get('products') or []
@@ -176,10 +184,10 @@ def search(root, args):
                     for field, weight in zip(fields, (4, 3, 2, 1)))
         if not score:
             continue
-        item = {k: fm.get(k) for k in ('id', 'title', 'type', 'status', 'summary', 'scope', 'validUntil', 'lastReviewedAt', 'reviewIntervalDays')}
+        item = {k: fm.get(k) for k in ('id', 'title', 'type', 'status', 'summary', 'scope', 'validUntil', 'lastReviewedAt', 'reviewIntervalDays', 'workStatus', 'closedAt')}
         item.update(confidence=loader.derive_confidence(fm), path=str(Path(c.path).resolve()), score=score)
         if opts.full:
-            item.update(body=c.body, refs=c.code_refs, evidence=c.evidence_items)
+            item.update(body=c.body, refs=c.code_refs, evidence=c.evidence_items, relations=c.relations)
         result.append(item)
     result.sort(key=lambda x: (-x['score'], x['id']))
     print(json.dumps({'items': result[:opts.limit], 'parseErrors': errors, 'overlayIssues': meta['issues']},

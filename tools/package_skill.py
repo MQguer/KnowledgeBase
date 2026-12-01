@@ -22,6 +22,7 @@ def build(output):
     for path in sorted((source / 'references').glob('*.md')):
         dest = target / 'references' / path.name; dest.parent.mkdir(exist_ok=True)
         shutil.copy2(path, dest)
+    shutil.copytree(source / 'assets/templates', target / 'assets/templates', dirs_exist_ok=True)
     runtime = target / 'scripts/runtime'
     files = [ROOT / 'requirements.txt', ROOT / 'core/schema/card.schema.yaml',
              ROOT / 'core/lint/rules.yaml', ROOT / 'tools/card-viewer/build.py',

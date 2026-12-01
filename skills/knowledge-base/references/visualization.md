@@ -27,3 +27,9 @@ python3 "$ENTRY" --root /path/to/kb review build --scope draft --no-symbols
 生成包含正文、范围、代码引用、证据、lint 和 diff 的评审页面，卡片默认未评审。人明确选择 approve/needsChange/reject，补齐检查项/意见后导出 review.json。
 
 原生查看器安装包不属于本 Skill 的必需依赖；可视化直接由随 Skill 分发的生成器完成。apply 流程见 maintenance.md。
+
+## 聚合浏览
+
+module / requirement 以独立类型筛选；需求另有 open / closed 进度筛选。详情展示直接成员、去重的包含子级与反向入口，保留成员本身的知识状态。评审页展示直接成员状态与需求完成检查项。
+
+任务检索、独立修订、来源维护、需求收尾和实际使用反馈见 [持续使用与维护](workflows.md)。

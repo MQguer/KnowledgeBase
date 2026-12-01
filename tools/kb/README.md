@@ -22,3 +22,5 @@ review apply 检查生成会话、文件指纹、revision、当前 lint，成功
 transition、rename、split、merge、usage 保留；拆分/融合后需整理和评审。lint 的 --staged/--changed 兼容参数执行全量检查。
 
 regression.py、selftest.py 使用 fixtures.py 在临时目录生成通用数据；不读取归档或真实业务代码。
+
+新增 `members/reopen` 用于聚合卡；`revise/context/closeout/health/similar/feedback/report` 支持持续维护。详见 [持续维护流程](../../skills/knowledge-base/references/workflows.md)。专项测试为 aggregate_test.py 与 sustainability_test.py，使用临时合成知识目录。

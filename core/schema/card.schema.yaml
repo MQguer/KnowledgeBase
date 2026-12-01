@@ -33,6 +33,8 @@ properties:
     - concept
     - pitfall
     - decision
+    - module
+    - requirement
   facets:
     type: array
     uniqueItems: true
@@ -328,6 +330,19 @@ properties:
               enum:
               - valid
               - stale
+            verification:
+              enum:
+              - source
+              - executed
+              - accepted
+            result:
+              enum:
+              - passed
+              - failed
+              - not-run
+            scope:
+              type: string
+              minLength: 1
   relations:
     type: array
     items:
@@ -344,6 +359,8 @@ properties:
           - contradicts
           - supersedes
           - related
+          - contains
+          - involves
         targetId:
           type: string
           minLength: 1
@@ -442,3 +459,45 @@ properties:
       type: string
       minLength: 1
     uniqueItems: true
+  workStatus:
+    enum:
+    - open
+    - closed
+  closedAt:
+    type: string
+    format: date
+allOf:
+- if:
+    properties:
+      type:
+        const: requirement
+  then:
+    required:
+    - workStatus
+  else:
+    not:
+      anyOf:
+      - required:
+        - workStatus
+      - required:
+        - closedAt
+- if:
+    properties:
+      workStatus:
+        const: closed
+    required:
+    - workStatus
+  then:
+    required:
+    - closedAt
+    properties:
+      status:
+        enum:
+        - active
+        - stale
+        - deprecated
+        - archived
+  else:
+    not:
+      required:
+      - closedAt

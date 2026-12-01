@@ -184,6 +184,8 @@ def card_indexes(cards, meta=None):
                          'refs': c.code_refs, 'relations': c.relations, 'path': c.rel,
                          'overrides': (meta.get('overrides') or {}).get(c.id),
                          'patchedBy': (meta.get('patchedBy') or {}).get(c.id, [])}
+        if c.type == 'requirement':
+            forward[c.id].update(workStatus=c.fm.get('workStatus'), closedAt=c.fm.get('closedAt'))
         for r in c.code_refs:
             k = reverse_key(r.get('repo'), r.get('kind'), r.get('ref'))
             ids = reverse.setdefault(k, {'cardsByType': {}})['cardsByType'].setdefault(c.type, [])

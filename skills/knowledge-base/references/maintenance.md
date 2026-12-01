@@ -36,3 +36,9 @@ approve：draft/stale → active，active 可复审；reject：draft 归档，ac
 rename 保留 alias；split/merge 产出草稿，正文需要人工整理。只有用户请求这些维护动作时才使用，不因一条检查建议自动拆卡、归档或融合。
 
 到期只提醒，不自动改状态；不增加夜间任务、自动化或监控服务。事件与卡片一起备份，Git 操作不包含在一般维护授权中。
+
+## 聚合卡评审
+
+module 沿用普通人工评审。requirement 增加 acceptance / membership 人工检查，通过后 active + closed；子需求需已关闭，成员资料不会自动激活。评审期间直接关联资料变更会冲突。关闭日期在复审时保留；重开用 reopen。详见 [聚合卡片](aggregation.md)。
+
+任务检索、独立修订、来源维护、需求收尾和实际使用反馈见 [持续使用与维护](workflows.md)。

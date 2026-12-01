@@ -70,6 +70,7 @@ class SymbolIndex(object):
         self.methods = set()         # (repo, method)
         self.tables = set()          # (repo, table)
         self.mappers = set()         # (repo, filebase, id)
+        self.api_files = {}
         self.apis = set()            # (repo, "METHOD /path")
         self.configs = set()         # (repo, key)
         self.components = set()      # (repo, relpath without ext)
@@ -137,7 +138,9 @@ class SymbolIndex(object):
             base_path = (base.group(1) if base else '').rstrip('/')
             for verb, sub in METHMAP_RE.findall(text):
                 path = (base_path + '/' + sub.lstrip('/')).rstrip('/') or '/'
-                self.apis.add((repo, verb.upper() + ' ' + path))
+                key = (repo, verb.upper() + ' ' + path)
+                self.apis.add(key)
+                self.api_files.setdefault(key, []).append(fp)
 
     def _scan_xml(self, repo, fp, name):
         text = self._read(fp)

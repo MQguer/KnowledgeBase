@@ -77,6 +77,11 @@ function help() {
   kb-skill --root ./knowledge view --open
   kb-skill --root ./knowledge search "关键词" --full
   kb-skill --root ./knowledge review build --scope draft --no-symbols
+  kb-skill --root ./knowledge members <card-id> --recursive
+  kb-skill --root ./knowledge upgrade
+  kb-skill --root ./knowledge context "任务关键词" --format markdown
+  kb-skill --root ./knowledge health scan
+  kb-skill --root ./knowledge report
 
 安装选项：--target <目录>、--update、--skip-setup
 运行选项：--skill-dir <安装目录>；其余参数转发给知识工具。
