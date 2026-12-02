@@ -1,0 +1,94 @@
+tools/kb/kbcli/ui_tokens.py
+  s_5ed1053d7b9299::t_145981a4f8df47 80
+  s_5ed1053d7b9299::t_57011b9d820f5f 3-5,7,9-10,12-18,20-34,46-47,49,88-89
+  s_5ed1053d7b9299::t_b297a9dc2e72f5 6,19,48
+  s_5ed1053d7b9299::t_150fa0b50aac2b 8,11
+  s_5ed1053d7b9299::t_f586776fc371a3 76-79,81-84
+  s_5ed1053d7b9299::t_689bf275067af6 35-45,50-75,85-87
+tools/kb/workbench-ui-test.js
+  s_5ed1053d7b9299::t_a654e1bcf8f1d9 53,61,63
+  s_5ed1053d7b9299::t_4e1797e6c91614 56-60
+  s_5ed1053d7b9299::t_c5a602a432b0ec 65
+  s_5ed1053d7b9299::t_3aae2a7f1895db 62
+  s_5ed1053d7b9299::t_e6f74acde9ac9a 16-22,38-39
+  s_5ed1053d7b9299::t_2daab54d2384b7 52,54-55
+docs/index.html
+  s_5ed1053d7b9299::t_071c94f53cd406 44
+tools/kb/kbcli/review.py
+  s_5ed1053d7b9299::t_da5523dbbbbe24 651-652
+  s_5ed1053d7b9299::t_071c94f53cd406 198,669
+  s_5ed1053d7b9299::t_80d148be308af2 551
+  s_5ed1053d7b9299::t_7a02bddffdc6b7 158,610-613
+  s_5ed1053d7b9299::t_0e4b1cddc701ab 552-557
+  s_5ed1053d7b9299::t_24977f3a8c494d 609,614-616,620,641,650
+  s_5ed1053d7b9299::t_67cc1a790b9a32 579,583-584,586,643-644
+CHANGELOG.md
+  s_5ed1053d7b9299::t_827449cd78b67b 3-9
+tools/kb/kbcli/review_ui.py
+  s_5ed1053d7b9299::t_6a5b2a92268a09 52,54-56,171,173,175,177
+  s_5ed1053d7b9299::t_fa37264ed25d81 113-124,126-135,137
+  s_5ed1053d7b9299::t_80d148be308af2 94
+  s_5ed1053d7b9299::t_5a07763ddc816e 50-51,53,57-62,65-93,138
+  s_5ed1053d7b9299::t_6f59736962f88c 63-64
+  s_5ed1053d7b9299::t_5ffe8b04b99d2b 95,97-112,136
+  s_5ed1053d7b9299::t_aa8368d2a4f521 125
+  s_5ed1053d7b9299::t_143b2c999da1ec 140
+  s_5ed1053d7b9299::t_165125fec3043b 96
+.gitignore
+  s_5ed1053d7b9299::t_071c94f53cd406 10
+npm/README.md
+  s_5ed1053d7b9299::t_827449cd78b67b 5,7
+tools/kb/review-ui-test.js
+  s_5ed1053d7b9299::t_c9adc0a3750b46 9,38-43
+  s_5ed1053d7b9299::t_2d7f7a01dc73af 31-37
+tools/kb/kbcli/workbench.py
+  s_5ed1053d7b9299::t_c9b7ee6aab0be7 86
+  s_5ed1053d7b9299::t_4f11ee0e1fd452 61
+  s_5ed1053d7b9299::t_143b2c999da1ec 134
+  s_5ed1053d7b9299::t_6970a6bdeda074 143,183,203,255-257,270
+  s_5ed1053d7b9299::t_97c78212b68595 87-107,114-123,128,130
+  s_5ed1053d7b9299::t_7343fd0da18101 108-112,129
+  s_5ed1053d7b9299::t_2906c59628797a 57-60,162
+  s_5ed1053d7b9299::t_150fa0b50aac2b 48
+  s_5ed1053d7b9299::t_30e1f152d7f374 41-47,49-56,70-85,131
+  s_5ed1053d7b9299::t_165125fec3043b 113
+  s_5ed1053d7b9299::t_035df7154b6ae2 28-33,35-36,38-39
+  s_5ed1053d7b9299::t_590881aed6529d 62-68
+  s_5ed1053d7b9299::t_781a31f863575e 211-212
+  s_5ed1053d7b9299::t_f7aad4ebaf06cd 124-127,216-218
+  s_5ed1053d7b9299::t_191639096414e5 69
+  s_5ed1053d7b9299::t_aa1d4dab0e1d34 184,205
+tools/kb/aggregate-ui-test.js
+  s_5ed1053d7b9299::t_7fdf738be24d01 41
+tools/kb/kbcli/__init__.py
+  s_5ed1053d7b9299::t_071c94f53cd406 1
+tools/kb/kbcli/cli.py
+  s_5ed1053d7b9299::t_071c94f53cd406 320
+npm/package.json
+  s_5ed1053d7b9299::t_071c94f53cd406 3
+NPM-USAGE.md
+  s_5ed1053d7b9299::t_827449cd78b67b 35,47
+tools/card-viewer/build.py
+  s_5ed1053d7b9299::t_2906c59628797a 391
+  s_5ed1053d7b9299::t_ac136202078faa 355,394-395,401
+  s_5ed1053d7b9299::t_a22208c1892199 462
+  s_5ed1053d7b9299::t_3785c643a69317 396-400
+  s_5ed1053d7b9299::t_5b8bff7cf9b165 354
+  s_5ed1053d7b9299::t_781a31f863575e 460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "48f2c136db7926a3f472ba2b35f1b65ed23b5b89",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
