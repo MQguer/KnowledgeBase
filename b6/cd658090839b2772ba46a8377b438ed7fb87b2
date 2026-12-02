@@ -1,0 +1,163 @@
+tools/kb/kbcli/prd_plan.py
+  s_5ed1053d7b9299::t_3be7322bb5b7ef 1-16,18-143
+  s_5ed1053d7b9299::t_2c9eb3acfc730a 17
+tools/kb/kbcli/knowledge.py
+  s_5ed1053d7b9299::t_7564f63332e69d 164
+  s_5ed1053d7b9299::t_061dd81404eece 163
+README.md
+  s_5ed1053d7b9299::t_ed439ef44bf78d 7-10
+  s_5ed1053d7b9299::t_43058733322c9c 29
+skills/knowledge-base/SKILL.md
+  s_5ed1053d7b9299::t_e6ced9314a3429 35
+  s_5ed1053d7b9299::t_43058733322c9c 3,31
+  s_5ed1053d7b9299::t_256950493b26da 34,44
+tools/kb/kbcli/rework.py
+  s_5ed1053d7b9299::t_e6ced9314a3429 4-13,19,33
+  s_5ed1053d7b9299::t_9f1b569ca63f9d 24-32,70
+  s_5ed1053d7b9299::t_63a67bd87d6b34 17
+  s_5ed1053d7b9299::t_8f5caf1c6aea27 1-3,14-16,18,20-23,34-69,71-73
+tools/kb/workbench-ui-test.js
+  s_5ed1053d7b9299::t_2415adfd7b4215 36
+  s_5ed1053d7b9299::t_fbdd414c41a751 9
+  s_5ed1053d7b9299::t_3651037791af62 41-42
+  s_5ed1053d7b9299::t_f73466f4cd9d96 1-3,5-8,10-11,13-21,23-33,43-44
+  s_5ed1053d7b9299::t_76c81c44e8ebd9 4,12,22
+  s_5ed1053d7b9299::t_786f2fe031f218 34-35,37-40
+tools/kb/kbcli/prd.py
+  s_5ed1053d7b9299::t_116d2924380ab7 53,157,163-168,195,199,205
+  s_5ed1053d7b9299::t_7f5704893c9453 1-52,54-83,91-99,101-104,106-156,158-162,169-170,180-186,192-194,196-198,200-204,206-218,222-256
+  s_5ed1053d7b9299::t_0bfbc816fbdb29 84-90,100,172-178,188,269
+  s_5ed1053d7b9299::t_daace3b612c0f8 219-221
+  s_5ed1053d7b9299::t_b3bae7f8d51fed 105,171,179,187,189-191,257-268,270-272
+core/schema/card.schema.yaml
+  s_5ed1053d7b9299::t_a628d3e41ea7ed 38,245-248,474-521,557-574
+tools/kb/kbcli/__init__.py
+  s_5ed1053d7b9299::t_8a5cec6c769050 1
+skills/knowledge-base/references/authoring.md
+  s_5ed1053d7b9299::t_a218408210f784 15
+tools/kb/rework_test.py
+  s_5ed1053d7b9299::t_63a67bd87d6b34 55,59-79
+  s_5ed1053d7b9299::t_9f1b569ca63f9d 80-86
+  s_5ed1053d7b9299::t_6a3c47ef61600f 1-54,56-58,87
+tools/kb/kbcli/todo_review.py
+  s_5ed1053d7b9299::t_88beda63777a85 1-41
+skills/knowledge-base/references/prd.md
+  s_5ed1053d7b9299::t_43058733322c9c 1-23,32-119
+  s_5ed1053d7b9299::t_116d2924380ab7 24-31
+  s_5ed1053d7b9299::t_256950493b26da 120
+tools/card-viewer/build.py
+  s_5ed1053d7b9299::t_7564f63332e69d 115
+  s_5ed1053d7b9299::t_677fe4bee2d623 460
+  s_5ed1053d7b9299::t_fe894f7b3db29e 22,39,111-114,163,182-198,200-203,207-208,290,352,371-390,398-402,474-483,492,500
+tools/kb/kbcli/lint.py
+  s_5ed1053d7b9299::t_116d2924380ab7 165-173
+  s_5ed1053d7b9299::t_a628d3e41ea7ed 16
+tools/kb/kbcli/index.py
+  s_5ed1053d7b9299::t_116d2924380ab7 187-190
+tools/kb/kbcli/card_write.py
+  s_5ed1053d7b9299::t_a7123c2b5956e9 4-5,46-48,57
+  s_5ed1053d7b9299::t_a628d3e41ea7ed 1-3,6-45,50-56,58
+  s_5ed1053d7b9299::t_7060e36712eb9a 49
+npm/package.json
+  s_5ed1053d7b9299::t_43058733322c9c 3
+tools/kb/kbcli/cli.py
+  s_5ed1053d7b9299::t_8a5cec6c769050 307
+  s_5ed1053d7b9299::t_a628d3e41ea7ed 303-304
+  s_5ed1053d7b9299::t_57f2ac21230765 154,244-251,295-296
+tools/kb/kbcli/delivery.py
+  s_5ed1053d7b9299::t_1246a51fb2410c 39-41
+  s_5ed1053d7b9299::t_3be7322bb5b7ef 1-27,29-38,42-86,88-134
+  s_5ed1053d7b9299::t_7564f63332e69d 135-142
+  s_5ed1053d7b9299::t_dce1fb813d7259 28,87
+skills/knowledge-base/references/visualization.md
+  s_5ed1053d7b9299::t_e47dcf462ac34a 20,29
+  s_5ed1053d7b9299::t_e6ced9314a3429 31
+  s_5ed1053d7b9299::t_256950493b26da 1,3,7-9,13,15,17-19,21-23,25,27,32-37,40-42,45,47,49,51,53
+  s_5ed1053d7b9299::t_b03f4b6fdac3df 30
+tools/kb/kbcli/review_ui.py
+  s_5ed1053d7b9299::t_74efa21add8bb0 3-11
+  s_5ed1053d7b9299::t_e47dcf462ac34a 14-15
+  s_5ed1053d7b9299::t_2415adfd7b4215 16-17
+  s_5ed1053d7b9299::t_f9ec6fafc6c680 1-2,12-13,18-36
+skills/knowledge-base/references/maintenance.md
+  s_5ed1053d7b9299::t_63a67bd87d6b34 30,63
+  s_5ed1053d7b9299::t_e6ced9314a3429 45-62,64-70
+npm/README.md
+  s_5ed1053d7b9299::t_a7123c2b5956e9 13
+  s_5ed1053d7b9299::t_8a5cec6c769050 9
+  s_5ed1053d7b9299::t_ed439ef44bf78d 5-8
+  s_5ed1053d7b9299::t_10cb15abd8b0da 14
+tools/kb/kbcli/prd_cli.py
+  s_5ed1053d7b9299::t_88beda63777a85 15-18,26-27,49
+  s_5ed1053d7b9299::t_603ef806161d1d 1-14,19-22,24-25,28-48,50-51,53-55
+  s_5ed1053d7b9299::t_b8196650962eac 23,52
+tools/kb/kbcli/loader.py
+  s_5ed1053d7b9299::t_a628d3e41ea7ed 59-60,182-183
+tools/skill_test.py
+  s_5ed1053d7b9299::t_8c4bcfbee1ae28 201-217
+  s_5ed1053d7b9299::t_0bfbc816fbdb29 187-194,197-200
+  s_5ed1053d7b9299::t_c6ccd1fbdf8022 195-196
+tools/kb/fixtures.py
+  s_5ed1053d7b9299::t_74efa21add8bb0 16
+SKILL-USAGE.md
+  s_5ed1053d7b9299::t_43058733322c9c 93,255-314
+  s_5ed1053d7b9299::t_e6ced9314a3429 350-366
+  s_5ed1053d7b9299::t_256950493b26da 315-349
+tools/kb/kbcli/review.py
+  s_5ed1053d7b9299::t_e47dcf462ac34a 524,531
+  s_5ed1053d7b9299::t_8c4bcfbee1ae28 606
+  s_5ed1053d7b9299::t_e6ced9314a3429 155,423
+  s_5ed1053d7b9299::t_2415adfd7b4215 615-616
+  s_5ed1053d7b9299::t_b3d6308d1441c9 132,466,506-508,527,534-535,539-540,546,566,568,571-572,574-582,584-587,591-592,598,600,602
+  s_5ed1053d7b9299::t_1246a51fb2410c 115,147,330-334
+  s_5ed1053d7b9299::t_3651037791af62 131,617-618
+  s_5ed1053d7b9299::t_8a5cec6c769050 194
+  s_5ed1053d7b9299::t_88beda63777a85 114,130,180
+  s_5ed1053d7b9299::t_603ef806161d1d 129,319,335-339
+  s_5ed1053d7b9299::t_3a86df0ccfea71 10,17,154,204,314-318,368,380-385,387,392-393,403,424,447,455,523,525,557-558,560-561,589-590,596-597,611-614
+tools/kb/workbench_test.py
+  s_5ed1053d7b9299::t_2415adfd7b4215 74-89
+  s_5ed1053d7b9299::t_76b96eca01d217 1-73,90-91
+skills/knowledge-base/scripts/kb.py
+  s_5ed1053d7b9299::t_a218408210f784 148,171
+  s_5ed1053d7b9299::t_116d2924380ab7 97,102-106
+tools/kb/prd_test.py
+  s_5ed1053d7b9299::t_7564f63332e69d 197,260-268
+  s_5ed1053d7b9299::t_0bfbc816fbdb29 203-210,256
+  s_5ed1053d7b9299::t_1246a51fb2410c 27
+  s_5ed1053d7b9299::t_daace3b612c0f8 73,269-275
+  s_5ed1053d7b9299::t_0afd38c9dbba98 1-26,28-72,74-196,198-202,211-255,257-259,276
+skills/knowledge-base/assets/templates/prd-clean.md
+  s_5ed1053d7b9299::t_43058733322c9c 1-31
+tools/kb/prd-ui-test.js
+  s_5ed1053d7b9299::t_0bfbc816fbdb29 1-20
+tools/kb/kbcli/workbench.py
+  s_5ed1053d7b9299::t_2415adfd7b4215 141
+  s_5ed1053d7b9299::t_8eb8ee0f8cbdce 1-7,9-17,19-27,29-50,53-61,63-70,72-77,79-80,82,84-104,106-113,115-116,118-128,131-139,143,150,156-177,179-193,195-196
+  s_5ed1053d7b9299::t_3651037791af62 8,18,78,83,129-130,140,142
+  s_5ed1053d7b9299::t_74efa21add8bb0 28,51-52
+  s_5ed1053d7b9299::t_390f37f04911bb 62,71,81,105,114,117,144-149,151-155,178,194
+tools/kb/review-ui-test.js
+  s_5ed1053d7b9299::t_9b0d18860dda3a 12
+  s_5ed1053d7b9299::t_46705d7a6e860a 28-45
+CHANGELOG.md
+  s_5ed1053d7b9299::t_ed439ef44bf78d 1-17
+tools/kb/kbcli/revisions.py
+  s_5ed1053d7b9299::t_a34ad98cbdc719 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b6cd658090839b2772ba46a8377b438ed7fb87b2",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
