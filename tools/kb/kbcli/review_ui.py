@@ -76,14 +76,16 @@ function sendDraft(){if(window.parent&&window.parent!==window)window.parent.post
 /* ---- 导出状态、防丢草稿与目录直写 ---- */
 /* 草稿按“卡片集合”而不是会话号存储：重新生成评审页后仍能恢复未导出的填写 */
 const AUTOSAVE_KEY=('kb-review-autosave:'+(DATA.meta.scope||'')+':'+DATA.items.map(it=>it.cardId).join(',')).slice(0,900);
-Object.assign(state,{dirty:false,exportedAt:'',exportedName:'',exportedDir:'',fsaUnsupported:!('showDirectoryPicker' in window),autosaveTimer:null});
+Object.assign(state,{dirty:false,changeVersion:0,exportedAt:'',exportedName:'',exportedDir:'',fsaUnsupported:!('showDirectoryPicker' in window),autosaveTimer:null});
 
 function filledItems(){return Object.values(state.form).filter(f=>f&&f.action);}
 function setExportState(kind,text){const node=document.getElementById('export-state');if(!node)return;node.className='export-state'+(kind?' '+kind:'');node.textContent=text;}
 
 function updateExportState(){
   const filled=filledItems().length;
-  if(state.exportedAt){
+  if(state.dirty){
+    setExportState('warn','有未导出的修改'+(filled?' · 已填写 '+filled+' 项':''));
+  }else if(state.exportedAt){
     setExportState('ok','已导出 '+state.exportedAt+(state.exportedName?' · '+state.exportedName:'')+'（再次导出会覆盖）');
   }else if(filled){
     setExportState('warn','已填写 '+filled+' 项 · 未导出（关闭页面会丢失）');
@@ -101,7 +103,7 @@ function autosavePayload(){
 }
 function writeAutosave(){try{localStorage.setItem(AUTOSAVE_KEY,JSON.stringify(autosavePayload()));}catch(e){}}
 function queueAutosave(){
-  state.dirty=true;updateExportState();
+  state.changeVersion++;state.dirty=true;updateExportState();
   clearTimeout(state.autosaveTimer);
   state.autosaveTimer=setTimeout(writeAutosave,400);
 }
@@ -246,6 +248,7 @@ function reviewExportObject(){  const erp=document.getElementById('reviewer').va
 async function submitExport(){
   const obj=reviewExportObject();
   if(!obj)return;
+  const serialized=JSON.stringify(obj,null,1),exportVersion=state.changeVersion;
   if(!('showDirectoryPicker' in window)){
     state.fsaUnsupported=true;updateExportState();
     reviewAlert('当前浏览器不支持直接写入目录（Safari/Firefox），已改为下载；用 Chrome/Edge 打开可一键写入知识库');
@@ -263,9 +266,9 @@ async function submitExport(){
   try{
     const fileHandle=await dir.getFileHandle(name,{create:true});
     const writable=await fileHandle.createWritable();
-    await writable.write(JSON.stringify(obj,null,1));
+    await writable.write(serialized);
     await writable.close();
-    state.dirty=false;state.exportedName=name;state.exportedDir=(dir.name||'');
+    state.dirty=state.changeVersion!==exportVersion;state.exportedName=name;state.exportedDir=(dir.name||'');
     state.exportedAt=new Date().toLocaleTimeString();
     const hint='请应用评审结果：'+((DATA.meta.exportHint&&dir.name&&DATA.meta.exportHint.split('/').pop()===dir.name)?DATA.meta.exportHint+'/':(dir.name?dir.name+'/':''))+name;
     const copied=await copyText(hint);
@@ -278,7 +281,7 @@ async function submitExport(){
 }
 
 function saveReviewDraft(){const url=URL.createObjectURL(new Blob([JSON.stringify(reviewDraft(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='review-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-document.getElementById('reviewer').addEventListener('input',sendDraft);
+document.getElementById('reviewer').addEventListener('input',()=>{sendDraft();queueAutosave();});
 document.getElementById('save-draft').addEventListener('click',saveReviewDraft);
 document.getElementById('load-draft').addEventListener('click',()=>{const input=el('input',{type:'file',accept:'.json,application/json'});input.addEventListener('change',async()=>{try{if(input.files[0])restoreReviewDraft(JSON.parse(await input.files[0].text()));}catch(e){alert('无法恢复填写：'+e.message);}});input.click();});
 '''

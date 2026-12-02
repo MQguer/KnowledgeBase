@@ -23,7 +23,7 @@ repos:
 2. 返回生成的 index.html、卡片数量和 lint 概况。需要检查符号时配置仓库；--no-symbols 不能据此宣称代码引用已验证。
 3. 人查看页面、明确选择结论并导出。页面顶部常驻「已填写 N 项 · 未导出」提示，有未导出内容时关闭或刷新会触发浏览器确认；填写内容同时自动存为本机草稿，重开同一页面自动恢复，重新生成评审页后也能按卡片集合找回（卡片或来源变化时不恢复）。不通过时，「后续处置」下拉与检查项、意见在同一屏内完成填写。
 4. 导出默认用「导出到知识库」：首次选目录（建议 `<知识库>/generated/review/exports`），句柄记在浏览器本地，之后同一页面路径不再询问；文件名为 `review-<会话ID>.json`，同一次评审重复导出按同名覆盖。不支持 File System Access 的浏览器（Safari/Firefox）自动降级为「下载一份」，不会静默失败。导出成功会把「请应用评审结果：<路径>」复制到剪贴板。
-5. 用户提供人工结果并要求应用时，`review apply <json> --dry-run`；也可以 `review apply --latest --dry-run` 让工具按 `generated/review/exports`、各会话 `exports/`、`--from <目录>`、`~/Downloads` 顺序定位最新导出（只接受能对上既有会话 manifest 的 sessionId）。无冲突后在该授权内执行 apply。仅生成页面的请求不授权激活。
+5. 用户提供人工结果并要求应用时，`review apply <json> --dry-run`；也可以 `review apply --latest --dry-run` 让工具按 `generated/review/exports`、各会话 `exports/`、`--from <目录>`、`~/Downloads` 顺序定位最新导出（只接受能对上既有会话 manifest 的真实评审结果，排除填写草稿、自动草稿、未填写模板及非对象 JSON）。无冲突后在该授权内执行 apply。仅生成页面的请求不授权激活。
 6. 成功后 view，或按需要 index；返回实际成功/冲突/失败条目。
 
 apply 对照会话、revision、内容 hash、完整文件指纹并重新执行本地校验。重复应用会冲突，不能改基线绕过。保持会话目录至应用完成；迁移后未应用会话需重新生成。

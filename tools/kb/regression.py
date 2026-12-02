@@ -284,18 +284,32 @@ class KnowledgeTests(unittest.TestCase):
         exports = Path(self.root, 'generated/review/exports')
         exports.mkdir(parents=True, exist_ok=True)
         old = exports / 'review-old.json'
-        old.write_text(json.dumps({'sessionId': session, 'items': []}), encoding='utf-8')
+        old.write_text(json.dumps({'schemaVersion': review.SCHEMA_VERSION, 'sessionId': session, 'reviewers': [{'erp': 'owner'}], 'items': [{'cardId': CID, 'action': 'needsChange', 'comment': 'Revise'}]}), encoding='utf-8')
         os.utime(old, (1, 1))
         stale = exports / 'review-stale.json'
         stale.write_text(json.dumps({'sessionId': '20200101000000-deadbeef', 'items': []}), encoding='utf-8')
         new = exports / 'review-new.json'
-        new.write_text(json.dumps({'sessionId': session, 'items': []}), encoding='utf-8')
+        new.write_text(json.dumps({'schemaVersion': review.SCHEMA_VERSION, 'sessionId': session, 'reviewers': [{'erp': 'owner'}], 'items': [{'cardId': CID, 'action': 'needsChange', 'comment': 'Revise'}]}), encoding='utf-8')
         with mock.patch('os.path.expanduser', side_effect=lambda p: p.replace('~', self.temp.name)):
             self.assertEqual(os.path.realpath(str(new)), os.path.realpath(review.latest_export(self.root)))
             old.unlink(); new.unlink()
             self.assertIsNone(review.latest_export(self.root), 'unknown session ids must not be applied')
         self.assertTrue(str(base).endswith(session))
 
+
+    def test_latest_export_ignores_drafts_templates_and_non_object_json(self):
+        from unittest import mock
+        _, _, data = review.build(self.root, 'card:' + CID)
+        session=data['meta']['sessionId'];exports=Path(self.root,'generated/review/exports')
+        result={'schemaVersion':review.SCHEMA_VERSION,'sessionId':session,'reviewers':[{'erp':'owner'}],'items':[{'cardId':CID,'action':'needsChange','comment':'Revise'}]}
+        actual=exports/'review-result.json';actual.write_text(json.dumps(result));os.utime(actual,(1,1))
+        for name,payload in [('review-draft.json',dict(result,kind='review-draft')),('review-autosave.json',dict(result,kind='review-autosave')),('review-template.json',dict(result,items=[{'cardId':CID,'action':None}]))]:
+            (exports/name).write_text(json.dumps(payload))
+        with mock.patch('os.path.expanduser',side_effect=lambda p:p.replace('~',self.temp.name)):
+            self.assertEqual(str(actual),review.latest_export(self.root))
+            for value in ([],None,'text',42):
+                (exports/'other.json').write_text(json.dumps(value))
+                self.assertEqual(str(actual),review.latest_export(self.root))
 
     def test_body_warns_cross_module_prose(self):
         c = self.card()

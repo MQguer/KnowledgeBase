@@ -5,7 +5,7 @@ class Element {
   constructor() { this.children=[]; this.checked=false; this.disabled=false; this.value='owner'; this.style={}; this.textContent=''; this.className=''; }
   setAttribute(k,v) { if(k==='checked'||k==='disabled') this[k]=true; else this[k]=v; }
   appendChild(x) { this.children.push(x); }
-  addEventListener() {}
+  addEventListener(name,fn) { this.events=this.events||{};this.events[name]=fn; }
   click() {}
 }
 const nodes = {};
@@ -106,6 +106,30 @@ console.log('review conclusion toggle: PASS');
   assert.equal(vm.runInContext('state.dirty',context),false,'successful export clears dirty flag');
   assert.match(vm.runInContext("document.getElementById('export-state').textContent",context),/已导出/);
   console.log('review export writes into selected directory: PASS');
+  vm.runInContext("state.form.one.comment='new comment after export';markChanged()",context);
+  assert.equal(vm.runInContext('state.dirty',context),true);
+  assert.match(nodes['export-state'].textContent,/未导出/,'editing after export must not claim the current form is exported');
+  await vm.runInContext('submitExport()',context);
+  nodes.reviewer.value='changed-reviewer';nodes.reviewer.events.input();
+  assert.equal(vm.runInContext('state.dirty',context),true,'reviewer edits must be tracked');
+  assert.match(nodes['export-state'].textContent,/未导出/);
+  assert.equal(JSON.parse(store[vm.runInContext('AUTOSAVE_KEY',context)]).reviewer,'changed-reviewer');
+
+
+  // Edits while the filesystem is writing remain dirty; the export is a snapshot.
+  let unblockWrite,notifyWrite;
+  const blocked=new Promise(resolve=>unblockWrite=resolve);
+  const started=new Promise(resolve=>notifyWrite=resolve);
+  handle.getFileHandle=async()=>({createWritable:async()=>({write:async text=>{handle.written=text;notifyWrite();await blocked;},close:async()=>{}})});
+  vm.runInContext("state.form.one.comment='snapshot comment';markChanged()",context);
+  const writing=vm.runInContext('submitExport()',context);await started;
+  vm.runInContext("state.form.one.comment='new pending comment';state.form.one.checks.evidence=false;markChanged()",context);
+  unblockWrite();await writing;
+  assert.equal(JSON.parse(handle.written).items[0].comment,'snapshot comment');
+  assert.equal(JSON.parse(handle.written).items[0].checks.evidence,true);
+  assert.equal(vm.runInContext('state.dirty',context),true,'writing an older snapshot must not clear newer edits');
+  assert.match(nodes['export-state'].textContent,/未导出/);
+  vm.runInContext("state.form.one.checks.evidence=true;markChanged()",context);
 
   // Unsupported browser: fall back to a download instead of failing silently.
   delete context.window.showDirectoryPicker;

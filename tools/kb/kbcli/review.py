@@ -194,7 +194,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.5.0'},
+        'generator': {'name': 'kb', 'version': '0.5.1'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -254,6 +254,15 @@ def latest_export(root, from_dir=None):
             with open(path, encoding='utf-8') as f:
                 data = json.load(f)
         except Exception:
+            continue
+        if not isinstance(data, dict) or data.get('kind') in ('review-draft', 'review-autosave'):
+            continue
+        reviewers, items = data.get('reviewers'), data.get('items')
+        if str(data.get('schemaVersion')) != SCHEMA_VERSION or not isinstance(reviewers, list) or not reviewers:
+            continue
+        if not isinstance(reviewers[0], dict) or not str(reviewers[0].get('erp') or '').strip():
+            continue
+        if not isinstance(items, list) or not items or any(not isinstance(item, dict) or item.get('action') not in ('approve', 'needsChange', 'reject') for item in items):
             continue
         session = str(data.get('sessionId') or '')
         if not re.fullmatch(r'[0-9]{14}-[a-f0-9]{8}', session):
@@ -653,7 +662,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.1'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function download(){const erp=document.getElementById('reviewer').value.trim();if(!erp){alert('请先填写评审人');return}
   const obj=collect();if(!obj.items.length){alert('请先明确填写至少一张卡的评审结论');return}
   if(obj.items.some(i=>i.action==='approve'?!checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k]):!i.comment.trim()||!['retain','delete'].includes(i.disposition))){alert('请补齐检查项、修改意见，以及保留/删除选项');return}
