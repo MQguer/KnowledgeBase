@@ -265,9 +265,6 @@ main{overflow:auto;padding:16px 20px}
 .badge.draft{color:var(--warn);border-color:var(--warn)}.badge.active{color:var(--ok);border-color:var(--ok)}
 .badge.stale,.badge.deprecated,.badge.archived{color:var(--bad);border-color:var(--bad)}
 .detail h2{margin:0 0 4px;font-size:20px}.detail .sub{color:var(--muted);font-size:12px;margin-bottom:12px;word-break:break-all}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:12px 0}
-.kv{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel)}
-.kv .k{font-size:11px;color:var(--muted)}.kv .v{font-size:13px;word-break:break-all}
 table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:color-mix(in srgb,var(--brand) 5%,transparent);font-weight:600}
@@ -277,7 +274,6 @@ pre.code{background:var(--bg);border:1px solid var(--line);border-radius:8px;pad
 .timeline{list-style:none;padding:0;margin:8px 0}
 .timeline li{border-left:2px solid var(--line);padding:0 0 10px 12px;margin-left:6px}
 .timeline .when{font-size:11px;color:var(--muted)}
-.tag{display:inline-block;font-size:11px;border:1px dashed var(--line);border-radius:6px;padding:1px 6px;margin:2px 4px 2px 0;color:var(--muted)}
 .hint{font-size:12px;color:var(--muted)}
 a{color:var(--brand);text-decoration:none;cursor:pointer}
 @media (max-width:1100px){.layout{grid-template-columns:1fr}.list{max-height:32vh}aside{max-height:28vh}}
@@ -355,8 +351,8 @@ function renderList(){
   }
   if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
 }
-function section(title, node){ if(!node) return null; const box=el('section',{}, el('h3',{},title)); if(typeof node==='string') box.appendChild(el('p',{html:node})); else box.appendChild(node); return box; }
-function kv(k,v){return el('div',{class:'kv'}, el('div',{class:'k'},k), el('div',{class:'v'}, v==null||v===''?'—':String(v)));}
+function section(title, node){ if(!node) return null; const box=el('section',{class:'card-field'}, el('h3',{},title)); if(typeof node==='string') box.appendChild(el('p',{html:node})); else box.appendChild(node); return box; }
+function metaItem(k,v){return el('div',{class:'card-meta-item'},el('dt',{},k),el('dd',{},v==null||v===''?'—':String(v)));}
 function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
 function renderMaintenance(){
   state.sel=null;renderList();const d=document.getElementById('detail');d.innerHTML='';
@@ -392,37 +388,23 @@ function renderDetail(){
   const d=document.getElementById('detail');
   const c=DATA.cards.find(x=>x.id===state.sel); if(!c){ d.innerHTML='<div class="empty">从左侧选择一张卡片</div>'; return; }
   d.innerHTML=''; const wrap=el('div',{class:'detail'});
-  wrap.appendChild(el('h2',{}, c.title||'(无标题)'));
+  wrap.appendChild(el('div',{class:'detail-head',id:'detail-head'},el('h2',{},c.title||'(无标题)')));
   wrap.appendChild(el('div',{class:'sub'}, c.id+'　'+c.path));
   wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence), c.workStatus?badge('需求 '+c.workStatus):null));
+  wrap.appendChild(el('p',{class:'card-summary'},el('strong',{},'摘要'),el('span',{},c.summary||'—')));
+  const meta=el('dl',{class:'card-meta'});
+  const sc=c.scope||{};
+  const fields=[['域 / 模块',(c.domain||'')+' / '+(c.module||'')],['负责人',c.owner],['复审人',(c.reviewers||[]).join(', ')],['版本',c.version],['修订号',c.revision],['schema',c.schemaVersion],['可见性',c.acl],['复审周期',c.reviewIntervalDays?c.reviewIntervalDays+' 天':''],['有效期至',c.validUntil],['文件时间',c.mtime]];
+  if((sc.products||[]).length)fields.splice(1,0,['产品',sc.products.join('、')]);
+  if((c.aliases||[]).length)fields.push(['别名',c.aliases.join('、')]);
+  for(const [k,v] of fields)meta.appendChild(metaItem(k,v));
+  wrap.appendChild(meta);
   if(c.todoStatus)wrap.appendChild(el('p',{},'待办：'+c.todoStatus+'；请在对话中答复，用户确认后由 Agent 记录。'));
   if(c.assignee)wrap.appendChild(el('p',{},'开发负责人：'+c.assignee));
   if(c.prdRef)wrap.appendChild(section('来源需求文档',el('div',{},el('pre',{},JSON.stringify(c.prdRef,null,2)),el('button',{onclick:()=>renderDocuments(c.prdRef.document)},'查看清洗稿与版本'))));
   if(c.delivery)wrap.appendChild(section('知识融合记录',el('pre',{},JSON.stringify(c.delivery,null,2))));
   wrap.appendChild(section('正文', el('div',{html:c.bodyHtml||''})));
-  const g=el('div',{class:'grid'});
-  for(const [k,v] of [['域 / 模块',(c.domain||'')+' / '+(c.module||'')],['负责人',c.owner],['复审人',(c.reviewers||[]).join(', ')],['版本',c.version],['修订号',c.revision],['schema',c.schemaVersion],['可见性',c.acl],['复审周期',c.reviewIntervalDays+' 天'],['有效期至',c.validUntil],['文件时间',c.mtime]]) g.appendChild(kv(k,v));
-  wrap.appendChild(g);
-  wrap.appendChild(el('p',{html:'<b>摘要：</b>'+esc(c.summary||'—')}));
-  const sc=c.scope||{}; const tags=el('div',{});
-  for(const k of ['products','environments','periodTypes']) for(const v of (sc[k]||[])) tags.appendChild(el('span',{class:'tag'}, k+':'+v));
-  for(const v of (sc.conditions||[])) tags.appendChild(el('span',{class:'tag'}, '条件:'+v));
-  if((c.aliases||[]).length) for(const v of c.aliases) tags.appendChild(el('span',{class:'tag'}, 'alias:'+v));
-  if(tags.childNodes.length) wrap.appendChild(section('适用范围', tags));
-  const life=el('div',{class:'grid'});
-  for(const [k,v] of [['状态',c.status],['需求进度',c.workStatus],['关闭时间',c.closedAt],['版本',c.version],['修订号',c.revision],['废弃时间',c.deprecatedAt],['删除时间',c.deletedAt]]) life.appendChild(kv(k,v));
-  if((c.aliases||[]).length) life.appendChild(kv('别名（旧 ID）',(c.aliases||[]).join(', ')));
-  if((c.supersedes||[]).length) life.appendChild(kv('取代', (c.supersedes||[]).join(', ')));
-  if(c.splitFrom) life.appendChild(kv('拆分来源', c.splitFrom));
-  if((c.splitInto||[]).length) life.appendChild(kv('拆分去向', (c.splitInto||[]).join(', ')));
-  if((c.mergedFrom||[]).length) life.appendChild(kv('合并来源', (c.mergedFrom||[]).join(', ')));
-  if(c.mergedInto) life.appendChild(kv('合并去向', c.mergedInto));
-  if(c.migratedFrom) life.appendChild(kv('迁移来源', c.migratedFrom));
-  if(c.migratedTo) life.appendChild(kv('迁移去向', c.migratedTo));
-  wrap.appendChild(section('身份与生命周期', life));
   if(c.pendingRevision){const rev=el('details',{},el('summary',{},'待审修订稿（当前正式版继续生效）'),el('p',{},c.pendingRevision.path),el('div',{html:c.pendingRevision.bodyHtml||''}));wrap.appendChild(section('知识修订',rev));}
-  const quality=c.quality||{};
-  wrap.appendChild(section('证据验证程度',el('div',{},el('p',{},'明确执行通过 '+(quality.executedEvidence||[]).length+' 项；业务确认 '+(quality.acceptedEvidence||[]).length+' 项'),el('ul',{},...(quality.warnings||[]).map(x=>el('li',{},x))),el('p',{class:'hint'},quality.scopeCoverage||''))));
   if((c.health||[]).length)wrap.appendChild(section('来源与维护待办',el('ul',{},...c.health.map(x=>el('li',{},x.reason+' · '+(typeof x.detail==='string'?x.detail:JSON.stringify(x.detail))+' · '+x.next)))));
 
   const refs=(c.refs||{}).codeRefs||[];
@@ -475,7 +457,9 @@ PAGE = PAGE.replace('</style>', workbench.CSS+'\n</style>',1)
 PAGE = PAGE.replace("img-src data:","img-src data:; frame-src 'self' about:",1)
 PAGE = PAGE.replace('<title>知识基座 · 卡片视图</title>','<title>知识基座 · 离线工作台</title>')
 PAGE = PAGE.replace('<h1>知识基座 · 卡片视图</h1>','<h1>知识基座 · 离线工作台</h1>')
+PAGE = PAGE.replace('<div class="stats" id="stats"></div>','<details class="stats-panel"><summary>知识概览</summary><div class="stats" id="stats"></div></details>',1)
 PAGE = PAGE.replace('<button onclick="renderDocuments()">需求文档工作台</button>', '<nav aria-label="使用场景">'+''.join('<button id="nav-'+key+'">'+title+'</button>' for key,title in [('browse','知识浏览'),('review','知识评审'),('todos','待办处理'),('documents','需求文档'),('maintenance','维护概览')])+'</nav>')
+PAGE = PAGE.replace('<header>','<header id="app-header">',1).replace('<input id="q"','<button id="filters-toggle" type="button" aria-expanded="false">筛选条件</button><input id="q"',1)
 PAGE = PAGE.replace('<div class="layout">','<div class="layout" id="layout">',1)
 PAGE = PAGE.replace('<script id="kb-data"','<div id="notice" role="status" aria-live="polite"></div>\n<script id="kb-data"',1)
 PAGE = PAGE.replace('renderStats(); renderFilters(); renderList(); fromHash();',workbench.JS+'\nbootWorkbench();')

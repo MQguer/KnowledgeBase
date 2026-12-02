@@ -317,7 +317,7 @@ def build_parser():
     prd_cli.register(sub, _root)
 
     p = sub.add_parser('version')
-    p.set_defaults(func=lambda a: print('kb 0.5.1') or 0)
+    p.set_defaults(func=lambda a: print('kb 0.5.2') or 0)
     for parser in (sub.choices['lint'], sub.choices['index'], pb, sub.choices['view']):
         parser.add_argument('--project', help='显式选择 overlays/<project>')
         parser.add_argument('--legacy-patches', action='store_true', help='兼容旧字段 patch（不支持回写）')

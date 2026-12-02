@@ -1,5 +1,92 @@
 """Offline pages share one badge palette so cards look identical everywhere."""
 
+SURFACE_CSS = r'''
+
+/* Shared, self-contained visual foundation for the workbench and review page. */
+:root{--bg:#f6f7fa;--panel:#fff;--line:#e1e5ec;--text:#222938;--muted:#677185;--brand:#4f5fc4;--chip:#eef0fb;--ok:#087c65;--warn:#a86a10;--bad:#b54545;--shadow:0 10px 30px #20284012}
+body{min-width:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-size:14px;line-height:1.65}
+header{flex:none;box-shadow:0 1px 8px #2028400a}
+.layout{flex:1 1 auto;min-height:0;height:auto;min-width:0}
+.layout>*{min-width:0}
+main,aside,.list{min-width:0;scrollbar-color:#b8bfcc transparent}
+main{overflow-wrap:anywhere}
+main>*,.detail>*{max-width:100%}
+h1,h2,h3{line-height:1.3;letter-spacing:-.02em}
+button,input,select,textarea{font:inherit}
+button{min-height:36px;transition:background .15s ease,border-color .15s ease,color .15s ease}
+button:not(:disabled):hover{border-color:var(--brand)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+button.primary:not(:disabled):hover{background:#3f4faf}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+input,select,textarea{min-width:0;max-width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:9px}
+input:focus,select:focus,textarea:focus{border-color:var(--brand)}
+textarea{resize:vertical;line-height:1.6}
+.stats{min-width:0;line-height:1.4}.stats span{white-space:normal}
+.card{overflow-wrap:anywhere}.card.sel{box-shadow:inset 3px 0 var(--brand)}
+.card .t{line-height:1.45}.card .id,.sub{overflow-wrap:anywhere}
+.chip{min-height:30px;background:var(--panel);border-radius:8px}
+.chip.on{background:var(--chip);color:var(--brand);border-color:var(--brand);font-weight:600}
+.badge{line-height:1.55;vertical-align:middle}
+pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+table{table-layout:fixed;overflow-wrap:anywhere}
+th,td{overflow-wrap:anywhere}
+main img,main svg{max-width:100%;height:auto}
+main code{overflow-wrap:anywhere}
+.choice-select{min-width:160px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.choice-select.open{border-color:var(--brand);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 15%,transparent)}
+.choice-trigger{width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0!important;border-radius:0;background:transparent;color:var(--text);padding:8px 12px}
+.choice-trigger:hover{background:var(--chip)}
+.choice-trigger::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px 0}
+.choice-select.open .choice-trigger::after{transform:rotate(225deg);margin:4px 4px 0 0}
+.choice-options{padding:4px;border-top:1px solid var(--line);max-height:260px;overflow:auto}
+.choice-options[hidden]{display:none}
+.choice-option{display:block;width:100%;min-height:36px;text-align:left;border:0!important;border-radius:7px;background:transparent;color:var(--text);padding:7px 9px}
+.choice-option:hover,.choice-option[aria-selected=true]{background:var(--chip);color:var(--brand)}
+.choice-option[aria-selected=true]{font-weight:600}
+@media(max-width:700px){body{height:auto}.layout{flex:none;min-height:0}main,aside,.list{overflow:visible}}
+@media(prefers-reduced-motion:reduce){button,.card{transition:none}}
+@media(prefers-color-scheme:dark){:root{--bg:#141820;--panel:#1c222d;--line:#343d4c;--text:#edf0f6;--muted:#acb5c5;--brand:#a5b3ff;--chip:#292f44;--ok:#76d8bb;--warn:#f0c47d;--bad:#f5a3a3;--shadow:0 10px 30px #0004}button.primary{color:#171c2d}button.primary:not(:disabled):hover{background:#bdc7ff}}
+
+'''
+
+SELECT_JS = r'''
+function choicePicker(options, selected, onChange, label){
+  const box=el('div',{class:'choice-select'});
+  const trigger=el('button',{type:'button',class:'choice-trigger','aria-label':label,'aria-expanded':'false'});
+  const menu=el('div',{class:'choice-options',role:'listbox','aria-label':label});menu.hidden=true;
+  function close(){menu.hidden=true;box.className='choice-select';trigger.setAttribute('aria-expanded','false');}
+  function open(){menu.hidden=false;box.className='choice-select open';trigger.setAttribute('aria-expanded','true');}
+  function update(value){selected=value;trigger.textContent=(options.find(row=>row[0]===value)||options[0]||['',''])[1];
+    for(const option of menu.children)option.setAttribute('aria-selected',option.value===value?'true':'false');}
+  for(const [value,text] of options){
+    const option=el('button',{type:'button',class:'choice-option',role:'option',value,
+      onclick:()=>{update(value);close();onChange(value);trigger.focus();}},text);
+    menu.appendChild(option);
+  }
+  trigger.addEventListener('click',()=>menu.hidden?open():close());
+  trigger.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){close();return;}
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      event.preventDefault();open();
+      const index=options.findIndex(row=>row[0]===selected);
+      const next=(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;
+      menu.children[next].focus();
+    }
+  });
+  menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){close();trigger.focus();return;}
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      event.preventDefault();
+      const index=Array.prototype.indexOf.call(menu.children,document.activeElement);
+      menu.children[(index+(event.key==='ArrowDown'?1:-1)+menu.children.length)%menu.children.length].focus();
+    }
+  });
+  box.addEventListener('focusout',event=>{if(!box.contains(event.relatedTarget))close();});
+  box.appendChild(trigger);box.appendChild(menu);update(selected);
+  return box;
+}
+'''
+
 BADGE_CSS = r'''
 
 /* 类型 / 状态 / 需求进度：评审页与离线工作台共用 */

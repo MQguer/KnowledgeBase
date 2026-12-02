@@ -3,7 +3,6 @@ from . import ui_tokens
 
 CSS=r'''
 
-:root{--brand:#246a68;--chip:#edf5f3}header{gap:8px}header .stats{flex-basis:100%}.layout{height:calc(100vh - 115px);grid-template-columns:180px 260px minmax(0,1fr)}
 main{min-width:0}button{color:var(--text)}input,select,textarea{max-width:100%}aside input,aside select{width:100%;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 details{border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0}summary{cursor:pointer;color:var(--muted)}.reviewbox{border-left:3px solid var(--brand)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
@@ -16,8 +15,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .export-result{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 18px;font-size:12px;color:#065f46;background:#ecfdf5;border-bottom:1px solid #10b981}
 .export-result code{font-size:12px;word-break:break-all}
 .export-result button{margin-left:auto}
-body.notice-on .layout{height:calc(100vh - 56px - 44px)}
-body.result-on .layout{height:calc(100vh - 56px - 40px)}
 .meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}
 .fill-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid #cbd5e1;display:inline-block;margin-left:2px}
 .fill-dot.on.approve{background:#10b981;border-color:#10b981}
@@ -45,15 +42,102 @@ body.result-on .layout{height:calc(100vh - 56px - 40px)}
 .actions button.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
 .actions button.ghost:hover{border-color:var(--brand);color:var(--text)}
 @media(max-width:560px){.field-row select{flex:1 1 100%;max-width:none}.actions .action-hint{flex:1 1 100%;order:2;margin-right:0}}
-@media(max-width:900px){.layout{grid-template-columns:210px minmax(0,1fr);height:auto}aside{grid-column:1/-1;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}aside>div{max-width:280px}aside input,aside select{width:auto}.list{max-height:70vh}main{padding:12px}.stats{font-size:11px}}
-@media(max-width:560px){.layout{display:block}.list{max-height:28vh}.reviewbox{padding:10px}.checks{display:grid;gap:6px}.stats{display:none}header h1{font-size:14px}header{position:static}main{overflow:visible}.layout{height:auto}}
 @media(prefers-color-scheme:dark){:root{--brand:#7ac8bf;--chip:#1d3332}button.primary{color:#102321}.export-state.warn{background:#4a2c06;color:#fcd34d;border-color:#b45309}.export-state.ok{background:#052e22;color:#6ee7b7;border-color:#047857}
 .purpose-notice{background:#4a2c06;color:#fcd34d;border-color:#b45309}.export-result{background:#052e22;color:#6ee7b7;border-color:#047857}
 .segmented{border-color:var(--line)}.segmented .seg.ok.on{background:#052e22;color:#6ee7b7}.segmented .seg.warn.on{background:#451a03;color:#fcd34d}.segmented .seg.bad.on{background:#450a0a;color:#fca5a5}
 .requirement-hint{background:#451a03;border-left-color:#b45309}}
 
+''' + ui_tokens.SURFACE_CSS + r'''
+header{display:block;padding:14px 20px}
+.review-heading{display:flex;align-items:center;justify-content:flex-start;gap:8px 16px;flex-wrap:wrap;margin-bottom:10px}
+.review-heading h1{font-size:18px;margin:0}
+.review-heading .export-state{width:auto;max-width:100%;padding:0;border:0;border-radius:0;background:transparent;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+.review-heading .export-state::before{content:' ';display:inline-block;width:6px;height:6px;margin:0 7px 1px 0;border-radius:50%;background:currentColor;opacity:.7}
+.review-heading .stats{justify-content:flex-end;margin-left:auto}
+.review-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.review-toolbar .muted{white-space:nowrap;margin-right:0;font-size:13px}
+.review-toolbar input{width:170px;padding:8px 10px}
+.review-toolbar button{padding:7px 11px;white-space:nowrap}
+#review-notice:empty{display:none}
+#review-notice:not(:empty){padding:8px 0 0;font-size:12px}
+.layout{grid-template-columns:210px 280px minmax(0,1fr)}
+body.notice-on .layout,body.result-on .layout{height:auto;min-height:0}
+aside{padding:16px}
+aside .facet{margin-bottom:18px}
+aside .facet h3{margin:0 0 7px;font-size:12px;color:var(--muted)}
+aside input,aside select{width:100%;margin:6px 0;padding:9px 10px}
+.list{border-right:1px solid var(--line)}
+.card{padding:13px 15px}
+.card:hover{background:var(--chip)}
+.card .meta{gap:5px;margin-top:8px}
+.fill-dot{flex:none}
+main{padding:24px clamp(18px,2.8vw,40px)}
+main h2{font-size:22px;margin-bottom:5px}
+main h3{font-size:15px;margin:24px 0 9px}
+main>div[style*="display:grid"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important}
+.reviewbox{max-width:100%;padding:20px;border-radius:12px;box-shadow:var(--shadow);border-left:3px solid var(--brand)}
+.reviewbox>div{max-width:100%}
+.reviewbox textarea{width:100%;padding:10px 12px}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px 14px;margin:10px 0 16px}
+.checks label{display:flex;align-items:flex-start;gap:7px;margin:0;line-height:1.45}
+.checks input{flex:none;margin:3px 0 0;accent-color:var(--brand)}
+.segmented{max-width:100%;flex-wrap:wrap}
+.segmented .seg{flex:1 1 auto;justify-content:center;min-height:40px;padding:8px 15px}
+.actions{margin-top:16px}
+.actions button{padding:8px 12px}
+details{background:var(--panel)}
+.purpose-notice{position:static;flex:none;padding:10px 20px}
+.export-result{flex:none;padding:10px 20px;overflow-wrap:anywhere}
+.export-result button{margin-left:0}
+#toast{z-index:20;max-width:min(420px,calc(100vw - 24px));right:12px;bottom:12px;box-shadow:var(--shadow)}
+@media(max-width:1000px){.layout{grid-template-columns:200px minmax(0,1fr)}aside{grid-column:1/-1;display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-bottom:1px solid var(--line)}aside .facet{margin:0}aside input,aside select{width:auto;min-width:150px}.list{max-height:none}main{padding:20px}}
+@media(max-width:700px){header{position:static;padding:12px 14px}.review-heading{display:block}.review-heading .stats{display:flex;justify-content:flex-start;margin-top:6px}.review-heading .export-state{display:inline-block;margin-top:6px}.review-toolbar input{flex:1 1 160px;width:auto}.review-toolbar button{flex:1 1 auto}.layout{display:block}aside{display:block;border-right:0;padding:14px}aside input,aside select{width:100%}.list{max-height:min(34dvh,300px);overflow:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px 14px}.reviewbox{padding:15px}.purpose-notice,.export-result{padding:10px 14px}}
+/* Keep every filter aligned on one baseline while giving the card and body the width. */
+.layout{grid-template-columns:260px minmax(0,1fr);grid-template-rows:max-content minmax(0,1fr)}
+.layout>aside{grid-column:1/-1;display:flex;align-items:flex-end;gap:10px 20px;flex-wrap:wrap;overflow:visible;padding:12px 18px;border-right:0;border-bottom:1px solid var(--line)}
+.layout>.list{grid-column:1;max-height:none}
+.layout>main{grid-column:2}
+aside .facet{display:flex;flex-direction:column;justify-content:flex-end;min-width:90px;margin:0!important}
+aside .facet h3{font-size:11px!important;font-weight:600;color:var(--muted);letter-spacing:.03em;line-height:18px;margin:0 0 6px!important}
+aside .chips{min-height:40px;align-items:center}
+aside .chip{padding:6px 11px;min-height:36px;background:transparent;border-color:transparent;border-radius:7px;font-size:13px}
+aside .chip:hover{background:var(--bg)}
+aside .chip.on{background:var(--chip);border-color:transparent;color:var(--brand)}
+aside .select-facet{width:160px}
+aside .search-facet{flex:1 1 220px;max-width:360px}
+aside .search-facet input{height:40px;width:100%;margin:0;padding:8px 11px}
+aside .choice-select{width:100%}
+.field-row .choice-select{flex:1 1 260px;max-width:440px}
+.review-heading .stats{font-size:11px}
+main{padding:20px clamp(18px,3vw,44px)}
+main>h3{margin:24px 0 12px;padding:9px 12px;border-left:3px solid var(--brand);border-radius:6px;background:var(--chip);font-size:16px;line-height:1.4;font-weight:650;color:var(--text)}
+.review-card-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:16px 0 0;border-top:1px solid var(--line)}
+.review-meta-item{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);min-width:0}
+.review-meta-item dt{font-size:12px;color:var(--muted)}
+.review-meta-item dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.review-card-summary{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;margin:12px 0 18px;line-height:1.65}
+.review-card-summary strong{font-size:12px;color:var(--muted);font-weight:600}
+.review-card-summary span{font-size:14px;overflow-wrap:anywhere}
+.review-source-details summary{font-weight:600;color:var(--text)}
+.review-source-details pre{margin:12px 0 0}
+.reviewbox{padding:0;border:1px solid var(--line);border-left:3px solid var(--brand);background:var(--panel);overflow:visible}
+.review-form-section{padding:18px 20px;border-bottom:1px solid var(--line)}
+.reviewbox .review-form-title{display:flex;align-items:baseline;gap:12px;margin:0 0 12px;font-size:14px;font-weight:650;color:var(--text)}
+.review-form-title span{font-size:12px;font-weight:400;color:var(--muted)}
+.reviewbox .segmented{display:flex;width:max-content;max-width:100%}
+.reviewbox .checks{margin:0;gap:8px 12px}
+.reviewbox .checks label{min-height:38px;align-items:center;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px;cursor:pointer}
+.reviewbox .checks input{margin:0}
+.reviewbox textarea{display:block;min-height:96px;margin-top:12px;resize:vertical;background:var(--bg);font-size:13px;line-height:1.6}
+.reviewbox .field-row,.reviewbox>.muted{margin-left:20px;margin-right:20px}
+.reviewbox .actions{margin:0;padding:16px 20px;gap:8px 12px}
+.reviewbox .actions .action-hint{flex:1 1 160px}
+.reviewbox .actions button{min-height:38px}
+@media(max-width:900px){.layout{grid-template-columns:220px minmax(0,1fr)}.layout>aside{grid-column:1/-1}.layout>.list{grid-column:1}.layout>main{grid-column:2}}
+@media(max-width:700px){.layout{display:block}.layout>aside{display:flex;padding:12px 14px}.layout>.list{max-height:min(34dvh,300px);overflow:auto}.layout>main{padding:18px 14px}aside .search-facet{max-width:none}.review-card-meta{grid-template-columns:minmax(0,1fr)}.review-form-section,.reviewbox .actions{padding:15px}.reviewbox .field-row,.reviewbox>.muted{margin-left:15px;margin-right:15px}.reviewbox .segmented{width:100%}}
+@media(prefers-color-scheme:dark){.export-state.bad{background:#491e1e;color:#f5b5b5;border-color:#b54545}.segmented .seg:hover{background:var(--chip)}}
 ''' + ui_tokens.BADGE_CSS
-JS=r'''
+JS=ui_tokens.SELECT_JS + r'''
 function humanLabel(value){return ({rule:'规则',interface:'接口',flow:'流程',concept:'概念',pitfall:'问题经验',decision:'决策',module:'模块',requirement:'需求',draft:'草稿',active:'正式',stale:'待复核',open:'进行中',closed:'已完成'})[value]||value;}
 
 function reviewAlert(message){const region=document.getElementById('review-notice');region.textContent=message;toast(message);}
@@ -84,13 +168,13 @@ function setExportState(kind,text){const node=document.getElementById('export-st
 function updateExportState(){
   const filled=filledItems().length;
   if(state.dirty){
-    setExportState('warn','有未导出的修改'+(filled?' · 已填写 '+filled+' 项':''));
+    setExportState('warn','评审状态：有未导出的修改'+(filled?' · 已填写 '+filled+' 项':''));
   }else if(state.exportedAt){
-    setExportState('ok','已导出 '+state.exportedAt+(state.exportedName?' · '+state.exportedName:'')+'（再次导出会覆盖）');
+    setExportState('ok','评审状态：已导出 '+state.exportedAt+(state.exportedName?' · '+state.exportedName:'')+'（再次导出会覆盖）');
   }else if(filled){
-    setExportState('warn','已填写 '+filled+' 项 · 未导出（关闭页面会丢失）');
+    setExportState('warn','评审状态：已填写 '+filled+' 项 · 未导出（关闭页面会丢失）');
   }else{
-    setExportState('','尚未填写结论');
+    setExportState('','评审状态：尚未填写结论');
   }
   if(state.exportedDir){document.getElementById('export-state').title='写入目录：'+state.exportedDir;}
   else if(DATA.meta.exportHint){document.getElementById('export-state').title='建议导出目录：'+DATA.meta.exportHint;}

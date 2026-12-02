@@ -6,6 +6,7 @@ class Element {
   setAttribute(k,v) { if(k==='checked'||k==='disabled') this[k]=true; else this[k]=v; }
   appendChild(x) { this.children.push(x); }
   addEventListener(name,fn) { this.events=this.events||{};this.events[name]=fn; }
+  focus() {}
   click() {}
 }
 const nodes = {};
@@ -27,6 +28,19 @@ const data={meta:{sessionId:'test'},items:[{cardId:'one',checks:{evidence:true,s
 nodes['kb-data']=new Element();nodes['kb-data'].textContent=JSON.stringify(data);
 vm.runInContext(source.replace('initForm();renderStats();renderFilters();renderList();',''),context);
 vm.runInContext('initForm()',context);
+vm.runInContext("Object.assign(DATA.items[0],{title:'示例',path:'cards/one.md',type:'rule',status:'draft',revision:1,domain:'perf',module:'assess',owner:'owner',summary:'简要说明',bodyHtml:'<p>正文</p>',diff:{text:'无差异'},sourceState:{unresolved:[{ref:'Unknown#test'}]}});state.sel='one';renderDetail()",context);
+const detail=nodes.detail;
+assert.equal(detail.children.find(x=>x.className==='review-card-meta').children.length,2,'review metadata stays compact');
+assert.equal(detail.children.find(x=>x.className==='review-card-summary').children[1].children[0],'简要说明','summary is shown after metadata');
+const unresolved=detail.children.find(x=>x.className==='review-source-details');
+assert.equal(unresolved.children[0].children[0],'尚未定位的来源 · 1','unresolved sources are in a disclosure');
+assert.equal(detail.children.find(x=>x.className==='reviewbox').children.filter(x=>x.className==='review-form-section').length,3,'review form keeps its three aligned sections');
+let chosen='';context.onChoice=value=>{chosen=value;};
+const picker=vm.runInContext("choicePicker([['all','全部'],['filled','已填写']],'all',onChoice,'填写进度')",context);
+picker.children[0].events.click();
+assert.equal(picker.children[1].hidden,false,'options are integrated below the trigger');
+picker.children[1].children[1].events.click();
+assert.equal(chosen,'filled');assert.equal(picker.children[1].hidden,true);
 assert.equal(vm.runInContext('collect().items.length',context),0,'unreviewed cards must not be exported');
 assert.equal(vm.runInContext("el('input',{checked:false}).checked",context),false);
 assert.equal(vm.runInContext("el('button',{disabled:false}).disabled",context),false);

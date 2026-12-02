@@ -155,6 +155,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'rework': rework.get(root,c.id,c.project),
             'owner': c.fm.get('owner'),
             'summary': c.fm.get('summary'),
+            'aliases': c.fm.get('aliases') or [],
             'scope': c.fm.get('scope') or {},
             'path': c.rel,
             'revision': c.fm.get('revision'),
@@ -194,7 +195,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.5.1'},
+        'generator': {'name': 'kb', 'version': '0.5.2'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -547,13 +548,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #toast{position:fixed;right:16px;bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:none}
 </style></head><body>
 <header>
-  <h1>知识基座 · 评审</h1>
-  <div class="stats" id="stats"></div>
-  <span id="export-state" class="export-state" role="status" aria-live="polite"></span>
-  <label class="muted" for="reviewer">评审人：</label><input id="reviewer" placeholder="姓名或账号（必填）" size="16">
-  <button class="primary" id="export">导出到知识库</button>
-  <button id="download">下载一份</button>
-  <button id="save-draft">保存填写</button><button id="load-draft">继续填写</button><button id="copy">复制评审摘要</button>
+  <div class="review-heading"><h1>知识基座 · 评审</h1><span id="export-state" class="export-state" role="status" aria-live="polite"></span><div class="stats" id="stats"></div></div>
+  <div class="review-toolbar">
+    <label class="muted" for="reviewer">评审人</label><input id="reviewer" placeholder="姓名或账号（必填）" size="16">
+    <button class="primary" id="export">导出到知识库</button>
+    <button id="download">下载一份</button>
+    <button id="save-draft">保存填写</button><button id="load-draft">继续填写</button><button id="copy">复制评审摘要</button>
+  </div>
 </header>
 <div class="layout">
   <aside id="filters"></aside>
@@ -575,14 +576,14 @@ function renderStats(){const m=DATA.meta,s=document.getElementById('stats');s.in
   for(const [k,v] of [['待评审',m.cards],['已填写',Object.values(state.form).filter(f=>f.action).length],['Lint 错误',m.lint.errors],['Lint 警告',m.lint.warnings],['生成',m.generatedAt.replace('T',' ')]]) s.appendChild(el('span',{},k+' ',el('b',{},String(v))));
 }
 function renderFilters(){const f=document.getElementById('filters');f.innerHTML='';
-  const mk=(title,vals,set)=>{const box=el('div',{class:'facet'},el('h3',{style:'font-size:12px;color:var(--muted)'},title));const cs=el('div',{class:'chips'});
+  const mk=(title,vals,set)=>{const box=el('div',{class:'facet'},el('h3',{},title));const cs=el('div',{class:'chips'});
     for(const v of vals){const on=set.has(v);cs.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?set.delete(v):set.add(v);renderFilters();renderList()}},humanLabel(v)))}box.appendChild(cs);f.appendChild(box)};
   const types=[...new Set(DATA.items.map(i=>i.type))],st=[...new Set(DATA.items.map(i=>i.status))];
   mk('类型',types,state.f.type);mk('状态',st,state.f.status);
-  const progress=el('select',{'aria-label':'评审填写进度'});for(const [value,text] of [['all','全部进度'],['pending','未填写'],['filled','已填写']])progress.appendChild(el('option',{value},text));progress.value=state.progress||'all';progress.addEventListener('change',()=>{state.progress=progress.value;renderList();});f.appendChild(progress);
-  const search=el('input',{placeholder:'搜索标题、正文或标识',value:state.query||'', 'aria-label':'搜索评审卡片'});search.addEventListener('input',()=>{state.query=search.value;renderList();});f.appendChild(search);
+  f.appendChild(el('div',{class:'facet select-facet'},el('h3',{},'填写进度'),choicePicker([['all','全部进度'],['pending','未填写'],['filled','已填写']],state.progress||'all',value=>{state.progress=value;renderList();},'评审填写进度')));
+  const search=el('input',{placeholder:'搜索标题、正文或标识',value:state.query||'', 'aria-label':'搜索评审卡片'});search.addEventListener('input',()=>{state.query=search.value;renderList();});f.appendChild(el('div',{class:'facet search-facet'},el('h3',{},'搜索'),search));
   const er=el('div',{class:'chips'});['有错误','无错误'].forEach((lab,idx)=>{const on=state.f.err.has(idx);er.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?state.f.err.delete(idx):state.f.err.add(idx);renderFilters();renderList()}},lab))});
-  f.appendChild(el('div',{},el('h3',{style:'font-size:12px;color:var(--muted)'},'Lint'),er));
+  f.appendChild(el('div',{class:'facet'},el('h3',{},'Lint'),er));
 }
 function match(i){if(state.query&&!((i.title||'')+' '+i.cardId+' '+(i.bodyHtml||'')).toLowerCase().includes(state.query.toLowerCase()))return false;if(state.progress==='pending'&&state.form[i.cardId]?.action)return false;if(state.progress==='filled'&&!state.form[i.cardId]?.action)return false;if(state.f.type.size&&!state.f.type.has(i.type))return false;if(state.f.status.size&&!state.f.status.has(i.status))return false;
   if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.size===1&&state.f.err.has(0)&&!has)return false;if(state.f.err.size===1&&state.f.err.has(1)&&has)return false}return true}
@@ -605,16 +606,21 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   const form=state.form[it.cardId];d.innerHTML='';
   d.appendChild(el('h2',{},it.title));d.appendChild(el('div',{class:'sub'},it.cardId+'　'+it.path));
   d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision),it.workStatus?badge(it.workStatus):null));
+  const meta=el('dl',{class:'review-card-meta'});
+  const fields=[['域 / 模块',[it.domain,it.module].filter(Boolean).join(' / ')],['负责人',it.owner]];
+  if((it.scope?.products||[]).length)fields.splice(1,0,['产品',it.scope.products.join('、')]);
+  if((it.aliases||[]).length)fields.push(['别名',it.aliases.join('、')]);
+  for(const [label,value] of fields)
+    meta.appendChild(el('div',{class:'review-meta-item'},el('dt',{},label),el('dd',{},value||'—')));
+  d.appendChild(meta);
+  d.appendChild(el('p',{class:'review-card-summary'},el('strong',{},'摘要'),el('span',{},it.summary||'—')));
   if(it.type==='requirement')d.appendChild(el('p',{class:'muted requirement-hint'},'这是需求完成评审：通过并应用后会把需求置为正式并关闭（workStatus=closed）。请确认验收结果、最终关联清单与子需求完成情况；关联卡片不会自动获批。开发前的需求不宜通过。'));
   const members=(it.aggregation||{}).members||[];
   if(members.length)append(d,el('h3',{},'关联成员与子需求'),el('ul',{},...members.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:'')))));
-  if((it.sourceState||{}).unresolved?.length)append(d,el('h3',{},'尚未定位的来源'),el('pre',{class:'code'},JSON.stringify(it.sourceState.unresolved,null,2)));
+  if((it.sourceState||{}).unresolved?.length)d.appendChild(el('details',{class:'review-source-details'},el('summary',{},'尚未定位的来源 · '+it.sourceState.unresolved.length),el('pre',{class:'code'},JSON.stringify(it.sourceState.unresolved,null,2))));
   if(it.revisionBase)d.appendChild(el('p',{class:'muted'},'独立修订评审：通过后替换正式版；需修改或拒绝均保留当前正式版。'));
   if(it.closeout){d.appendChild(el('h3',{},'需求收尾与知识整理'));const blockers=it.closeout.deliveryBlockers||[];append(d,el('p',{class:'muted'},blockers.length?'需先处理以下事项，再刷新完成评审：':'请人工确认实际验收、关联知识与交付范围。'),el('ul',{},...blockers.map(x=>el('li',{},x))),el('details',{},el('summary',{},'查看完整收尾记录'),el('pre',{class:'code'},JSON.stringify(it.closeout,null,2))));}
   if((it.quality||{}).warnings?.length)append(d,el('h3',{},'证据验证边界'),el('ul',{},...it.quality.warnings.map(x=>el('li',{},x))));
-  const kw=el('div',{style:'display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0'});
-  for(const [k,v] of [['域/模块',(it.domain||'')+' / '+(it.module||'')],['负责人',it.owner],['摘要',it.summary]]) kw.appendChild(el('div',{style:'border:1px solid var(--line);border-radius:8px;padding:6px 8px'},el('div',{style:'font-size:11px;color:var(--muted)'},k),el('div',{},v||'—')));
-  d.appendChild(kw);
   if(it.acl==='restricted')d.appendChild(el('p',{style:'color:var(--bad)'},'受限内容：仅在本地评审，请勿分发页面'));
   d.appendChild(el('details',{},el('summary',{},'查看适用范围、引用与证据'),el('pre',{class:'code'},JSON.stringify({scope:it.scope,refs:it.refs,evidence:it.evidence,relations:it.relations},null,2))));
   if(it.issues.length){const t=el('table',{},el('thead',{},el('tr',{},el('th',{},'级别'),el('th',{},'规则'),el('th',{},'说明'))),el('tbody',{},...it.issues.map(x=>el('tr',{},el('td',{},x.severity),el('td',{},x.rule),el('td',{},x.message)))));
@@ -632,20 +638,18 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
       onclick:()=>{setAction(form,value);markChanged();renderDetail();}},
       el('span',{class:'seg-icon','aria-hidden':'true'},icon),el('span',{},label)));
   }
-  box.appendChild(seg);
+  box.appendChild(el('div',{class:'review-form-section'},el('div',{class:'review-form-title'},'评审结论'),seg));
   if(form.action&&form.action!=='approve'){
-    const choice=el('select',{'aria-label':'不通过卡片的处置',id:'disposition-'+it.cardId});
-    for(const [value,text] of [['','请选择：保留或删除'],['retain','保留，按意见修订后再次审核'],['delete','删除（归档，保留历史）']])choice.appendChild(el('option',{value},text));
-    choice.value=form.disposition||'';choice.addEventListener('change',()=>{form.disposition=choice.value||null;markChanged();renderDetail();});
-    append(box,el('div',{class:'field-row'},el('label',{class:'field-label',for:'disposition-'+it.cardId},'后续处置'),choice),
+    const choice=choicePicker([['','请选择：保留或删除'],['retain','保留，按意见修订后再次审核'],['delete','删除（归档，保留历史）']],form.disposition||'',value=>{form.disposition=value||null;markChanged();renderDetail();},'不通过卡片的处置');
+    append(box,el('div',{class:'field-row'},el('span',{class:'field-label'},'后续处置'),choice),
       el('p',{class:'muted'},it.revisionBase?'删除只撤下这份修订稿，原正式版保持不变。':'保留后可批量修订再审；删除从有效知识移除，历史仍可追溯。'));
   }
   const cks=el('div',{class:'checks'});
   for(const k of checksFor(it)){const cb=el('input',{type:'checkbox'});cb.checked=!!form.checks[k];cb.addEventListener('change',()=>{form.checks[k]=cb.checked;markChanged();renderDetail()});
     cks.appendChild(el('label',{},cb,' '+({evidence:'来源与证据已核对',sections:'正文结构与结论已核对',refs:'引用已核对',scope:'适用范围已核对',forbiddenPatterns:'内容表达已检查',acceptance:'验收结果与完成总结已核对',membership:'最终关联清单已梳理、子需求已完成'}[k]||k)))}
-  box.appendChild(el('div',{},'检查项（通过前请逐项确认）',cks));
-  const ta=el('textarea',{rows:'3',style:'width:100%',placeholder:'需修改或拒绝时，请填写具体意见'},form.comment);ta.addEventListener('input',()=>{form.comment=ta.value;markChanged()});
-  box.appendChild(el('div',{},'评审意见',ta));
+  box.appendChild(el('div',{class:'review-form-section'},el('div',{class:'review-form-title'},'检查项',el('span',{},'通过前逐项确认')),cks));
+  const ta=el('textarea',{id:'review-comment',rows:'3',placeholder:'需修改或拒绝时，请填写具体意见'},form.comment);ta.addEventListener('input',()=>{form.comment=ta.value;markChanged()});
+  box.appendChild(el('div',{class:'review-form-section'},el('label',{class:'review-form-title',for:'review-comment'},'评审意见'),ta));
   const allOk=checksFor(it).every(k=>form.checks[k]);const can=form.action==='approve'?allOk:!!form.action&&!!(form.comment||'').trim()&&['retain','delete'].includes(form.disposition);
   const missing=[];
   if(!form.action)missing.push('选择结论');
@@ -662,7 +666,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.1'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.2'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function download(){const erp=document.getElementById('reviewer').value.trim();if(!erp){alert('请先填写评审人');return}
   const obj=collect();if(!obj.items.length){alert('请先明确填写至少一张卡的评审结论');return}
   if(obj.items.some(i=>i.action==='approve'?!checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k]):!i.comment.trim()||!['retain','delete'].includes(i.disposition))){alert('请补齐检查项、修改意见，以及保留/删除选项');return}

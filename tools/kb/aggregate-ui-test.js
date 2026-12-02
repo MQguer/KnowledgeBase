@@ -38,4 +38,4 @@ vm.runInContext('renderMaintenance()',context);
 assert(text(nodes.detail).includes('维护与使用概览'));
 vm.runInContext(`DATA.cards.find(c=>c.id===${JSON.stringify(parent)}).pendingRevision={path:'revisions/example/card.md',bodyHtml:'<p>Revised scope</p>',revision:2};select(${JSON.stringify(parent)})`,context);
 assert(text(nodes.detail).includes('待审修订稿'));
-assert(text(nodes.detail).includes('证据验证程度'));
+assert(!text(nodes.detail).includes('证据验证程度'));

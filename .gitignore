@@ -7,6 +7,7 @@
 .codegraph/
 .changes/
 .dsh/
+.jd-sso/
 __pycache__/
 *.pyc
 .DS_Store
