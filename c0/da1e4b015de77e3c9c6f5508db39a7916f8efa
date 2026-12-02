@@ -1,0 +1,16 @@
+.gitignore
+  h_53be1be7c63205 9
+README.md
+  h_53be1be7c63205 73-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c0da1e4b015de77e3c9c6f5508db39a7916f8efa",
+  "prompts": {},
+  "humans": {
+    "h_53be1be7c63205": {
+      "author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
