@@ -16,6 +16,7 @@ rules:
   - {id: KB-SIZE-003, severity: warn, name: 引用过多}
   - {id: KB-BODY-001, severity: warn, name: 正文分节建议}
   - {id: KB-BODY-002, severity: error, name: 禁用不稳定引用和代码快照}
+  - {id: KB-BODY-003, severity: warn, name: 卡片只写自身主题}
   - {id: KB-REF-002, severity: error, name: 引用结构}
   - {id: KB-REF-003, severity: error, name: 类型所需引用}
   - {id: KB-REF-004, severity: error, name: 符号解析，仓库缺失时为提示}

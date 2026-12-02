@@ -1,5 +1,5 @@
 """A serverless workbench around existing cards, review sessions and human answers."""
-from . import review
+from . import review, ui_tokens
 
 
 def review_sessions(root,cards,project=None,legacy_patches=False,include_restricted=False):
@@ -50,7 +50,7 @@ summary{cursor:pointer;color:var(--muted)}.entry{border-bottom:1px solid var(--l
 @media(max-width:650px){header{padding:12px}.layout{display:block!important}aside{border-bottom:1px solid var(--line);max-height:none}header .stats{display:none}.layout>.list{max-height:32vh}nav{gap:4px}nav button{padding:7px 9px}#review-frame{min-height:650px}main{padding:16px}}
 @media(prefers-color-scheme:dark){:root{--brand:#7ac8bf;--chip:#1d3332}button.primary{color:#102321}}
 
-'''
+''' + ui_tokens.BADGE_CSS
 
 JS=r'''
 function append(parent,...nodes){for(const node of nodes)if(node!=null)parent.appendChild(node);}
@@ -136,9 +136,10 @@ function openReviews(key,cardId=null){
   const session=(DATA.reviewSessions||[]).find(x=>x.key===state.reviewKey);
   const title={draft:'知识草稿',revisions:'修订评审',stale:'知识复核',requirements:'需求完成'}[state.reviewKey]||'知识评审';
   d.appendChild(intro(title,'阅读资料、填写结论后导出评审结果，交给 Agent 应用。系统检查供参考，不代替人工判断。'));
+  if(state.reviewKey==='requirements')d.appendChild(el('div',{class:'callout'},'注意：这里评审的是「需求完成」——点“通过”会把需求置为正式并关闭（workStatus=closed），请在该需求开发与验收完成后再评审；开发中的需求请留在草稿。'));
   if(!session){d.appendChild(el('div',{class:'empty'},'此场景目前没有待评审内容。内容更新后请让 Agent 刷新工作台。'));return;}
   d.appendChild(el('p',{class:'hint'},state.reviewKey==='stale'?'正式或待复核知识按需复审；无需逐张填写。':'评审表单使用本次生成的正式会话。工作台重新生成后，请在新会话中评审。'));
-  const frame=el('iframe',{id:'review-frame',title:title+'评审表单',sandbox:'allow-scripts allow-downloads'});
+  const frame=el('iframe',{id:'review-frame',title:title+'评审表单',sandbox:'allow-scripts allow-same-origin allow-downloads'});
   frame.srcdoc=DATA.reviewTemplate.replace('__'+'DATA__',()=>JSON.stringify({...session.data,initialDraft:state.reviewDrafts[session.data.meta.sessionId],initialCard:cardId}).replace(/</g,String.fromCharCode(92)+'u003c'));d.appendChild(frame);
 }
 function renderRework(d){

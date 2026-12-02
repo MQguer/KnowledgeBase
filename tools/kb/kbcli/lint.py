@@ -27,6 +27,12 @@ STRONG = {'rule': {'method', 'config'}, 'interface': {'method', 'api'}, 'flow': 
           'concept': {'table', 'method'}, 'pitfall': {'method', 'log-key'}, 'decision': set()}
 FORBIDDEN = [(r'\.java:\d+', 'java 行号'), (r'第\d+行', '行号'), (r'Change ID', 'Change ID'),
              (r'\.changes/', 'change 路径'), (r'/Users/', '绝对路径')]
+# 卡片只介绍自身主题：跨模块路标与分析过程属于写作噪声，只提示不阻断
+CROSS_MODULE = [(r'见子模块', '指向子模块的说明'),
+                (r'详见[^。；\n]{0,8}模块', '指向其他模块的说明'),
+                (r'参见[^。；\n]{0,8}模块卡', '指向其他模块卡片的说明'),
+                (r'分析过程', '分析过程描述'),
+                (r'见[^。；\n]{0,10}(规则卡|模块卡|卡片)', '指向其他卡片的说明')]
 STATES = ['draft', 'active', 'stale', 'deprecated', 'archived']
 
 
@@ -258,6 +264,9 @@ def _check_body(card, out):
     for pat, label in FORBIDDEN:
         if re.search(pat, card.body):
             out.append(Issue('KB-BODY-002', 'error', card.id, '正文含%s' % label))
+    for pat, label in CROSS_MODULE:
+        if re.search(pat, card.body):
+            out.append(Issue('KB-BODY-003', 'warn', card.id, '正文含%s；卡片应只介绍本主题' % label))
     for m in re.finditer(r'```[^\n]*\n(.*?)```', card.body, re.S):
         if len([l for l in m.group(1).splitlines() if l.strip()]) > 20:
             out.append(Issue('KB-BODY-002', 'error', card.id, '代码块超过 20 行'))

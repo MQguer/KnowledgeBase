@@ -173,9 +173,12 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'evidence': c.evidence_items,
             'relations': c.relations,
         })
+    export_dir = os.path.join(root, 'generated', 'review', 'exports')
+    os.makedirs(export_dir, exist_ok=True)
     data = {
         'meta': {
             'sessionId': session,
+            'exportHint': export_dir,
             'scope': scope,
             'purpose': purpose,
             'project': project,
@@ -191,7 +194,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.4.0'},
+        'generator': {'name': 'kb', 'version': '0.5.0'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -227,6 +230,40 @@ def _normalize_dates(obj):
 
 def _authorized(card, erp):
     return erp and (erp == card.fm.get('owner') or erp in (card.fm.get('reviewers') or []))
+
+
+def latest_export(root, from_dir=None):
+    """Locate the newest exported review file whose session still exists on disk.
+
+    Search order: <root>/generated/review/exports, every session's exports/,
+    an explicit --from directory, then ~/Downloads. Only files carrying a
+    session id with a matching manifest are accepted.
+    """
+    import glob
+    candidates = []
+    candidates += glob.glob(os.path.join(root, 'generated', 'review', 'exports', '*.json'))
+    candidates += glob.glob(os.path.join(root, 'generated', 'review', '*', 'exports', '*.json'))
+    if from_dir:
+        candidates += glob.glob(os.path.join(os.path.expanduser(from_dir), '*.json'))
+    downloads = os.path.expanduser('~/Downloads')
+    if os.path.isdir(downloads):
+        candidates += glob.glob(os.path.join(downloads, 'review*.json'))
+    best = None
+    for path in candidates:
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception:
+            continue
+        session = str(data.get('sessionId') or '')
+        if not re.fullmatch(r'[0-9]{14}-[a-f0-9]{8}', session):
+            continue
+        if not os.path.exists(os.path.join(root, 'generated', 'review', session, 'manifest.json')):
+            continue
+        mtime = os.path.getmtime(path)
+        if best is None or mtime > best[0]:
+            best = (mtime, path)
+    return best[1] if best else None
 
 
 def apply(root, review_path, dry_run=False):
@@ -503,8 +540,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <header>
   <h1>知识基座 · 评审</h1>
   <div class="stats" id="stats"></div>
+  <span id="export-state" class="export-state" role="status" aria-live="polite"></span>
   <label class="muted" for="reviewer">评审人：</label><input id="reviewer" placeholder="姓名或账号（必填）" size="16">
-  <button class="primary" id="export">导出评审结果</button>
+  <button class="primary" id="export">导出到知识库</button>
+  <button id="download">下载一份</button>
   <button id="save-draft">保存填写</button><button id="load-draft">继续填写</button><button id="copy">复制评审摘要</button>
 </header>
 <div class="layout">
@@ -540,10 +579,15 @@ function match(i){if(state.query&&!((i.title||'')+' '+i.cardId+' '+(i.bodyHtml||
   if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.size===1&&state.f.err.has(0)&&!has)return false;if(state.f.err.size===1&&state.f.err.has(1)&&has)return false}return true}
 function renderList(){const list=document.getElementById('list');list.innerHTML='';
   const items=DATA.items.filter(match);
-  for(const i of items){const errs=i.issues.filter(x=>x.severity==='error').length;
+  for(const i of items){const errs=i.issues.filter(x=>x.severity==='error').length;const act=(state.form[i.cardId]&&state.form[i.cardId].action)||'';
+    const meta=el('div',{class:'meta'},
+      badge(i.type,'type ty-'+i.type),
+      badge(i.status,'status st-'+i.status),
+      i.workStatus?badge(i.workStatus==='closed'?'已完成':'进行中','work w-'+i.workStatus):null,
+      errs?badge('错误 '+errs,'err'):null,
+      el('span',{class:'fill-dot'+(act?' on '+act:''),title:act?({approve:'已通过',needsChange:'需修改',reject:'已拒绝'}[act]||'已填写'):'尚未填写评审结论','aria-label':act?'已填写':'未填写'}));
     list.appendChild(el('div',{class:'card'+(state.sel===i.cardId?' sel':''),onclick:()=>select(i.cardId)},
-      el('div',{class:'t'},i.title),el('div',{class:'id'},i.cardId),
-      el('div',{},badge(i.type),badge(i.status),errs?badge('错误 '+errs,'err'):badge('无错误'),state.form[i.cardId]?.action?badge('已填写'):badge('未填写'))))}
+      el('div',{class:'t'},i.title),el('div',{class:'id'},i.cardId),meta))}
   if(!items.length)list.appendChild(el('p',{class:'muted',style:'padding:12px'},'无匹配项'));
 }
 function select(id){state.sel=id;renderList();renderDetail()}
@@ -552,7 +596,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   const form=state.form[it.cardId];d.innerHTML='';
   d.appendChild(el('h2',{},it.title));d.appendChild(el('div',{class:'sub'},it.cardId+'　'+it.path));
   d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision),it.workStatus?badge(it.workStatus):null));
-  if(it.type==='requirement')d.appendChild(el('p',{class:'muted'},'这是需求完成评审：通过并应用后关闭需求；请确认验收结果、最终关联清单和子需求完成情况。关联卡片不会自动获批。'));
+  if(it.type==='requirement')d.appendChild(el('p',{class:'muted requirement-hint'},'这是需求完成评审：通过并应用后会把需求置为正式并关闭（workStatus=closed）。请确认验收结果、最终关联清单与子需求完成情况；关联卡片不会自动获批。开发前的需求不宜通过。'));
   const members=(it.aggregation||{}).members||[];
   if(members.length)append(d,el('h3',{},'关联成员与子需求'),el('ul',{},...members.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:'')))));
   if((it.sourceState||{}).unresolved?.length)append(d,el('h3',{},'尚未定位的来源'),el('pre',{class:'code'},JSON.stringify(it.sourceState.unresolved,null,2)));
@@ -571,14 +615,21 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   if(it.reviewFeedback?.length)append(d,el('h3',{},'历次评审记录与意见'),el('ul',{},...it.reviewFeedback.map(f=>el('li',{},f.by+' · '+f.at+' · '+({approve:'通过',needsChange:'需修改',reject:'不通过'}[f.action]||f.action)+(f.disposition?' · '+(f.disposition==='retain'?'保留':'删除'):'')+' · '+(f.comment||'')))));
   if(it.rework?.response)append(d,el('h3',{},'本轮修订对意见的处理说明'),el('p',{},it.rework.response));
   const box=el('div',{class:'reviewbox'});
-  box.appendChild(el('div',{class:'row'},el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='approve',onchange:()=>{form.action='approve';markChanged();renderDetail()}}),' 通过'),
-    el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='needsChange',onchange:()=>{form.action='needsChange';markChanged();renderDetail()}}),' 需修改'),
-    el('label',{},el('input',{type:'radio',name:'act',checked:form.action==='reject',onchange:()=>{form.action='reject';markChanged();renderDetail()}}),' 拒绝')));
+  const seg=el('div',{class:'segmented',role:'group','aria-label':'评审结论'});
+  for(const [value,label,cls,icon] of [['approve','通过','ok','✓'],['needsChange','需修改','warn','✎'],['reject','拒绝','bad','✕']]){
+    const on=form.action===value;
+    seg.appendChild(el('button',{type:'button',class:'seg '+cls+(on?' on':''),'aria-pressed':on?'true':'false',
+      title:(on?'再次点击取消本项结论':(value==='approve'?(it.type==='requirement'?'通过并关闭这份需求':'通过：转为正式知识'):(value==='needsChange'?'按意见修订后再审':'拒绝并归档'))),
+      onclick:()=>{setAction(form,value);markChanged();renderDetail();}},
+      el('span',{class:'seg-icon','aria-hidden':'true'},icon),el('span',{},label)));
+  }
+  box.appendChild(seg);
   if(form.action&&form.action!=='approve'){
-    const choice=el('select',{'aria-label':'不通过卡片的处置'});
+    const choice=el('select',{'aria-label':'不通过卡片的处置',id:'disposition-'+it.cardId});
     for(const [value,text] of [['','请选择：保留或删除'],['retain','保留，按意见修订后再次审核'],['delete','删除（归档，保留历史）']])choice.appendChild(el('option',{value},text));
     choice.value=form.disposition||'';choice.addEventListener('change',()=>{form.disposition=choice.value||null;markChanged();renderDetail();});
-    append(box,el('label',{},'后续处置',choice),el('p',{class:'muted'},it.revisionBase?'删除只撤下这份修订稿，原正式版保持不变。':'保留后可批量修订再审；删除从有效知识移除，历史仍可追溯。'));
+    append(box,el('div',{class:'field-row'},el('label',{class:'field-label',for:'disposition-'+it.cardId},'后续处置'),choice),
+      el('p',{class:'muted'},it.revisionBase?'删除只撤下这份修订稿，原正式版保持不变。':'保留后可批量修订再审；删除从有效知识移除，历史仍可追溯。'));
   }
   const cks=el('div',{class:'checks'});
   for(const k of checksFor(it)){const cb=el('input',{type:'checkbox'});cb.checked=!!form.checks[k];cb.addEventListener('change',()=>{form.checks[k]=cb.checked;markChanged();renderDetail()});
@@ -586,22 +637,31 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   box.appendChild(el('div',{},'检查项（通过前请逐项确认）',cks));
   const ta=el('textarea',{rows:'3',style:'width:100%',placeholder:'需修改或拒绝时，请填写具体意见'},form.comment);ta.addEventListener('input',()=>{form.comment=ta.value;markChanged()});
   box.appendChild(el('div',{},'评审意见',ta));
-  box.appendChild(el('button',{onclick:()=>{state.form[it.cardId]={action:null,disposition:null,checks:{...it.checks},comment:''};markChanged();renderDetail();}},'清除本项结论'));
   const allOk=checksFor(it).every(k=>form.checks[k]);const can=form.action==='approve'?allOk:!!form.action&&!!(form.comment||'').trim()&&['retain','delete'].includes(form.disposition);
-  box.appendChild(el('div',{class:'actions'},el('button',{class:'primary',disabled:!can,onclick:()=>{toast('已记录到表单；点击右上角导出评审结果');}},can?'已填写':'请补齐检查项/意见'),
-    el('button',{onclick:()=>{document.getElementById('export').click()}},'导出评审结果')));
+  const missing=[];
+  if(!form.action)missing.push('选择结论');
+  else if(form.action==='approve'){if(!allOk)missing.push('勾选检查项');}
+  else{if(!['retain','delete'].includes(form.disposition))missing.push('选择保留或删除');if(!(form.comment||'').trim())missing.push('填写评审意见');}
+  const actions=el('div',{class:'actions'},
+    el('button',{class:'ghost',onclick:()=>{state.form[it.cardId]={action:null,disposition:null,checks:{...it.checks},comment:''};markChanged();renderDetail();}},'清除本项结论'),
+    el('span',{class:'action-hint '+(can?'ok':'muted')},can?'本项已就绪':'待补齐：'+missing.join(' / ')),
+    el('button',{class:'primary',disabled:!can,title:can?'记录本项结论到页面（点右侧导出才会落盘）':'完成以上待补齐项后再继续',
+      onclick:()=>{toast('本项已记录在页面内；点「导出到知识库」才会写入磁盘');}},'完成本项'),
+    el('button',{onclick:()=>{submitExport();}},'导出到知识库'));
+  box.appendChild(actions);
   d.appendChild(box);
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.4.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function download(){const erp=document.getElementById('reviewer').value.trim();if(!erp){alert('请先填写评审人');return}
   const obj=collect();if(!obj.items.length){alert('请先明确填写至少一张卡的评审结论');return}
   if(obj.items.some(i=>i.action==='approve'?!checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k]):!i.comment.trim()||!['retain','delete'].includes(i.disposition))){alert('请补齐检查项、修改意见，以及保留/删除选项');return}
   const blob=new Blob([JSON.stringify(obj,null,1)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='review.json';a.click();URL.revokeObjectURL(a.href);toast('已导出评审结果，请执行 kb review apply')}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='review-'+DATA.meta.sessionId+'.json';a.click();URL.revokeObjectURL(a.href);toast('已下载 review 文件，请交给 Agent 应用（或将浏览器下载目录设为知识库导出目录）')}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
-document.getElementById('export').addEventListener('click',download);
+document.getElementById('export').addEventListener('click',submitExport);
+document.getElementById('download').addEventListener('click',download);
 document.getElementById('copy').addEventListener('click',async()=>{const erp=document.getElementById('reviewer').value.trim();
   const lines=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return it.cardId+' '+f.action+(f.disposition?' · '+(f.disposition==='retain'?'保留':'删除'):'')+(f.comment?'（'+f.comment+'）':'')});
   const txt='评审人 '+erp+'\n'+lines.join('\n');try{await navigator.clipboard.writeText(txt);toast('已复制')}catch(e){alert(txt)}});
@@ -611,8 +671,8 @@ initForm();renderStats();renderFilters();renderList();
 
 from . import review_ui
 PAGE=PAGE.replace('</style>',review_ui.CSS+'\n</style>',1)
-PAGE=PAGE.replace('initForm();renderStats();renderFilters();renderList();',review_ui.JS+'\ninitForm();renderStats();renderFilters();renderList();\nif(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);')
+PAGE=PAGE.replace('initForm();renderStats();renderFilters();renderList();',review_ui.JS+'\ninitForm();renderStats();renderFilters();renderList();\nif(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);restoreAutosave();updateExportState();showPurposeNotice();')
 
-PAGE=PAGE.replace('</header>','<div id="review-notice" role="alert" style="width:100%;color:var(--warn)"></div></header>',1).replace('alert(', 'reviewAlert(')
+PAGE=PAGE.replace('</header>','<div id="review-notice" role="alert" style="width:100%;color:var(--warn)"></div></header><div id="purpose-notice" class="purpose-notice" role="note" hidden></div><div id="export-result" class="export-result" role="status" hidden></div>',1).replace('alert(', 'reviewAlert(')
 
 PAGE=PAGE.replace('if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);','if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);if(DATA.initialCard)select(DATA.initialCard);')

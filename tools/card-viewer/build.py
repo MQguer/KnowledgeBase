@@ -349,7 +349,7 @@ function renderList(){
       const item=el('div',{class:'card'+(state.sel===c.id?' sel':''), 'data-id':c.id, onclick:()=>select(c.id)},
         el('div',{class:'t'}, c.title||'(无标题)'),
         el('div',{class:'id'}, c.id),
-        el('div',{style:'margin-top:4px'}, badge(c.type,'type'), badge(c.status,c.status), c.workStatus?badge(c.workStatus):null, c.todoStatus?badge('待办 '+c.todoStatus):null, badge(c.confidence,c.confidence)));
+        el('div',{style:'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px'}, badge(c.type,'type ty-'+c.type), badge(c.status,'status st-'+c.status), c.workStatus?badge(c.workStatus,'work w-'+c.workStatus):null, c.todoStatus?badge('待办 '+c.todoStatus):null));
       list.appendChild(item);
     }
   }

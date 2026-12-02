@@ -2,14 +2,27 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const source = fs.readFileSync(process.argv[2], 'utf8').match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 class Element {
-  constructor() { this.children=[]; this.checked=false; this.disabled=false; this.value='owner'; this.style={}; }
+  constructor() { this.children=[]; this.checked=false; this.disabled=false; this.value='owner'; this.style={}; this.textContent=''; this.className=''; }
   setAttribute(k,v) { if(k==='checked'||k==='disabled') this[k]=true; else this[k]=v; }
   appendChild(x) { this.children.push(x); }
   addEventListener() {}
+  click() {}
 }
 const nodes = {};
-const context = vm.createContext({document:{createElement:()=>new Element(),createTextNode:x=>x,
-  getElementById:id=>nodes[id]||(nodes[id]=new Element())}, window:{}, console, setTimeout:()=>{}, alert:()=>{}});
+const store = {};
+const context = vm.createContext({
+  document:{createElement:()=>new Element(),createTextNode:x=>x,
+    getElementById:id=>nodes[id]||(nodes[id]=new Element())},
+  window:{addEventListener(){}},
+  localStorage:{getItem:k=>Object.prototype.hasOwnProperty.call(store,k)?store[k]:null,
+    setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];},
+    get length(){return Object.keys(store).length;},key:i=>Object.keys(store)[i]??null},
+  navigator:{clipboard:{writeText:async()=>{}}},
+  URL:{createObjectURL:()=>'blob:x',revokeObjectURL:()=>{}},
+  Blob:function(){},
+  indexedDB:undefined,
+  console, setTimeout:(fn)=>{try{fn();}catch(e){}}, clearTimeout:()=>{}, alert:()=>{}
+});
 const data={meta:{sessionId:'test'},items:[{cardId:'one',checks:{evidence:true,sections:true,refs:true,scope:true,forbiddenPatterns:true},issues:[]},{cardId:'two',checks:{},issues:[]}]};
 nodes['kb-data']=new Element();nodes['kb-data'].textContent=JSON.stringify(data);
 vm.runInContext(source.replace('initForm();renderStats();renderFilters();renderList();',''),context);
@@ -43,3 +56,62 @@ context.savedDisposition=vm.runInContext('reviewDraft()',context);
 vm.runInContext('initForm();restoreReviewDraft(savedDisposition)',context);
 assert.equal(vm.runInContext('state.form.one.disposition',context),'retain');
 console.log('review retain/delete disposition export and resume: PASS');
+
+// Export state chip, autosave to localStorage and automatic restore on reload.
+vm.runInContext("DATA.items[0].sourceHash='';initForm();state.form.one.action='approve';markChanged()",context);
+assert.equal(vm.runInContext('state.dirty',context),true,'filling must mark dirty');
+assert.match(vm.runInContext("document.getElementById('export-state').textContent",context),/未导出/,'unexported state must warn');
+assert.ok(store[vm.runInContext('AUTOSAVE_KEY',context)],'autosave payload must reach localStorage');
+vm.runInContext('initForm()',context);
+assert.equal(vm.runInContext('collect().items.length',context),0,'form reset before restore');
+vm.runInContext('restoreAutosave()',context);
+assert.equal(vm.runInContext("state.form.one.action",context),'approve','autosave restore must recover the decision');
+assert.equal(vm.runInContext('state.dirty',context),true,'restored draft still counts as unsaved');
+vm.runInContext("DATA.meta.sessionId='rebuilt-session';initForm();restoreAutosave()",context);
+assert.equal(vm.runInContext('state.form.one.action',context),'approve','autosave must survive a rebuilt review page');
+// Legacy drafts keyed by the old session id must also be picked up after a rebuild.
+const legacyKey='kb-review-autosave:test';
+store[legacyKey]=JSON.stringify({kind:'review-autosave',sessionId:'test',items:[{cardId:'one',fingerprint:vm.runInContext("itemFingerprint(DATA.items.find(x=>x.cardId==='one'))",context),action:'reject',disposition:'delete',checks:{},comment:'legacy'}]});
+delete store[vm.runInContext('AUTOSAVE_KEY',context)];
+vm.runInContext("initForm();restoreAutosave()",context);
+assert.equal(vm.runInContext('state.form.one.comment',context),'legacy','legacy session-keyed draft must be recoverable');
+vm.runInContext("initForm();state.form.one.action='approve';",context);
+console.log('review autosave and export state: PASS');
+
+// Clicking the already-selected conclusion clears it back to unfilled.
+vm.runInContext("initForm();state.form.one.action='approve'",context);
+assert.equal(vm.runInContext("setAction(state.form.one,'approve')",context),null,'re-click clears the conclusion');
+assert.equal(vm.runInContext('state.form.one.action',context),null);
+assert.equal(vm.runInContext("setAction(state.form.one,'reject')",context),'reject');
+assert.equal(vm.runInContext("setAction(state.form.one,'needsChange')",context),'needsChange');
+console.log('review conclusion toggle: PASS');
+
+(async () => {
+  // Supported browser: write straight into the remembered directory, same name overwritten.
+  const handle = {
+    name: 'exports', written: null, names: [],
+    queryPermission: async () => 'granted',
+    requestPermission: async () => 'granted',
+    getFileHandle: async (name) => {
+      handle.names.push(name);
+      return { createWritable: async () => ({ write: async (data) => { handle.written = data; }, close: async () => {} }) };
+    }
+  };
+  context.window.showDirectoryPicker = async () => handle;
+  vm.runInContext("state.form.one.action='approve';state.dirty=true",context);
+  await vm.runInContext('submitExport()',context);
+  assert.deepEqual(handle.names,['review-'+vm.runInContext('DATA.meta.sessionId',context)+'.json'],'export file name must carry the session id');
+  assert.ok(handle.written,'review payload must be written');
+  assert.equal(JSON.parse(handle.written).items.length,1);
+  assert.equal(vm.runInContext('state.dirty',context),false,'successful export clears dirty flag');
+  assert.match(vm.runInContext("document.getElementById('export-state').textContent",context),/已导出/);
+  console.log('review export writes into selected directory: PASS');
+
+  // Unsupported browser: fall back to a download instead of failing silently.
+  delete context.window.showDirectoryPicker;
+  vm.runInContext("state.dirty=true;state.exportedAt=''",context);
+  await vm.runInContext('submitExport()',context);
+  assert.equal(vm.runInContext('state.fsaUnsupported',context),true,'missing picker must be recorded');
+  assert.equal(vm.runInContext('state.dirty',context),true,'download fallback must not clear dirty flag');
+  console.log('review export graceful download fallback: PASS');
+})().catch((error) => { console.error(error); process.exit(1); });

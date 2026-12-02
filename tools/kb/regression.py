@@ -249,5 +249,66 @@ class KnowledgeTests(unittest.TestCase):
         subprocess.run(['node', str(ROOT / 'tools/kb/review-ui-test.js'), str(p)], check=True, capture_output=True, text=True)
 
 
+    def test_review_page_exposes_export_state(self):
+        html, base, data = review.build(self.root, 'card:' + CID)
+        text = Path(html).read_text(encoding='utf-8')
+        self.assertIn('导出到知识库', text)
+        self.assertIn('id="export-state"', text)
+        self.assertIn("'review-'+DATA.meta.sessionId+'.json'", text)
+        for marker in ('segmented', 'purpose-notice', 'export-result', 'fill-dot', '复制提示语'):
+            self.assertIn(marker, text)
+        hint = data['meta']['exportHint']
+        self.assertTrue(hint.endswith(os.path.join('generated', 'review', 'exports')))
+        self.assertTrue(os.path.isdir(hint))
+
+    def test_review_build_splits_knowledge_and_requirements(self):
+        path = Path(self.root, 'packs/perf/cards/access/authorization/requirement-demo.md')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fm = {'id': 'perf/access/authorization/requirement-demo', 'type': 'requirement',
+              'title': '需求示例', 'summary': '示例', 'owner': 'owner', 'domain': 'access',
+              'module': 'authorization', 'status': 'draft', 'workStatus': 'open',
+              'refs': {'codeRefs': []},
+              'evidence': {'items': [{'kind': 'doc', 'ref': 'doc.md', 'status': 'valid'}]}}
+        path.write_text(loader.dump_card(fm, '## 需求说明\n示例。\n'))
+        _, _, knowledge = review.build(self.root, 'draft', purpose='knowledge')
+        _, _, requirements = review.build(self.root, 'draft', purpose='requirements')
+        self.assertFalse(any(i['type'] == 'requirement' for i in knowledge['items']))
+        self.assertTrue(requirements['items'])
+        self.assertTrue(all(i['type'] == 'requirement' for i in requirements['items']))
+        self.assertEqual('requirements', requirements['meta']['purpose'])
+
+    def test_latest_export_picks_newest_valid_session(self):
+        from unittest import mock
+        _, base, data = review.build(self.root, 'card:' + CID)
+        session = data['meta']['sessionId']
+        exports = Path(self.root, 'generated/review/exports')
+        exports.mkdir(parents=True, exist_ok=True)
+        old = exports / 'review-old.json'
+        old.write_text(json.dumps({'sessionId': session, 'items': []}), encoding='utf-8')
+        os.utime(old, (1, 1))
+        stale = exports / 'review-stale.json'
+        stale.write_text(json.dumps({'sessionId': '20200101000000-deadbeef', 'items': []}), encoding='utf-8')
+        new = exports / 'review-new.json'
+        new.write_text(json.dumps({'sessionId': session, 'items': []}), encoding='utf-8')
+        with mock.patch('os.path.expanduser', side_effect=lambda p: p.replace('~', self.temp.name)):
+            self.assertEqual(os.path.realpath(str(new)), os.path.realpath(review.latest_export(self.root)))
+            old.unlink(); new.unlink()
+            self.assertIsNone(review.latest_export(self.root), 'unknown session ids must not be applied')
+        self.assertTrue(str(base).endswith(session))
+
+
+    def test_body_warns_cross_module_prose(self):
+        c = self.card()
+        self.write(dict(c.fm), c.body + '\n具体规则见子模块「指标库」。\n')
+        issues = lint.run_lint(self.root, self.cards())
+        self.assertTrue(any(i.rule == 'KB-BODY-003' and i.severity == 'warn' and i.card == CID for i in issues))
+
+    def test_body_warns_analysis_process_prose(self):
+        c = self.card()
+        self.write(dict(c.fm), c.body + '\n以上是本次分析过程。\n')
+        issues = lint.run_lint(self.root, self.cards())
+        self.assertTrue(any(i.rule == 'KB-BODY-003' and i.card == CID for i in issues))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

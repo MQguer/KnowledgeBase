@@ -114,7 +114,8 @@ def cmd_review_build(args):
     root = _root(args)
     sym = _symbols(root, args)
     html, base, data = kb_review.build(root, args.scope, symbols=sym, use_index=args.index, project=args.project,
-                                     legacy_patches=args.legacy_patches, include_restricted=args.include_restricted)
+                                     legacy_patches=args.legacy_patches, include_restricted=args.include_restricted,
+                                     purpose=getattr(args, 'purpose', None))
     print('评审页：%s' % html)
     print('数据：%s' % os.path.join(base, 'data.json'))
     print('模板：%s' % os.path.join(base, 'review.template.json'))
@@ -124,7 +125,15 @@ def cmd_review_build(args):
 
 def cmd_review_apply(args):
     root = _root(args)
-    report = kb_review.apply(root, args.file, dry_run=args.dry_run)
+    path = args.file
+    if not path and not getattr(args, 'latest', False):
+        raise SystemExit('请提供 review.json 路径，或用 --latest 自动定位最新导出')
+    if getattr(args, 'latest', False):
+        path = kb_review.latest_export(root, getattr(args, 'from_dir', None))
+        if not path:
+            raise SystemExit('未找到可应用的评审结果：请先在评审页点「导出到知识库」，或用 review apply <文件> 指定路径')
+        print('使用最新评审结果：%s' % path)
+    report = kb_review.apply(root, path, dry_run=args.dry_run)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     bad = report['conflict'] + report['invalid'] + report['unauthorized'] + report['notFound']
     return 1 if bad else 0
@@ -232,13 +241,17 @@ def build_parser():
     rsub = p.add_subparsers(dest='review_cmd')
     pb = rsub.add_parser('build')
     pb.add_argument('--scope', default='draft', help='draft|stale|active|all|changed|revisions|card:<id>')
+    pb.add_argument('--purpose', choices=['knowledge', 'requirements', 'knowledge-review'],
+                    help='限定评审内容：knowledge=仅知识卡（不含需求）；requirements=仅需求卡（通过即关闭需求）；knowledge-review=正式/待复核知识')
     pb.add_argument('--index', action='store_true')
     pb.add_argument('--no-symbols', action='store_true')
     pb.add_argument('--repo-root'); pb.add_argument('--repo', action='append')
     pb.set_defaults(func=cmd_review_build)
     pa = rsub.add_parser('apply')
-    pa.add_argument('file')
+    pa.add_argument('file', nargs='?')
     pa.add_argument('--dry-run', action='store_true')
+    pa.add_argument('--latest', action='store_true', help='自动定位最新导出（知识库 exports → --from → ~/Downloads）')
+    pa.add_argument('--from', dest='from_dir', help='额外搜索目录')
     pa.set_defaults(func=cmd_review_apply)
 
     pr = rsub.add_parser('rework',help='列出保留的评审问题，或按意见批量暂存重建稿')
@@ -304,7 +317,7 @@ def build_parser():
     prd_cli.register(sub, _root)
 
     p = sub.add_parser('version')
-    p.set_defaults(func=lambda a: print('kb 0.4.0') or 0)
+    p.set_defaults(func=lambda a: print('kb 0.5.0') or 0)
     for parser in (sub.choices['lint'], sub.choices['index'], pb, sub.choices['view']):
         parser.add_argument('--project', help='显式选择 overlays/<project>')
         parser.add_argument('--legacy-patches', action='store_true', help='兼容旧字段 patch（不支持回写）')
