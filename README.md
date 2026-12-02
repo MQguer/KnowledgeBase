@@ -70,13 +70,13 @@ npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local
 
 Skill 与 npm 使用同一份工具源码，构建时通过白名单封装。默认生成物放 `_local/build/`，不会进入 Git。发布操作见 [npm 维护说明](NPM-USAGE.md)。可选原生查看器见 [macOS 打包说明](tools/card-viewer/packaging/README.md)。
 
-| 目录 | 用途 |
-| --- | --- |
-| `skills/knowledge-base/` | Skill 入口、按需说明和通用模板 |
-| `tools/kb/` | CLI、校验、评审、索引、维护及通用测试 fixture |
-| `tools/card-viewer/` | 离线可视化和可选原生打包源码 |
-| `core/schema/`、`core/lint/` | 通用字段结构与规则目录 |
-| `npm/` | npm 命令入口、元数据与发布 README |
+| 目录                          | 用途                           |
+| --------------------------- | ---------------------------- |
+| `skills/knowledge-base/`    | Skill 入口、按需说明和通用模板           |
+| `tools/kb/`                 | CLI、校验、评审、索引、维护及通用测试 fixture |
+| `tools/card-viewer/`        | 离线可视化和可选原生打包源码               |
+| `core/schema/`、`core/lint/` | 通用字段结构与规则目录                  |
+| `npm/`                      | npm 命令入口、元数据与发布 README       |
 
 ## 验证
 
