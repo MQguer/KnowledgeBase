@@ -1,0 +1,52 @@
+CHANGELOG.md
+  h_53be1be7c63205 3-12
+README.md
+  h_53be1be7c63205 7,9
+core/lint/rules.yaml
+  h_53be1be7c63205 19
+docs/index.html
+  h_53be1be7c63205 44
+npm/README.md
+  h_53be1be7c63205 5,7
+npm/package.json
+  h_53be1be7c63205 3
+skills/knowledge-base/SKILL.md
+  h_53be1be7c63205 51
+skills/knowledge-base/references/authoring.md
+  h_53be1be7c63205 19-34
+skills/knowledge-base/references/maintenance.md
+  h_53be1be7c63205 22,24-27
+skills/knowledge-base/references/visualization.md
+  h_53be1be7c63205 33-34
+tools/card-viewer/build.py
+  h_53be1be7c63205 352
+tools/kb/kbcli/__init__.py
+  h_53be1be7c63205 1
+tools/kb/kbcli/cli.py
+  h_53be1be7c63205 117-118,128-136,244-245,251,253-254,320
+tools/kb/kbcli/lint.py
+  h_53be1be7c63205 30-35,267-269
+tools/kb/kbcli/review.py
+  h_53be1be7c63205 176-177,181,197,235-268,543,545-546,582-588,590,599,618-626,628,631-632,641-651,656,661,663-664,674,676
+tools/kb/kbcli/review_ui.py
+  h_53be1be7c63205 2-3,10-47,50-53,55,72,75-279
+tools/kb/kbcli/ui_tokens.py
+  h_53be1be7c63205 1-23
+tools/kb/kbcli/workbench.py
+  h_53be1be7c63205 2,53,139,142
+tools/kb/regression.py
+  h_53be1be7c63205 252-312
+tools/kb/review-ui-test.js
+  h_53be1be7c63205 5,9,12-25,59-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "71afc152902f15de07c19c9aab3f323fad60dee3",
+  "prompts": {},
+  "humans": {
+    "h_53be1be7c63205": {
+      "author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
