@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_5ed1053d7b9299::t_9c8a88a4aced0c 3-8
+README.md
+  s_5ed1053d7b9299::t_eae09e1d351f5b 7
+docs/index.html
+  s_5ed1053d7b9299::t_7ab4a7adb2ccfe 44
+npm/README.md
+  s_5ed1053d7b9299::t_78e82afc8405ff 5
+npm/package.json
+  s_5ed1053d7b9299::t_6f580a380e75b7 3
+skills/knowledge-base/references/maintenance.md
+  s_5ed1053d7b9299::t_df74377b9a288b 26
+tools/kb/kbcli/__init__.py
+  s_5ed1053d7b9299::t_1521705d1c3be4 1
+tools/kb/kbcli/cli.py
+  s_5ed1053d7b9299::t_bf1f05b5b61d5f 320
+tools/kb/kbcli/review.py
+  s_5ed1053d7b9299::t_bad611ce730c23 197,258-266,665
+tools/kb/kbcli/review_ui.py
+  s_5ed1053d7b9299::t_280465ad59c29b 79,86-88,106,251,269,271,284
+tools/kb/regression.py
+  s_5ed1053d7b9299::t_7531657100f22c 287,292,300-313
+tools/kb/review-ui-test.js
+  s_5ed1053d7b9299::t_2cfda77d1e0114 8,109-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bfc316915ee3de2d5c107ed51736472e4b6afa79",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
