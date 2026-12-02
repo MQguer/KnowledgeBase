@@ -35,6 +35,7 @@ properties:
     - decision
     - module
     - requirement
+    - todo
   facets:
     type: array
     uniqueItems: true
@@ -241,6 +242,10 @@ properties:
         sessionId:
           type: string
           minLength: 1
+        disposition:
+          enum:
+          - retain
+          - delete
   refs:
     type: object
     additionalProperties: false
@@ -466,6 +471,54 @@ properties:
   closedAt:
     type: string
     format: date
+  prdRef:
+    type: object
+    additionalProperties: false
+    required:
+    - document
+    - version
+    - sections
+    properties:
+      document:
+        type: string
+        pattern: ^[a-z0-9][a-z0-9-]{0,47}$
+      version:
+        type: string
+        pattern: ^v[0-9]{4,}$
+      sections:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          type: string
+      sectionHashes:
+        type: object
+        additionalProperties:
+          type: string
+  assignee:
+    type: string
+    minLength: 1
+  question:
+    type: string
+    minLength: 1
+  answer:
+    type: string
+    minLength: 1
+  answeredBy:
+    type: string
+    minLength: 1
+  resolutionNote:
+    type: string
+    minLength: 1
+  todoStatus:
+    enum:
+    - open
+    - resolved
+    - cancelled
+  answerHistory:
+    type: array
+    items:
+      type: object
 allOf:
 - if:
     properties:
@@ -501,3 +554,21 @@ allOf:
     not:
       required:
       - closedAt
+- if:
+    properties:
+      type:
+        const: todo
+  then:
+    required:
+    - todoStatus
+    - question
+    - prdRef
+  else:
+    not:
+      anyOf:
+      - required:
+        - todoStatus
+      - required:
+        - question
+      - required:
+        - answerHistory

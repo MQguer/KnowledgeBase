@@ -13,7 +13,7 @@ SOURCE = Path(__file__).resolve().parents[2]
 def populate_fixture(destination):
     root = Path(destination)
     for directory in ('core/schema', 'core/lint', 'tools/kb/kbcli', 'tools/kb/ci'):
-        shutil.copytree(SOURCE / directory, root / directory)
+        shutil.copytree(SOURCE / directory, root / directory, ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     for name in ('tools/kb/kb.py', 'tools/card-viewer/build.py'):
         dest = root / name; dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SOURCE / name, dest)

@@ -27,7 +27,7 @@ repos:
 
 apply 对照会话、revision、内容 hash、完整文件指纹并重新执行本地校验。重复应用会冲突，不能改基线绕过。保持会话目录至应用完成；迁移后未应用会话需重新生成。
 
-approve：draft/stale → active，active 可复审；reject：draft 归档，active/stale 只记录反馈，后续人工处理。deprecated/archived 不能直接评审激活。
+approve：draft/stale → active，active 可复审；不通过时新表单明确选择保留或删除，详见下文。旧版未带处置字段的 reject 仍为 draft 归档、active/stale 只记录反馈。deprecated/archived 不能直接评审激活。
 
 ## 差异与维护操作
 
@@ -42,3 +42,29 @@ rename 保留 alias；split/merge 产出草稿，正文需要人工整理。只�
 module 沿用普通人工评审。requirement 增加 acceptance / membership 人工检查，通过后 active + closed；子需求需已关闭，成员资料不会自动激活。评审期间直接关联资料变更会冲突。关闭日期在复审时保留；重开用 reopen。详见 [聚合卡片](aggregation.md)。
 
 任务检索、独立修订、来源维护、需求收尾和实际使用反馈见 [持续使用与维护](workflows.md)。
+
+## 不通过：保留、删除与按意见重建
+
+新表单对 needsChange/reject 要求明确 disposition=retain/delete，并填写 comment；通过不带 disposition。保留的错误正式卡进入 stale；草稿保留 draft。删除为可追溯归档，不物理移除卡片/事件；删除修订稿只撤下候选，正式版不受影响。删除正式卡时同步归档该卡尚未完成的候选，避免留下无效修订。旧导出文件未带 disposition 时沿用旧规则，不擅自将历史拒绝解释为保留。
+
+旧知识目录首次使用前运行 `upgrade` 更新 Schema，旧 Schema 自动备份。
+
+```bash
+python3 "$ENTRY" --root "$KB" review rework
+python3 "$ENTRY" --root "$KB" review rework --file /path/to/rebuild.json --by alice --dry-run
+python3 "$ENTRY" --root "$KB" review rework --file /path/to/rebuild.json --by alice
+```
+
+清单返回 pending（待按意见处理）与 staged（已重建待审核），包含旧正文、元数据、历次意见、revision/内容/文件基线及已有处理说明。用户要求批量复核/重建时：
+
+1. 优先处理 pending 项；结合用户意见读取完整卡片及实际代码/文档，判断原结论哪里错误、缺什么依据。不做简单同义改写或在旧文末追加“已修正”。无法确认的业务决定先问用户或建待办，其他项继续。
+2. 保留原 ID/类型和有效范围，输出真正修正后的完整卡片及逐条处理说明；需要拆分/合并时调用已有能力并明确给用户，不借重建偷偷改变组织结构。证据只填写真实核对结果。
+3. 准备以下计划，每项从当前清单复制基线；card 为与 draft 同格式的完整 payload（含 body），response 记录怎样处理原意见。工具保留 owner、既有评审意见，整批预检基线、权限与字段，发现过期则未写入任何项。
+4. dry-run 后暂存草稿/修订稿，按需要 lint/index。普通草稿保留旧版快照；正式卡走独立修订；已有候选继续修订，不覆盖正式版。已完成的 PRD 需求沿既有重开/后续需求与交付收尾流程处理，不以批量重建绕过完成条件。
+5. 生成新的人工评审：普通草稿用 draft，独立修订用 revisions。旧结论、意见、原稿与每轮处理说明均留存，新页面展示历次意见及本轮处理说明。**重建不等于通过，绝不替人批准。**
+
+```json
+{"items":[{"cardId":"general/design/cache/lru","baseRevision":3,"baseContentHash":"从清单复制","sourceHash":"从清单复制","response":"逐条说明核对结果和修正方式","card":{"id":"general/design/cache/lru","type":"decision","title":"修正后的结论","summary":"实际结论","owner":"alice","refs":{"codeRefs":[]},"evidence":{"items":[{"kind":"doc","ref":"materials/verified.md","status":"valid"}]},"body":"实际修正后的完整正文，包含此类型所需章节"}}]}
+```
+
+`review-work/` 留存问题清单、处理状态与历轮重建说明，随 bundle 一起迁移。基础卡批量重建不修改项目覆盖；项目评审意见按项目隔离保存在原卡与记录中，项目卡通过原有整卡覆盖编辑及 `review build --project` 重新评审，不能把项目问题写回基础卡。

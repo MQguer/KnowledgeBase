@@ -40,7 +40,7 @@ def start(root, cid, reason, by):
         raise SystemExit('修订稿已存在，请继续编辑并评审: '+str(dest/'card.md'))
     fm = dict(card.fm)
     fm.update(status='draft', revision=fm.get('revision',1)+1)
-    for key in ('lastReviewedAt','lastReviewedBy','reviewFeedback'):
+    for key in ('lastReviewedAt','lastReviewedBy'):
         fm.pop(key,None)
     if card.type == 'requirement':
         fm['workStatus']='open';fm.pop('closedAt',None)

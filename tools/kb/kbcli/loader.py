@@ -56,6 +56,8 @@ def canonical_hash(fm, body):
     }
     if fm.get('type') == 'requirement':
         payload.update(workStatus=fm.get('workStatus', 'open'), closedAt=str(fm['closedAt']) if fm.get('closedAt') else None)
+    for key in ('prdRef', 'assignee', 'todoStatus', 'question', 'answer', 'answeredBy', 'resolutionNote', 'answerHistory'):
+        if key in fm: payload[key] = fm[key]
     blob = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(blob.encode('utf-8')).hexdigest()
 
@@ -177,6 +179,8 @@ def with_defaults(fm):
         defaults.update(domain=parts[1], module=parts[2])
     if out.get('type') == 'requirement':
         defaults['workStatus'] = 'open'
+    if out.get('type') == 'todo':
+        defaults['todoStatus'] = 'open'
     for k, v in defaults.items():
         out.setdefault(k, v)
     return out

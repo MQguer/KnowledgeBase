@@ -13,6 +13,7 @@ from . import overlay as kb_overlay
 from . import index as kb_index
 
 SECTIONS = {
+    'todo': ['## 待澄清问题', '## 处理记录'],
     'rule': ['## 结论', '## 依据', '## 反例', '## 怎么校验'],
     'interface': ['## 契约', '## 内部执行逻辑', '## 边界与兼容'],
     'flow': ['## 链路步骤', '## 事务边界', '## 失败与回滚'],
@@ -161,6 +162,15 @@ def _check_relations(cards, known, out):
         for n in list(edges):
             if color.get(n) is None:
                 dfs(n, [n])
+    def check_depth(cid, chain):
+        if cid in chain:return
+        if len(chain)>=3:
+            out.append(Issue('KB-REL-006', 'error', cid, 'PRD 需求包含层级不能超过三层'))
+            return
+        for child in contains_edges.get(cid, ()):
+            if by_id.get(child) and by_id[child].type=='requirement':check_depth(child,chain|{cid})
+    for c in cards:
+        if c.type=='requirement' and c.fm.get('prdRef'):check_depth(c.id,set())
     from .aggregate import open_children
     for c in cards:
         if c.type == 'requirement' and c.fm.get('workStatus') == 'closed' and open_children(c, by_id):

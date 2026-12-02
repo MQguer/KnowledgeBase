@@ -151,7 +151,7 @@ def cmd_view(args):
     spec = importlib.util.spec_from_file_location('kb_viewer', path)
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     html, _ = module.build(root, args.out or os.path.join(root, 'generated', 'viewer'),
-                           args.project, args.legacy_patches, args.include_restricted)
+                           args.project, args.legacy_patches, args.include_restricted, args.scene)
     print(html)
     if args.open:
         from pathlib import Path
@@ -241,6 +241,14 @@ def build_parser():
     pa.add_argument('--dry-run', action='store_true')
     pa.set_defaults(func=cmd_review_apply)
 
+    pr = rsub.add_parser('rework',help='列出保留的评审问题，或按意见批量暂存重建稿')
+    pr.add_argument('--file');pr.add_argument('--by',default=__import__('getpass').getuser());pr.add_argument('--dry-run',action='store_true');pr.add_argument('--include-restricted',action='store_true')
+    def rework_command(a):
+        from . import rework
+        result=rework.rebuild(_root(a),json.loads(open(a.file,encoding='utf-8').read()),a.by,a.dry_run,a.include_restricted) if a.file else rework.queue(_root(a),a.include_restricted)
+        print(json.dumps(result,ensure_ascii=False,indent=2,default=str));return 0
+    pr.set_defaults(func=rework_command)
+
     p = sub.add_parser('transition', help='状态迁移（active 需人工评审；关闭需求重开用 reopen）')
     p.add_argument('card_id'); p.add_argument('--to', required=True)
     p.add_argument('--by', default=__import__('getpass').getuser()); p.add_argument('--reason', default='manual')
@@ -284,16 +292,19 @@ def build_parser():
     p.add_argument('--json', action='store_true')
     p.set_defaults(func=cmd_doctor)
 
-    p = sub.add_parser('view', help='生成静态查看器')
+    p = sub.add_parser('view', help='生成离线工作台')
+    p.add_argument('--scene',choices=['browse','review','todos','documents','maintenance'],default='browse')
     p.add_argument('--out'); p.add_argument('--open', action='store_true')
     p.add_argument('--include-restricted', action='store_true')
     p.set_defaults(func=cmd_view)
 
     from . import workflow
     workflow.register(sub, _root, _symbols)
+    from . import prd_cli
+    prd_cli.register(sub, _root)
 
     p = sub.add_parser('version')
-    p.set_defaults(func=lambda a: print('kb 0.2.0') or 0)
+    p.set_defaults(func=lambda a: print('kb 0.4.0') or 0)
     for parser in (sub.choices['lint'], sub.choices['index'], pb, sub.choices['view']):
         parser.add_argument('--project', help='显式选择 overlays/<project>')
         parser.add_argument('--legacy-patches', action='store_true', help='兼容旧字段 patch（不支持回写）')

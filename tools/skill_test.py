@@ -184,5 +184,36 @@ class SkillPackageTests(unittest.TestCase):
         self.assertTrue(json.loads(result.stdout)['ok'])
 
 
+    def test_installed_prd_flow_is_self_contained(self):
+        self.init();source=self.base/'prd.md';source.write_text('# Checkout\n## 提交\n允许用户提交。\n',encoding='utf-8')
+        ingested=json.loads(self.run_kb('prd','ingest','checkout','--file',str(source),'--card-prefix','general/business/checkout','--owner','tester').stdout)
+        shown=json.loads(self.run_kb('prd','show','checkout').stdout)
+        self.assertEqual(ingested['version'],shown['version'])
+        sid=shown['sections'][-1]['id']
+        todo=json.loads(self.run_kb('prd','todo','add','checkout','--section',sid,'--question','Which role?').stdout)
+        self.run_kb('prd','todo','resolve',todo['cardId'],'--answer','Owner only','--by','tester')
+        self.run_kb('view','--scene','todos')
+        ui=json.loads((self.data/'generated/viewer/data.json').read_text());self.assertEqual('todos',ui['meta']['initialScene']);self.assertIn('reviewSessions',ui)
+        self.assertTrue((self.skill/'references/prd.md').is_file())
+        self.assertTrue((self.skill/'assets/templates/prd-clean.md').is_file())
+
+
+    def test_installed_review_rebuild_keeps_human_feedback(self):
+        self.draft();self.run_kb('review','build','--scope','draft','--no-symbols')
+        template=next((self.data/'generated/review').glob('*/review.template.json'))
+        data=json.loads(template.read_text());data['reviewers']=[{'erp':'tester'}]
+        for row in data['items']:row.update(action='reject',disposition='retain',comment='补充实际取舍依据')
+        result=self.base/'review.json';result.write_text(json.dumps(data))
+        self.run_kb('review','apply',str(result))
+        queue=json.loads(self.run_kb('review','rework').stdout);row=queue['items'][0]
+        payload=dict(row['card'],body=row['body']+'\n已根据实际依据补充取舍说明。\n')
+        item={k:row[k] for k in ('cardId','baseRevision','baseContentHash','sourceHash')};item.update(response='核对实际依据并补充取舍说明',card=payload)
+        plan=self.base/'rebuild.json';plan.write_text(json.dumps({'items':[item]}))
+        self.run_kb('review','rework','--file',str(plan),'--by','tester')
+        self.run_kb('view','--scene','review')
+        ui=json.loads((self.data/'generated/viewer/data.json').read_text())
+        self.assertEqual('staged',ui['reworkQueue'][0]['status'])
+        self.assertIn('补充实际取舍依据',ui['reworkQueue'][0]['feedback'][0]['comment'])
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -160,7 +160,8 @@ def closeout(root,cards,cid,include_restricted=False,repos=None):
     if not previous:delta['notice']='首次收尾无历史完成基线，不能据此判断全部实现变化'
     for f in relevant:actions.append({'action':'createOrLocateCard' if f['kind']=='miss' else 'resolveFeedback','feedbackId':f['id']})
     for c in candidates:actions.append({'action':'confirmMembership','id':c['id']})
-    return {'requirement':cid,'workStatus':req.fm.get('workStatus'),'members':members,'openChildren':aggregate.open_children(req,known),
+    from . import delivery
+    return {'deliveryPlan':delivery.visible_record(root,cid,known) if req.fm.get('prdRef') else None, 'deliveryBlockers':delivery.closure_blockers(root,req), 'requirement':cid,'workStatus':req.fm.get('workStatus'),'members':members,'openChildren':aggregate.open_children(req,known),
             'issues':issues,'sourceIssues':source_issues,'candidates':candidates,'feedback':relevant,'membershipChanges':delta,'actions':actions,
             'completionChecklist':['核对实际验收结果与最终实现','确认新增行为是否需要新卡片','梳理遗漏/多余关联','处理临时结论与待确认建议','记录未完成事项去向'],
             'notice':'报告辅助人工收尾；候选与草稿不自动阻断，子需求关闭及人工验收仍按完成评审执行'}

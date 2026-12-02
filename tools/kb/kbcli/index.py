@@ -184,6 +184,10 @@ def card_indexes(cards, meta=None):
                          'refs': c.code_refs, 'relations': c.relations, 'path': c.rel,
                          'overrides': (meta.get('overrides') or {}).get(c.id),
                          'patchedBy': (meta.get('patchedBy') or {}).get(c.id, [])}
+        if c.fm.get('prdRef'):
+            forward[c.id]['prdRef']=c.fm['prdRef']
+        if c.type == 'todo':
+            forward[c.id]['todoStatus']=c.fm.get('todoStatus')
         if c.type == 'requirement':
             forward[c.id].update(workStatus=c.fm.get('workStatus'), closedAt=c.fm.get('closedAt'))
         for r in c.code_refs:
