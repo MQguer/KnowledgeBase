@@ -204,6 +204,7 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
         'meta': {
             'generatedAt': dt.datetime.now().astimezone().isoformat(timespec='seconds'),
             'root': root,
+            'todoExportHint': os.path.join(root, 'generated', 'todo', 'exports'),
             'project': project,
             'initialScene': scene,
             'cards': len(cards),
@@ -218,6 +219,7 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
         'cards': cards,
         'report': knowledge.report(root, [c for c in resolve_cards(root, load_cards(root)[0], project, legacy_patches)[0] if include_restricted or c.fm.get('acl') != 'restricted'], True),
     }
+    os.makedirs(data['meta']['todoExportHint'], exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=1, default=str)
@@ -270,7 +272,17 @@ details.card-field>summary{display:flex;align-items:center;justify-content:space
 details.card-field>summary::-webkit-details-marker{display:none}
 details.card-field>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg)}
 details.card-field[open]>summary::after{transform:rotate(225deg)}
-.card-field-body{padding:9px 12px 2px;min-width:0}
+.card-field-body{margin:4px 0 8px 12px;padding:6px 0 2px 12px;border-left:2px solid var(--line);min-width:0}
+.card-field-body:not(.plain) ul{padding-left:24px}
+.card-field-body.plain{margin:0;padding:9px 12px 2px;border-left:0}
+/* 子块用更轻的次级标题，避免和父级章节标题长得一样 */
+.card-field-body details.card-field{margin:4px 0 10px;padding:0;border:0;background:transparent}
+.card-field-body details.card-field>summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px 5px 17px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;font-size:14px;line-height:1.5;font-weight:600;color:var(--text)}
+.card-field-body details.card-field>summary::after{display:none}
+.card-field-body details.card-field>summary:hover{background:var(--bg);border-radius:6px}
+.card-field-body details.card-field>summary::before{content:'';position:absolute;left:3px;top:50%;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid var(--muted);transform:translateY(-50%)}
+.card-field-body details.card-field[open]>summary::before{transform:translateY(-50%) rotate(90deg)}
+.card-field-body details.card-field>.card-field-body{margin:6px 0 0 3px;padding:4px 0 2px 12px;border-left:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:color-mix(in srgb,var(--brand) 5%,transparent);font-weight:600}
@@ -357,7 +369,8 @@ function renderList(){
   }
   if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
 }
-function section(title, node){ if(!node) return null; const box=el('details',{class:'card-field',open:'open'}, el('summary',{},title)), body=el('div',{class:'card-field-body'}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
+function section(title, node, plain){ if(!node) return null; const box=el('details',{class:'card-field',open:'open'}, el('summary',{},title)), body=el('div',{class:'card-field-body'+(plain?' plain':'')}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
+function fold(title, node, plain){ if(!node) return null; const box=el('details',{class:'card-field'}, el('summary',{},title)), body=el('div',{class:'card-field-body'+(plain?' plain':'')}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
 function metaItem(k,v){return el('div',{class:'card-meta-item'},el('dt',{},k),el('dd',{},v==null||v===''?'—':String(v)));}
 function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
 function renderMaintenance(){
@@ -408,15 +421,15 @@ function renderDetail(){
   if(c.assignee)wrap.appendChild(el('p',{},'开发负责人：'+c.assignee));
   if(c.prdRef)wrap.appendChild(section('来源需求文档',el('div',{},el('pre',{},JSON.stringify(c.prdRef,null,2)),el('button',{onclick:()=>renderDocuments(c.prdRef.document)},'查看清洗稿与版本'))));
   if(c.delivery)wrap.appendChild(section('知识融合记录',el('pre',{},JSON.stringify(c.delivery,null,2))));
-  wrap.appendChild(section('正文', el('div',{html:c.bodyHtml||''})));
-  if(c.pendingRevision){const rev=el('details',{},el('summary',{},'待审修订稿（当前正式版继续生效）'),el('p',{},c.pendingRevision.path),el('div',{html:c.pendingRevision.bodyHtml||''}));wrap.appendChild(section('知识修订',rev));}
+  wrap.appendChild(section('正文', el('div',{html:c.bodyHtml||''}), true));
+  if(c.pendingRevision){const rev=fold('待审修订稿（当前正式版继续生效）',el('div',{},el('p',{},c.pendingRevision.path),el('div',{html:c.pendingRevision.bodyHtml||''})));wrap.appendChild(section('知识修订',rev));}
   if((c.health||[]).length)wrap.appendChild(section('来源与维护待办',el('ul',{},...c.health.map(x=>el('li',{},x.reason+' · '+(typeof x.detail==='string'?x.detail:JSON.stringify(x.detail))+' · '+x.next)))));
 
   const refs=(c.refs||{}).codeRefs||[];
-  if(refs.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','repo','ref','note'].map(h=>el('th',{},h)))),el('tbody',{},...refs.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.repo||''),el('td',{},r.ref||''),el('td',{},r.note||''))))); wrap.appendChild(section('代码引用 ('+refs.length+')', t));}
+  if(refs.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','repo','ref','note'].map(h=>el('th',{},h)))),el('tbody',{},...refs.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.repo||''),el('td',{},r.ref||''),el('td',{},r.note||''))))); wrap.appendChild(section('代码引用 ('+refs.length+')', t, true));}
   const tests=(c.refs||{}).tests||[]; if(tests.length) wrap.appendChild(section('测试引用', el('ul',{},...tests.map(t=>el('li',{},t)))));
   const items=((c.evidence||{}).items)||[];
-  if(items.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','ref','status','verifiedAt'].map(h=>el('th',{},h)))),el('tbody',{},...items.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.ref||''),el('td',{},r.status||''),el('td',{},r.verifiedAt?String(r.verifiedAt):''))))); wrap.appendChild(section('证据 ('+items.length+')', t));}
+  if(items.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','ref','status','verifiedAt'].map(h=>el('th',{},h)))),el('tbody',{},...items.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.ref||''),el('td',{},r.status||''),el('td',{},r.verifiedAt?String(r.verifiedAt):''))))); wrap.appendChild(section('证据 ('+items.length+')', t, true));}
   const agg=c.aggregation||{};
   if(['module','requirement'].includes(c.type)){
     const box=el('div',{}), members=agg.members||[];
@@ -425,7 +438,7 @@ function renderDetail(){
     const groups=[['直接成员',members.filter(x=>x.depth===0)],['子级展开',members.filter(x=>x.depth>0)]];
     for(const [label,rows] of groups){if(!rows.length)continue;
       const list=el('ul',{},...rows.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' ',badge(m.type),badge(m.status),m.workStatus?badge(m.workStatus):null,' · '+m.relation)));
-      const block=el('details',{},el('summary',{},label+' ('+rows.length+')'),list);box.appendChild(block);
+      const block=fold(label+' ('+rows.length+')',list);box.appendChild(block);
     }
     wrap.appendChild(section(c.type==='module'?'模块成员':'需求关联与子需求',box));
   }
@@ -433,13 +446,13 @@ function renderDetail(){
   if(incoming.length)wrap.appendChild(section('所属模块 / 涉及需求',el('ul',{},...incoming.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' · '+m.relation)))));
   const rels=c.relations||[];
   if(rels.length){ const ul=el('ul',{}); for(const r of rels){ const a=el('a',{onclick:()=>select(r.targetId)}, r.targetId); ul.appendChild(el('li',{}, r.type+' → ', a, r.note?el('span',{class:'hint'},'（'+r.note+'）'):null)); } wrap.appendChild(section('关系', ul)); }
-  if((c.reviewFeedback||[]).length){ const ul=el('ul',{class:'timeline'}); for(const f of c.reviewFeedback){ ul.appendChild(el('li',{}, el('div',{}, f.action||''), el('div',{class:'when'}, (f.at||'')+' · '+(f.by||'')), el('div',{}, f.comment||''))); } wrap.appendChild(section('评审意见', ul)); }
+  if((c.reviewFeedback||[]).length){ const ul=el('ul',{class:'timeline'}); for(const f of c.reviewFeedback){ ul.appendChild(el('li',{}, el('div',{}, f.action||''), el('div',{class:'when'}, (f.at||'')+' · '+(f.by||'')), el('div',{}, f.comment||''))); } wrap.appendChild(section('评审意见', ul, true)); }
   const evs=(c.history||{}).events||[]; const gits=(c.history||{}).git||[];
   const tl=el('ul',{class:'timeline'});
   for(const e of evs){ tl.appendChild(el('li',{}, el('div',{}, (e.op||'event')+'　'+(e.result||'')), el('div',{class:'when'}, (e.at||'')+' · '+(e.by||'')+' · '+(e.source||'')), el('div',{}, e.reason||''))); }
   for(const gitem of gits){ tl.appendChild(el('li',{}, el('div',{}, 'commit '+gitem.commit), el('div',{class:'when'}, (gitem.at||'')+' · '+(gitem.by||'')), el('div',{}, gitem.message||''))); }
   if(!evs.length && !gits.length) tl.appendChild(el('li',{}, el('div',{class:'hint'},'未发现事件日志或 Git 历史'), el('div',{class:'when'}, '文件时间：'+c.mtime+'（推断）')));
-  wrap.appendChild(section('操作历史（事件 / Git / 文件时间）', tl));
+  wrap.appendChild(section('操作历史（事件 / Git / 文件时间）', tl, true));
   if(c.acl==='restricted')wrap.prepend(el('p',{style:'color:#dc2626'},'受限内容：请勿分发页面'));
   d.appendChild(wrap);
 }

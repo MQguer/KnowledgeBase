@@ -105,15 +105,17 @@ details{background:var(--panel)}
 .layout>.list{grid-column:1;max-height:none}
 .layout>main{grid-column:2}
 aside .facet{display:flex;flex-direction:column;justify-content:flex-end;min-width:90px;margin:0!important}
-aside .facet h3{font-size:11px!important;font-weight:600;color:var(--muted);letter-spacing:.03em;line-height:18px;margin:0 0 6px!important}
+aside .facet h3{font-size:11px!important;font-weight:600;color:var(--muted);letter-spacing:.03em;line-height:18px;margin:0 0 6px!important;padding:0 12px}
 aside .chips{min-height:40px;align-items:center}
-aside .chip{padding:6px 11px;min-height:36px;background:transparent;border-color:transparent;border-radius:7px;font-size:13px}
+aside .chip{display:inline-flex;align-items:center;justify-content:center;padding:0 11px;min-height:40px;background:transparent;border-color:transparent;border-radius:7px;font-size:13px}
 aside .chip:hover{background:var(--bg)}
 aside .chip.on{background:var(--chip);border-color:transparent;color:var(--brand)}
 aside .select-facet{width:160px}
 aside .search-facet{flex:1 1 220px;max-width:360px}
 aside .search-facet input{height:40px;width:100%;margin:0;padding:8px 11px}
 aside .choice-select{width:100%}
+aside .select-facet .choice-select{height:40px}
+aside .select-facet .choice-trigger{min-height:0;height:100%;padding:0 11px}
 .field-row .choice-select{flex:1 1 260px;max-width:440px}
 .review-heading .stats{font-size:11px}
 main{padding:20px clamp(18px,3vw,44px)}
@@ -122,16 +124,23 @@ main details.review-section>summary{display:flex;align-items:center;justify-cont
 main details.review-section>summary::-webkit-details-marker{display:none}
 main details.review-section>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg)}
 main details.review-section[open]>summary::after{transform:rotate(225deg)}
-.review-section-body{padding:9px 12px 2px;min-width:0}
+.review-section-body{margin:4px 0 8px 12px;padding:6px 0 2px 12px;border-left:2px solid var(--line);min-width:0}
+.review-section-body:not(.plain) ul{padding-left:24px}
+.review-section-body.plain{margin:0;padding:9px 12px 2px;border-left:0}
+/* 子块用更轻的次级标题，避免和父级章节标题长得一样 */
+.review-section-body details.review-section{margin:4px 0 10px;padding:0;border:0;background:transparent}
+.review-section-body details.review-section>summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px 5px 17px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;font-size:14px;line-height:1.5;font-weight:600;color:var(--text)}
+.review-section-body details.review-section>summary::after{display:none}
+.review-section-body details.review-section>summary:hover{background:var(--bg);border-radius:6px}
+.review-section-body details.review-section>summary::before{content:'';position:absolute;left:3px;top:50%;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid var(--muted);transform:translateY(-50%)}
+.review-section-body details.review-section[open]>summary::before{transform:translateY(-50%) rotate(90deg)}
+.review-section-body details.review-section>.review-section-body{margin:6px 0 0 3px;padding:4px 0 2px 12px;border-left:1px solid var(--line)}
 .review-card-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:16px 0 0;border-top:1px solid var(--line)}
 .review-meta-item{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);min-width:0}
 .review-meta-item dt{font-size:12px;color:var(--muted)}
 .review-meta-item dd{margin:0;font-size:13px;overflow-wrap:anywhere}
-.review-card-summary{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;margin:12px 0 18px;line-height:1.65}
-.review-card-summary strong{font-size:12px;color:var(--muted);font-weight:600}
-.review-card-summary span{font-size:14px;overflow-wrap:anywhere}
-.review-source-details summary{font-weight:600;color:var(--text)}
-.review-source-details pre{margin:12px 0 0}
+.review-meta-item.review-meta-summary{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+.review-meta-summary dd{font-size:14px;line-height:1.65}
 .reviewbox{padding:0;border:1px solid var(--line);border-left:3px solid var(--brand);background:var(--panel);overflow:visible}
 .review-form-section{padding:18px 20px;border-bottom:1px solid var(--line)}
 .reviewbox .review-form-title{display:flex;align-items:baseline;gap:12px;margin:0 0 12px;font-size:14px;font-weight:650;color:var(--text)}
@@ -374,7 +383,7 @@ async function submitExport(){
     await writable.close();
     state.dirty=state.changeVersion!==exportVersion;state.exportedName=name;state.exportedDir=(dir.name||'');
     state.exportedAt=new Date().toLocaleTimeString();
-    const hint='请应用评审结果：'+((DATA.meta.exportHint&&dir.name&&DATA.meta.exportHint.split('/').pop()===dir.name)?DATA.meta.exportHint+'/':(dir.name?dir.name+'/':''))+name;
+    const hint=(DATA.meta.purpose==='requirements'?'请应用需求完成评审结果：':'请应用评审结果：')+((DATA.meta.exportHint&&dir.name&&DATA.meta.exportHint.split('/').pop()===dir.name)?DATA.meta.exportHint+'/':(dir.name?dir.name+'/':''))+name;
     const copied=await copyText(hint);
     showExportResult(hint,copied);
     toast(copied?'已写入 '+name+'，提示语已复制':'已写入 '+name+'（提示语未自动复制，可点上方“复制提示语”）');

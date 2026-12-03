@@ -32,7 +32,7 @@ npx @gagerain/knowledge-base-skill --root ./knowledge view --open
 ```bash
 python3 tools/package_npm.py
 npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local/build/npm
-npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.4.tgz --dry-run --registry=https://registry.npmjs.org
+npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.5.tgz --dry-run --registry=https://registry.npmjs.org
 ```
 
 构建使用白名单：Node 命令入口、package.json、npm README、已有最小 Skill。没有设计文档、业务卡片、历史事件、原测试、虚拟环境或机器路径。
@@ -44,7 +44,7 @@ npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.4.tgz --dry-run
 ```bash
 npm login --registry=https://registry.npmjs.org
 npm whoami --registry=https://registry.npmjs.org
-npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.4.tgz --access public --registry=https://registry.npmjs.org
+npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.5.tgz --access public --registry=https://registry.npmjs.org
 npm view @gagerain/knowledge-base-skill version --registry=https://registry.npmjs.org
 ```
 

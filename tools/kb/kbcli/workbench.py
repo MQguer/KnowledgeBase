@@ -63,7 +63,6 @@ main details.card-field>summary{display:flex;align-items:center;justify-content:
 main details.card-field>summary::-webkit-details-marker{display:none}
 main details.card-field>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
 main details.card-field[open]>summary::after{transform:rotate(225deg)}
-main .card-field-body{padding:9px 12px 2px;min-width:0}
 .card-summary{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;margin:20px 0 12px;line-height:1.7}
 .card-summary strong{font-size:12px;color:var(--muted);font-weight:600;padding-top:2px}
 .card-summary span{font-size:14px;overflow-wrap:anywhere}
@@ -71,6 +70,7 @@ main .card-field-body{padding:9px 12px 2px;min-width:0}
 .card-meta-item{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:baseline;gap:10px;min-width:0;padding:8px 0;border-bottom:1px solid var(--line)}
 .card-meta-item dt{font-size:12px;color:var(--muted)}
 .card-meta-item dd{margin:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.card-meta::after{content:'';grid-column:1/-1;height:1px;margin-top:-1px;background:var(--line)}
 @media(max-width:720px){.card-meta{grid-template-columns:minmax(0,1fr)}.card-summary{grid-template-columns:64px minmax(0,1fr)}.card-meta-item{grid-template-columns:90px minmax(0,1fr)}}
 .scene-intro{margin-bottom:12px}
 .scene-intro p{margin:7px 0 0}
@@ -78,6 +78,7 @@ main .card-field-body{padding:9px 12px 2px;min-width:0}
 .card{padding:14px 16px;border-bottom:1px solid var(--line)}
 .card:hover{background:var(--chip)}
 .facet{margin-bottom:20px}.facet h3{font-size:12px;margin-bottom:8px}
+aside .facet h3{padding:0 11px}
 .chips{gap:6px}.chip{padding:4px 10px}
 .callout{border-radius:9px;background:var(--chip);border-left-color:var(--brand)}
 .field input,.field select,.field textarea{width:100%;padding:9px 11px}
@@ -117,6 +118,7 @@ nav button{min-height:36px;padding:6px 11px;font-size:13px}
 .scene-todos>.list{grid-column:1;grid-row:2;max-height:none}
 .scene-todos>main{grid-column:2;grid-row:2;padding:20px clamp(18px,3vw,44px)}
 .scene-todos .todo-control{display:grid;gap:4px;min-width:0;color:var(--muted);font-size:11px;font-weight:600}
+.scene-todos .todo-control .todo-control-label{padding:0 11px}
 .scene-todos .todo-control input{height:38px;margin:0;padding:7px 10px;color:var(--text);font-size:13px}
 .scene-todos .todo-actor{width:190px}.scene-todos .todo-status{width:170px}.scene-todos .todo-search{flex:1 1 220px;max-width:360px}
 .scene-todos .todo-control .choice-select{min-width:0;width:100%}.scene-todos .todo-control .choice-trigger{min-height:38px;padding:7px 10px;font-size:13px}
@@ -124,6 +126,15 @@ nav button{min-height:36px;padding:6px 11px;font-size:13px}
 .scene-todos .todo-actions button{min-height:36px;padding:6px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
 .scene-todos .todo-actions button:hover{background:var(--chip);color:var(--text)}
 .scene-todos .todo-actions .primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.scene-todos .todo-actions .todo-export-state{color:var(--muted);font-size:11px;white-space:nowrap}
+.scene-todos .todo-actions .todo-export-state.pending{color:var(--warn)}
+.scene-todos .todo-actions .todo-export-state.done{color:var(--ok)}
+.scene-todos .todo-export-result{display:flex;align-items:center;gap:5px 10px;flex:1 0 100%;min-width:0;padding:4px 0 0;color:var(--muted);font-size:11px}
+.scene-todos .todo-export-result[hidden]{display:none}
+.scene-todos .todo-export-result span{color:var(--ok);font-weight:600}
+.scene-todos .todo-export-result code{min-width:0;overflow-wrap:anywhere}
+.scene-todos .todo-export-result button{min-height:28px;padding:3px 7px;color:var(--brand)}
+.scene-todos .todo-export-result .dismiss{margin-left:auto;color:var(--muted);font-size:18px;line-height:1}
 .scene-todos>.list .card{display:block;width:100%;min-height:0;padding:13px 15px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);text-align:left}
 .scene-todos>.list .card:hover{background:var(--chip)}
 .scene-todos>.list .card.sel{background:var(--chip);box-shadow:inset 3px 0 var(--brand)}
@@ -183,7 +194,7 @@ const label=x=>labels[x]||x;
 const plainBadge=badge;badge=(text,cls)=>plainBadge(label(text),cls);
 const plainChip=chip;chip=(text,on,n,click)=>plainChip(label(text),on,n,click);
 const browseList=renderList,browseFilters=renderFilters,browseDetail=renderDetail,oldSelect=select,oldMaintenance=renderMaintenance;
-Object.assign(state,{scene:'browse',queries:{},todoFilter:'open',todoForm:{},actor:'',reviewKey:null,reviewDrafts:{}});
+Object.assign(state,{scene:'browse',queries:{},todoFilter:'open',todoForm:{},actor:'',reviewKey:null,reviewDrafts:{},todoEditVersion:0,todoExportVersion:-1,todoExport:null});
 for(const c of DATA.cards.filter(c=>c.type==='todo'))state.todoForm[c.id]={action:null,answer:''};
 function layout(wide){document.getElementById('layout').className='layout scene-'+state.scene+(state.filtersOpen?' filters-open':'');document.getElementById('app-header').className='scene-'+state.scene;document.getElementById('list').style.display=wide?'none':'';document.getElementById('filters-toggle').style.display=state.scene==='browse'?'':'none';}
 function announce(text){document.getElementById('notice').textContent=text;}
@@ -208,6 +219,70 @@ renderDetail=function(){const c=DATA.cards.find(x=>x.id===state.sel);if(c?.type=
 select=function(id){const c=DATA.cards.find(x=>x.id===id);if(!c)return;const scene=c.type==='todo'?'todos':'browse';if(state.scene!==scene)setScene(scene,false);if(scene==='todos')renderTodoTools();else browseFilters();oldSelect(id);};
 function downloadObject(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function importObject(accept){const input=el('input',{type:'file',accept:'.json,application/json'});input.addEventListener('change',async()=>{try{const file=input.files[0];if(file)accept(JSON.parse(await file.text()));}catch(e){alert('无法读取填写文件：'+e.message);}});input.click();}
+function todoExportStatus(){
+  const node=document.getElementById('todo-export-state');if(!node)return;
+  const count=DATA.cards.filter(c=>c.type==='todo'&&state.todoForm[c.id]?.action).length;
+  node.className='todo-export-state'+(count&&(state.todoExportVersion!==state.todoEditVersion)?' pending':state.todoExport?' done':'');
+  node.textContent=count?(state.todoExportVersion===state.todoEditVersion?'已导出 '+count+' 项':'已填写 '+count+' 项，未导出'):'尚未填写结论';
+}
+function todoChanged(){state.todoEditVersion++;todoExportStatus();}
+function todoExportData(){
+  const data=collectTodos();
+  if(!data.actor||!data.items.length||data.items.some(i=>!i.answer)){alert('请填写处理人，明确选择结论并补充答复或取消原因。');return null;}
+  return data;
+}
+function todoExportName(){return 'todo-decisions.json';}
+function todoPrompt(path){return '请应用待办处理结果：'+path;}
+function todoExportPath(dir,name){const hint=DATA.meta.todoExportHint||'';return hint&&dir.name===hint.split('/').pop()?hint+'/'+name:(dir.name?dir.name+'/':'')+name;}
+let todoDirectoryHandle=null;
+function todoHandleDb(){return new Promise((resolve,reject)=>{
+  const request=indexedDB.open('kb-todo-export',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('handles');
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+});}
+async function todoRememberedDirectory(){
+  if(todoDirectoryHandle)return todoDirectoryHandle;
+  if(typeof indexedDB==='undefined')return null;
+  try{const db=await todoHandleDb();return await new Promise((resolve,reject)=>{
+    const request=db.transaction('handles','readonly').objectStore('handles').get('dir');
+    request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);
+  });}catch(e){return null;}
+}
+async function todoChooseDirectory(){
+  let dir=await todoRememberedDirectory();
+  if(dir&&dir.queryPermission){let permission=await dir.queryPermission({mode:'readwrite'});if(permission!=='granted'&&dir.requestPermission)permission=await dir.requestPermission({mode:'readwrite'});if(permission!=='granted')dir=null;}
+  if(!dir){dir=await window.showDirectoryPicker({id:'kb-todo-exports',mode:'readwrite'});
+    if(typeof indexedDB!=='undefined')try{const db=await todoHandleDb();await new Promise((resolve,reject)=>{const request=db.transaction('handles','readwrite').objectStore('handles').put(dir,'dir');request.onsuccess=resolve;request.onerror=()=>reject(request.error);});}catch(e){}
+  }
+  todoDirectoryHandle=dir;return dir;
+}
+function renderTodoExportResult(){
+  const node=document.getElementById('todo-export-result');if(!node)return;
+  node.innerHTML='';node.hidden=!state.todoExport;
+  if(!state.todoExport)return;
+  const result=state.todoExport;
+  append(node,el('span',{},result.download?'已下载结果文件':'已写入知识库目录'),el('code',{},result.path),
+    el('button',{type:'button',onclick:event=>copyPrompt(result.prompt,event.currentTarget)},'复制提示词'),
+    el('button',{class:'dismiss',type:'button','aria-label':'关闭导出提示',onclick:()=>{state.todoExport=null;renderTodoExportResult();}},'×'));
+}
+async function todoDownload(data){
+  const name=todoExportName();downloadObject(data,name);
+  const prompt=todoPrompt('刚下载的 '+name);const copied=await copyPrompt(prompt);
+  state.todoExport={path:name,prompt,download:true};renderTodoExportResult();
+  announce(copied?'结果已下载，应用提示词已复制。':'结果已下载；可点击“复制提示词”交给 Agent 应用。');
+}
+async function todoSubmitExport(){
+  const data=todoExportData();if(!data)return;
+  if(!('showDirectoryPicker' in window)){await todoDownload(data);return;}
+  let dir;
+  try{dir=await todoChooseDirectory();}catch(e){if(e?.name==='AbortError'){announce('已取消导出，未写入文件。');return;}await todoDownload(data);return;}
+  const version=state.todoEditVersion,name=todoExportName();
+  try{const file=await dir.getFileHandle(name,{create:true});const writable=await file.createWritable();await writable.write(JSON.stringify(data,null,2));await writable.close();
+    state.todoExportVersion=version;const path=todoExportPath(dir,name),prompt=todoPrompt(path),copied=await copyPrompt(prompt);
+    state.todoExport={path,prompt,download:false};renderTodoExportResult();todoExportStatus();
+    announce(copied?'结果已写入，应用提示词已复制。':'结果已写入；可点击“复制提示词”交给 Agent 应用。');
+  }catch(e){announce('写入失败，已改为下载：'+(e?.message||e));await todoDownload(data);}
+}
 function collectTodos(){
   return {kind:'todo-decisions',schemaVersion:'1.0.0',actor:document.getElementById('todo-actor').value.trim(),items:DATA.cards.filter(c=>c.type==='todo'&&state.todoForm[c.id]?.action).map(c=>({...c.todoBaseline,action:state.todoForm[c.id].action,answer:state.todoForm[c.id].answer.trim()}))};
 }
@@ -220,15 +295,21 @@ function restoreTodoDraft(data){
     if(item.action!==null&&!['resolve','cancel'].includes(item.action))throw Error('填写结论不正确');
     state.todoForm[c.id]={action:item.action,answer:typeof item.answer==='string'?item.answer:''};restored++;
   }
-  state.actor=typeof data.actor==='string'?data.actor:'';renderTodoTools();renderTodoList();if(state.sel)renderDetail();announce('已恢复 '+restored+' 条填写'+(stale?'；'+stale+' 条来源已变化，请重新填写':'')+'。');
+  state.actor=typeof data.actor==='string'?data.actor:'';todoChanged();renderTodoTools();renderTodoList();if(state.sel)renderDetail();announce('已恢复 '+restored+' 条填写'+(stale?'；'+stale+' 条来源已变化，请重新填写':'')+'。');
 }
 function renderTodoTools(){
   const f=document.getElementById('filters');f.innerHTML='';
-  const actor=el('input',{id:'todo-actor',placeholder:'填写你的姓名或账号',value:state.actor});actor.value=state.actor;actor.addEventListener('input',()=>state.actor=actor.value);
+  const actor=el('input',{id:'todo-actor',placeholder:'填写你的姓名或账号',value:state.actor});actor.value=state.actor;actor.addEventListener('input',()=>{state.actor=actor.value;todoChanged();});
   const status=choicePicker([['open','待处理'],['resolved','已解决'],['cancelled','已取消'],['all','全部待办']],state.todoFilter,value=>{state.todoFilter=value;renderTodoList();},'待办状态');
   const search=el('input',{type:'search',placeholder:'搜索待办问题',value:state.q,'aria-label':'搜索待办问题'});search.value=state.q;search.addEventListener('input',()=>{state.q=search.value;renderTodoList();});
-  append(f,el('label',{class:'todo-control todo-actor'},'处理人',actor),el('div',{class:'todo-control todo-status'},'处理状态',status),el('label',{class:'todo-control todo-search'},'搜索',search));
-  f.appendChild(el('div',{class:'todo-actions'},el('button',{class:'primary',type:'button',onclick:()=>{const data=collectTodos();if(!data.actor||!data.items.length||data.items.some(i=>!i.answer))return alert('请填写处理人，明确选择结论并补充答复或取消原因。');downloadObject(data,'todo-decisions.json');announce('已导出。将文件交给 Agent，要求应用待办处理结果；刷新页面后可查看保存状态。');}},'导出处理结果'),el('button',{type:'button',onclick:()=>downloadObject(todoDraft(),'todo-draft.json')},'保存填写'),el('button',{type:'button',onclick:()=>importObject(restoreTodoDraft)},'继续填写')));
+  append(f,el('label',{class:'todo-control todo-actor'},el('span',{class:'todo-control-label'},'处理人'),actor),el('div',{class:'todo-control todo-status'},el('span',{class:'todo-control-label'},'处理状态'),status),el('label',{class:'todo-control todo-search'},el('span',{class:'todo-control-label'},'搜索'),search));
+  f.appendChild(el('div',{class:'todo-actions'},el('span',{id:'todo-export-state',class:'todo-export-state'}),
+    el('button',{class:'primary',type:'button',onclick:todoSubmitExport},'导出到知识库'),
+    el('button',{type:'button',onclick:()=>{const data=todoExportData();if(data)todoDownload(data);}},'下载一份'),
+    el('button',{type:'button',onclick:()=>downloadObject(todoDraft(),'todo-draft.json')},'保存填写'),
+    el('button',{type:'button',onclick:()=>importObject(restoreTodoDraft)},'继续填写'),
+    el('div',{id:'todo-export-result',class:'todo-export-result',hidden:true})));
+  todoExportStatus();renderTodoExportResult();
 }
 function renderTodoList(){
   const list=document.getElementById('list');list.innerHTML='';const todos=DATA.cards.filter(c=>c.type==='todo'&&(state.todoFilter==='all'||c.todoStatus===state.todoFilter)&&(!state.q||(c.question+' '+c.title+' '+c.summary).toLowerCase().includes(state.q.toLowerCase())));
@@ -239,15 +320,15 @@ function renderTodoList(){
 function renderTodos(){renderTodoTools();renderTodoList();const c=DATA.cards.find(c=>c.id===state.sel&&c.type==='todo');if(c)renderTodoDetail(c);else{const d=document.getElementById('detail');d.innerHTML='';d.appendChild(el('div',{class:'empty todo-empty'},'从左侧选择一项待办，阅读问题后填写处理结论。'));}}
 function renderTodoDetail(c){
   const d=document.getElementById('detail');d.innerHTML='';const form=state.todoForm[c.id];
-  append(d,intro(c.question||c.title,'待澄清问题'),el('div',{class:'todo-detail-meta'},badge(c.todoStatus),el('span',{},'来源需求：'+(c.prdRef?.document||'—')),c.prdRef?el('button',{class:'todo-doc-open',type:'button',onclick:()=>renderDocuments(c.prdRef.document)},'查看完整需求文档'):null),section('问题详情',el('div',{html:c.bodyHtml})));
+  append(d,intro(c.question||c.title,'待澄清问题'),el('div',{class:'todo-detail-meta'},badge(c.todoStatus),el('span',{},'来源需求：'+(c.prdRef?.document||'—')),c.prdRef?el('button',{class:'todo-doc-open',type:'button',onclick:()=>renderDocuments(c.prdRef.document)},'查看完整需求文档'):null),section('问题详情',el('div',{html:c.bodyHtml}),true));
   const context=c.todoContext||[];
-  if(context.length)d.appendChild(section('关联原文与影响范围',el('div',{},...context.map(s=>el('details',{},el('summary',{},s.title),el('pre',{},s.text))))));
+  if(context.length)d.appendChild(section('关联原文与影响范围',el('div',{},...context.map(s=>fold(s.title,el('pre',{},s.text))))));
   if(c.answerHistory?.length)d.appendChild(section('历史处理记录',el('ul',{},...c.answerHistory.map(a=>el('li',{},a.by+' · '+label(a.status)+' · '+a.answer)))));
   if(c.todoStatus!=='open'){d.appendChild(el('div',{class:'callout'},'此项已处理。页面为快照；若来源更新或需重新确认，请让 Agent 更新后重新生成。'));return;}
   if(!c.todoBaseline){d.appendChild(el('p',{},'此待办无法确定来源，请让 Agent 核对后再处理。'));return;}
-  const action=choicePicker([['','请选择处理方式'],['resolve','已澄清：记录用户确认的答复'],['cancel','取消此项：记录原因']],form.action||'',value=>{form.action=value||null;renderTodoList();},'待办处理结论');
-  const answer=el('textarea',{rows:'5',placeholder:'填写用户确认的答复；取消时说明原因。', 'aria-label':'用户确认的答复或取消原因'});answer.value=form.answer;answer.addEventListener('input',()=>{form.answer=answer.value;renderTodoList();});
-  d.appendChild(section('记录用户确认',el('div',{},el('div',{class:'field'},'处理方式',action),el('label',{class:'field'},'答复或取消原因',answer),el('div',{class:'toolbar'},el('button',{onclick:()=>{state.todoForm[c.id]={action:null,answer:''};renderTodoList();renderTodoDetail(c);}},'清除本项填写')),el('p',{class:'hint'},'填写保留在当前页面；关闭前可保存填写。只有导出后由 Agent 应用，知识目录中的状态才会改变。'))));
+  const action=choicePicker([['','请选择处理方式'],['resolve','已澄清：记录用户确认的答复'],['cancel','取消此项：记录原因']],form.action||'',value=>{form.action=value||null;todoChanged();renderTodoList();},'待办处理结论');
+  const answer=el('textarea',{rows:'5',placeholder:'填写用户确认的答复；取消时说明原因。', 'aria-label':'用户确认的答复或取消原因'});answer.value=form.answer;answer.addEventListener('input',()=>{form.answer=answer.value;todoChanged();renderTodoList();});
+  d.appendChild(section('记录用户确认',el('div',{},el('div',{class:'field'},'处理方式',action),el('label',{class:'field'},'答复或取消原因',answer),el('div',{class:'toolbar'},el('button',{onclick:()=>{state.todoForm[c.id]={action:null,answer:''};todoChanged();renderTodoList();renderTodoDetail(c);}},'清除本项填写')),el('p',{class:'hint'},'填写保留在当前页面；关闭前可保存填写。只有导出后由 Agent 应用，知识目录中的状态才会改变。')),true));
 }
 function reviewCard(cid){const sessions=DATA.reviewSessions||[];const session=sessions.find(s=>s.key==='revisions'&&s.data.items.some(i=>i.cardId===cid))||sessions.find(s=>s.data.items.some(i=>i.cardId===cid));if(session)openReviews(session.key,cid);}
 function openReviews(key,cardId=null){
@@ -278,8 +359,8 @@ async function copyPrompt(text,button){
   let copied=false;
   try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch(e){}
   if(!copied){const area=el('textarea',{});area.value=text;area.style.position='fixed';area.style.left='-9999px';document.body.appendChild(area);area.select();copied=document.execCommand('copy');document.body.removeChild(area);}
-  button.textContent=copied?'已复制':'请手动复制上方文字';
-  setTimeout(()=>button.textContent='复制提示词',2500);
+  if(button){button.textContent=copied?'已复制':'请手动复制上方文字';setTimeout(()=>button.textContent='复制提示词',2500);}
+  return copied;
 }
 function receiveReviewDraft(event){
   const frame=document.getElementById('review-frame');const data=event.data;
@@ -308,7 +389,7 @@ renderDocuments=function(selected){
   const text=el('pre',{}),diff=el('pre',{});
   const update=value=>{const v=doc.history.find(x=>x.version===value);text.textContent=v.cleaned;diff.textContent=v.diff||'无原文变化';};
   const versions=choicePicker(doc.history.map(v=>[v.version,v.version+' · '+v.createdAt]),doc.version,update,'清洗稿历史版本');update(doc.version);
-  append(d,section('清洗稿及历史版本',el('div',{},versions,text)),el('details',{},el('summary',{},'原文差异'),diff));
+  append(d,section('清洗稿及历史版本',el('div',{},versions,text)),fold('原文差异',diff));
 };
 renderMaintenance=function(){setScene('maintenance',false);document.getElementById('filters').innerHTML='';oldMaintenance();};
 function workbenchRoute(){

@@ -195,7 +195,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.5.2'},
+        'generator': {'name': 'kb', 'version': '0.5.5'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -572,6 +572,8 @@ function el(t,a,...k){const e=document.createElement(t);for(const [x,v] of Objec
 function append(parent,...nodes){for(const node of nodes)if(node!=null)parent.appendChild(node);}
 function badge(t,c){return el('span',{class:'badge '+(c||'')},humanLabel(t))}
 function reviewSection(title,...nodes){return el('details',{class:'review-section',open:'open'},el('summary',{},title),el('div',{class:'review-section-body'},...nodes))}
+function reviewSectionPlain(title,...nodes){return el('details',{class:'review-section',open:'open'},el('summary',{},title),el('div',{class:'review-section-body plain'},...nodes))}
+function reviewFold(title,...nodes){return el('details',{class:'review-section review-fold'},el('summary',{},title),el('div',{class:'review-section-body'},...nodes))}
 function initForm(){for(const it of DATA.items){state.form[it.cardId]={action:null,disposition:null,checks:{...it.checks},comment:''}}}
 function renderStats(){const m=DATA.meta,s=document.getElementById('stats');s.innerHTML='';
   for(const [k,v] of [['待评审',m.cards],['已填写',Object.values(state.form).filter(f=>f.action).length],['Lint 错误',m.lint.errors],['Lint 警告',m.lint.warnings],['生成',m.generatedAt.replace('T',' ')]]) s.appendChild(el('span',{},k+' ',el('b',{},String(v))));
@@ -613,23 +615,23 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   if((it.aliases||[]).length)fields.push(['别名',it.aliases.join('、')]);
   for(const [label,value] of fields)
     meta.appendChild(el('div',{class:'review-meta-item'},el('dt',{},label),el('dd',{},value||'—')));
+  meta.appendChild(el('div',{class:'review-meta-item review-meta-summary'},el('dt',{},'摘要'),el('dd',{},it.summary||'—')));
   d.appendChild(meta);
-  d.appendChild(el('p',{class:'review-card-summary'},el('strong',{},'摘要'),el('span',{},it.summary||'—')));
   if(it.type==='requirement')d.appendChild(el('p',{class:'muted requirement-hint'},'这是需求完成评审：通过并应用后会把需求置为正式并关闭（workStatus=closed）。请确认验收结果、最终关联清单与子需求完成情况；关联卡片不会自动获批。开发前的需求不宜通过。'));
   const members=(it.aggregation||{}).members||[];
   if(members.length)d.appendChild(reviewSection('关联成员与子需求',el('ul',{},...members.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:''))))));
-  if((it.sourceState||{}).unresolved?.length)d.appendChild(el('details',{class:'review-source-details'},el('summary',{},'尚未定位的来源 · '+it.sourceState.unresolved.length),el('pre',{class:'code'},JSON.stringify(it.sourceState.unresolved,null,2))));
   if(it.revisionBase)d.appendChild(el('p',{class:'muted'},'独立修订评审：通过后替换正式版；需修改或拒绝均保留当前正式版。'));
-  if(it.closeout){const blockers=it.closeout.deliveryBlockers||[];d.appendChild(reviewSection('需求收尾与知识整理',el('p',{class:'muted'},blockers.length?'需先处理以下事项，再刷新完成评审：':'请人工确认实际验收、关联知识与交付范围。'),el('ul',{},...blockers.map(x=>el('li',{},x))),el('details',{},el('summary',{},'查看完整收尾记录'),el('pre',{class:'code'},JSON.stringify(it.closeout,null,2)))));}
+  if(it.closeout){const blockers=it.closeout.deliveryBlockers||[];d.appendChild(reviewSection('需求收尾与知识整理',el('p',{class:'muted'},blockers.length?'需先处理以下事项，再刷新完成评审：':'请人工确认实际验收、关联知识与交付范围。'),el('ul',{},...blockers.map(x=>el('li',{},x))),reviewFold('查看完整收尾记录',el('pre',{class:'code'},JSON.stringify(it.closeout,null,2)))));}
   if((it.quality||{}).warnings?.length)d.appendChild(reviewSection('证据验证边界',el('ul',{},...it.quality.warnings.map(x=>el('li',{},x)))));
   if(it.acl==='restricted')d.appendChild(el('p',{style:'color:var(--bad)'},'受限内容：仅在本地评审，请勿分发页面'));
-  d.appendChild(el('details',{},el('summary',{},'查看适用范围、引用与证据'),el('pre',{class:'code'},JSON.stringify({scope:it.scope,refs:it.refs,evidence:it.evidence,relations:it.relations},null,2))));
   if(it.issues.length){const t=el('table',{},el('thead',{},el('tr',{},el('th',{},'级别'),el('th',{},'规则'),el('th',{},'说明'))),el('tbody',{},...it.issues.map(x=>el('tr',{},el('td',{},x.severity),el('td',{},x.rule),el('td',{},x.message)))));
-    d.appendChild(reviewSection('Lint 结果',t))} else d.appendChild(reviewSection('Lint 结果',el('p',{class:'muted'},'无问题')));
-  d.appendChild(reviewSection('正文',el('div',{html:it.bodyHtml})));
+    d.appendChild(reviewSectionPlain('Lint 结果',t))} else d.appendChild(reviewSectionPlain('Lint 结果',el('p',{class:'muted'},'无问题')));
+  d.appendChild(reviewSectionPlain('正文',el('div',{html:it.bodyHtml})));
   d.appendChild(reviewSection('变更对比',el('pre',{class:'diff'},it.diff.text)));
   if(it.reviewFeedback?.length)d.appendChild(reviewSection('历次评审记录与意见',el('ul',{},...it.reviewFeedback.map(f=>el('li',{},f.by+' · '+f.at+' · '+({approve:'通过',needsChange:'需修改',reject:'不通过'}[f.action]||f.action)+(f.disposition?' · '+(f.disposition==='retain'?'保留':'删除'):'')+' · '+(f.comment||''))))));
   if(it.rework?.response)d.appendChild(reviewSection('本轮修订对意见的处理说明',el('p',{},it.rework.response)));
+  if((it.sourceState||{}).unresolved?.length)d.appendChild(reviewFold('尚未定位的来源 · '+it.sourceState.unresolved.length,el('pre',{class:'code'},JSON.stringify(it.sourceState.unresolved,null,2))));
+  d.appendChild(reviewFold('查看适用范围、引用与证据',el('pre',{class:'code'},JSON.stringify({scope:it.scope,refs:it.refs,evidence:it.evidence,relations:it.relations},null,2))));
   const box=el('div',{class:'reviewbox'});
   const seg=el('div',{class:'segmented',role:'group','aria-label':'评审结论'});
   for(const [value,label,cls,icon] of [['approve','通过','ok','✓'],['needsChange','需修改','warn','✎'],['reject','拒绝','bad','✕']]){
@@ -667,7 +669,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.2'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.5.5'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function download(){const erp=document.getElementById('reviewer').value.trim();if(!erp){alert('请先填写评审人');return}
   const obj=collect();if(!obj.items.length){alert('请先明确填写至少一张卡的评审结论');return}
   if(obj.items.some(i=>i.action==='approve'?!checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k]):!i.comment.trim()||!['retain','delete'].includes(i.disposition))){alert('请补齐检查项、修改意见，以及保留/删除选项');return}
