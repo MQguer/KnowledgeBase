@@ -1,0 +1,31 @@
+npm/README.md
+  s_5ed1053d7b9299::t_aaf7c8bf0cf166 5,7
+tools/kb/workbench-ui-test.js
+  s_5ed1053d7b9299::t_3b8995d00b0628 9,13
+CHANGELOG.md
+  s_5ed1053d7b9299::t_aaf7c8bf0cf166 3-7
+NPM-USAGE.md
+  s_5ed1053d7b9299::t_aaf7c8bf0cf166 35,47
+npm/package.json
+  s_5ed1053d7b9299::t_aaf7c8bf0cf166 3
+tools/kb/kbcli/ui_tokens.py
+  s_5ed1053d7b9299::t_60d45cdb910e10 35-36,41-43,60-61
+tools/kb/review-ui-test.js
+  s_5ed1053d7b9299::t_3b8995d00b0628 8,18,45,48-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a1cdf2034e8ea07835a9196ebe1e8879db738a72",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
