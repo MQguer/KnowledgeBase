@@ -32,13 +32,15 @@ table{table-layout:fixed;overflow-wrap:anywhere}
 th,td{overflow-wrap:anywhere}
 main img,main svg{max-width:100%;height:auto}
 main code{overflow-wrap:anywhere}
-.choice-select{min-width:160px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
-.choice-select.open{border-color:var(--brand);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 15%,transparent)}
+.choice-select{position:relative;min-width:160px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.choice-select.open{z-index:30;border-color:var(--brand);border-radius:10px 10px 0 0;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 15%,transparent)}
 .choice-trigger{width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0!important;border-radius:0;background:transparent;color:var(--text);padding:8px 12px}
 .choice-trigger:hover{background:var(--chip)}
 .choice-trigger::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px 0}
 .choice-select.open .choice-trigger::after{transform:rotate(225deg);margin:4px 4px 0 0}
-.choice-options{padding:4px;border-top:1px solid var(--line);max-height:260px;overflow:auto}
+.choice-options{position:absolute;z-index:31;top:calc(100% - 1px);left:-1px;right:-1px;max-height:260px;overflow:auto;padding:4px;border:1px solid var(--brand);border-top-color:var(--line);border-radius:0 0 10px 10px;background:var(--panel);box-shadow:var(--shadow)}
+.choice-select.open.up{border-radius:0 0 10px 10px}
+.choice-select.open.up .choice-options{top:auto;bottom:calc(100% - 1px);border-radius:10px 10px 0 0;border-top-color:var(--brand);border-bottom-color:var(--line)}
 .choice-options[hidden]{display:none}
 .choice-option{display:block;width:100%;min-height:36px;text-align:left;border:0!important;border-radius:7px;background:transparent;color:var(--text);padding:7px 9px}
 .choice-option:hover,.choice-option[aria-selected=true]{background:var(--chip);color:var(--brand)}
@@ -55,7 +57,8 @@ function choicePicker(options, selected, onChange, label){
   const trigger=el('button',{type:'button',class:'choice-trigger','aria-label':label,'aria-expanded':'false'});
   const menu=el('div',{class:'choice-options',role:'listbox','aria-label':label});menu.hidden=true;
   function close(){menu.hidden=true;box.className='choice-select';trigger.setAttribute('aria-expanded','false');}
-  function open(){menu.hidden=false;box.className='choice-select open';trigger.setAttribute('aria-expanded','true');}
+  function open(){const rect=box.getBoundingClientRect(),height=Math.min(260,options.length*42+8);
+    menu.hidden=false;box.className='choice-select open'+(window.innerHeight-rect.bottom<height&&rect.top>height?' up':'');trigger.setAttribute('aria-expanded','true');}
   function update(value){selected=value;trigger.textContent=(options.find(row=>row[0]===value)||options[0]||['',''])[1];
     for(const option of menu.children)option.setAttribute('aria-selected',option.value===value?'true':'false');}
   for(const [value,text] of options){

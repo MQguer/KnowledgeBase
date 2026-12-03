@@ -6,10 +6,11 @@ const nodes={},documentEvents={};class Element{
  set innerHTML(x){this.children=[];this.html=x;}get innerHTML(){return this.html||'';}
  appendChild(x){this.children.push(x);return x;}prepend(x){this.children.unshift(x);}
  setAttribute(k,v){this[k]=v;if(k==='id')nodes[v]=this;}
+ getBoundingClientRect(){return this.rect||{top:100,bottom:140};}
  focus(){this.focused=true;}addEventListener(k,f){this.events[k]=f;}get childNodes(){return this.children;}
 }
 nodes['kb-data']={textContent:JSON.stringify(data)};
-const ctx=vm.createContext({document:{getElementById:id=>nodes[id]||(nodes[id]=new Element('div')),createElement:t=>new Element(t),createTextNode:t=>t,addEventListener:(k,f)=>documentEvents[k]=f,activeElement:null},location:{hash:''},window:{addEventListener(){}},console,alert(){},setTimeout(){}});
+const ctx=vm.createContext({document:{getElementById:id=>nodes[id]||(nodes[id]=new Element('div')),createElement:t=>new Element(t),createTextNode:t=>t,addEventListener:(k,f)=>documentEvents[k]=f,activeElement:null},location:{hash:''},window:{innerHeight:900,addEventListener(){}},console,alert(){},setTimeout(){}});
 vm.runInContext(html.match(/<script>\s*([\s\S]*?)<\/script>/)[1],ctx);
 const text=n=>typeof n==='string'?n:[n.textContent||'',n.innerHTML||'',...(n.children||[]).map(text)].join(' ');
 vm.runInContext("setScene('todos')",ctx);

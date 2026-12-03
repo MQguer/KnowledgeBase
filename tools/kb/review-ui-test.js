@@ -5,6 +5,7 @@ class Element {
   constructor() { this.children=[]; this.checked=false; this.disabled=false; this.value='owner'; this.style={}; this.textContent=''; this.className=''; }
   setAttribute(k,v) { if(k==='checked'||k==='disabled') this[k]=true; else this[k]=v; }
   appendChild(x) { this.children.push(x); }
+  getBoundingClientRect() { return this.rect||{top:100,bottom:140}; }
   addEventListener(name,fn) { this.events=this.events||{};this.events[name]=fn; }
   focus() {}
   click() {}
@@ -14,7 +15,7 @@ const store = {};
 const context = vm.createContext({
   document:{createElement:()=>new Element(),createTextNode:x=>x,
     getElementById:id=>nodes[id]||(nodes[id]=new Element())},
-  window:{addEventListener(){}},
+  window:{innerHeight:900,addEventListener(){}},
   localStorage:{getItem:k=>Object.prototype.hasOwnProperty.call(store,k)?store[k]:null,
     setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];},
     get length(){return Object.keys(store).length;},key:i=>Object.keys(store)[i]??null},
@@ -41,8 +42,12 @@ let chosen='';context.onChoice=value=>{chosen=value;};
 const picker=vm.runInContext("choicePicker([['all','全部'],['filled','已填写']],'all',onChoice,'填写进度')",context);
 picker.children[0].events.click();
 assert.equal(picker.children[1].hidden,false,'options are integrated below the trigger');
+assert.equal(picker.className,'choice-select open','opening the menu does not change the control height');
 picker.children[1].children[1].events.click();
 assert.equal(chosen,'filled');assert.equal(picker.children[1].hidden,true);
+picker.rect={top:790,bottom:830};picker.children[0].events.click();
+assert.equal(picker.className,'choice-select open up','menu opens upward when there is no space below');
+picker.children[0].events.click();
 assert.equal(vm.runInContext('collect().items.length',context),0,'unreviewed cards must not be exported');
 assert.equal(vm.runInContext("el('input',{checked:false}).checked",context),false);
 assert.equal(vm.runInContext("el('button',{disabled:false}).disabled",context),false);
