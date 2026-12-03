@@ -13,7 +13,7 @@ def record(root,cid):return prd.read(path(root,cid))
 
 def requirement(root,cid):
     c=prd.cards(root).get(cid)
-    if not c or c.type!='requirement' or not c.fm.get('prdRef'):raise ValueError('需要由 PRD 建立的需求卡片')
+    if not c or c.type!='requirement':raise ValueError('需要需求卡片')
     if c.fm.get('workStatus')=='closed' or c.status=='archived':raise ValueError('已关闭/取消需求保持历史')
     return c
 
@@ -22,6 +22,13 @@ def source_blockers(root,c):
     ref=c.fm.get('prdRef')
     if not ref:return []
     d=prd.show(root,ref['document']);secs={s['id']:s for s in d['sections']};issues=[]
+    if ref.get('anchors'):
+        from . import anchors
+        try:
+            current=anchors.hashes(root,ref['document'],ref['anchors'])
+            if current!=ref.get('anchorHashes'):issues.append('来源锚点变化，需显式核对需求')
+        except ValueError as e:issues.append(str(e))
+        return issues
     for sid in ref['sections']:
         if sid not in secs:issues.append('来源条款已删除: '+sid)
         elif secs[sid]['blocked']:issues.append('来源条款待澄清: '+sid)
@@ -31,6 +38,7 @@ def source_blockers(root,c):
 
 def reconcile(root,cid,plan,apply=False):
     req=requirement(root,cid);issues=source_blockers(root,req)
+    if req.fm.get('requirementStage')=='proposal':raise ValueError('先通过需求预评审，再分析开发后的知识变更')
     if issues:raise ValueError('; '.join(issues))
     if not str(plan.get('deliveryEvidence','')).strip():raise ValueError('需记录已交付实现及验收依据')
     changes=plan.get('changes')
@@ -84,7 +92,7 @@ def output_blockers(root,data):
 
 
 def closure_blockers(root,card):
-    if not card.fm.get('prdRef') or card.fm.get('workStatus')=='closed':return []
+    if (not card.fm.get('prdRef') and not card.fm.get('requirementStage')) or card.fm.get('workStatus')=='closed':return []
     issues=source_blockers(root,card);data=record(root,card.id)
     if not data: return issues+['尚未分析交付后的知识变更']
     if data.get('requirementHash')!=card.content_hash:issues.append('需求变化，需重新分析知识融合')

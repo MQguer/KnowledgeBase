@@ -36,7 +36,7 @@ KB_TOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'kb'))
 if KB_TOOLS not in sys.path:
     sys.path.insert(0, KB_TOOLS)
 from kbcli.loader import read_text, parse_card, derive_confidence, load_cards
-from kbcli import knowledge, sources, revisions, loader, prd, delivery, todo_review, workbench, review, rework
+from kbcli import knowledge, sources, revisions, loader, prd, delivery, todo_review, workbench, review, rework, preanalysis, anchors
 from kbcli.aggregate import describe
 from kbcli.events import read_events as load_events
 from kbcli.markdown import render_md
@@ -108,6 +108,7 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False):
             'module': fm.get('module'),
             'status': fm.get('status'),
             'workStatus': fm.get('workStatus'),
+            'requirementStage': fm.get('requirementStage'),
             'question':fm.get('question'), 'answerHistory':fm.get('answerHistory',[]),
             'todoBaseline':todo_review.baseline(root,card) if card.type=='todo' and card.project is None else None,
             'todoContext':[{'title':s['title'],'text':s['text']} for s in prd.show(root,fm['prdRef']['document'])['sections'] if '*' in fm['prdRef']['sections'] or s['id'] in fm['prdRef']['sections']] if card.type=='todo' and fm.get('prdRef') else [],
@@ -188,6 +189,8 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
         # A source document may contain the full restricted context; omit it as a unit.
         if any(c.id in hidden for c in associated): continue
         current=prd.show(root,doc)
+        current['analysis']=preanalysis.view(root,doc)
+        current['anchors']=anchors.current(root,doc)
         if any(cid in hidden for row in (current.get('mapping') or {}).get('items',[]) for cid in row.get('cards',[])):continue
         current['history']=[]
         for version in sorted((document.parent/'versions').glob('v[0-9]*')):
@@ -275,6 +278,7 @@ details.card-field[open]>summary::after{transform:rotate(225deg)}
 .card-field-body{margin:4px 0 8px 12px;padding:6px 0 2px 12px;border-left:2px solid var(--line);min-width:0}
 .card-field-body:not(.plain) ul{padding-left:24px}
 .card-field-body.plain{margin:0;padding:9px 12px 2px;border-left:0}
+.card-field-body.empty{display:none}
 /* 子块用更轻的次级标题，避免和父级章节标题长得一样 */
 .card-field-body details.card-field{margin:4px 0 10px;padding:0;border:0;background:transparent}
 .card-field-body details.card-field>summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px 5px 17px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;font-size:14px;line-height:1.5;font-weight:600;color:var(--text)}
@@ -363,14 +367,27 @@ function renderList(){
       const item=el('div',{class:'card'+(state.sel===c.id?' sel':''), 'data-id':c.id, onclick:()=>select(c.id)},
         el('div',{class:'t'}, c.title||'(无标题)'),
         el('div',{class:'id'}, c.id),
-        el('div',{style:'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px'}, badge(c.type,'type ty-'+c.type), badge(c.status,'status st-'+c.status), c.workStatus?badge(c.workStatus,'work w-'+c.workStatus):null, c.todoStatus?badge('待办 '+c.todoStatus):null));
+        el('div',{style:'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px'}, badge(c.type,'type ty-'+c.type), badge(c.status,'status st-'+c.status), c.workStatus?badge(c.workStatus==='closed'?'已完成':c.requirementStage==='proposal'?'待预评审':c.requirementStage==='development'?'开发中':c.workStatus,'work w-'+c.workStatus):null, c.todoStatus?badge('待办 '+c.todoStatus):null));
       list.appendChild(item);
     }
   }
   if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
 }
-function section(title, node, plain){ if(!node) return null; const box=el('details',{class:'card-field',open:'open'}, el('summary',{},title)), body=el('div',{class:'card-field-body'+(plain?' plain':'')}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
-function fold(title, node, plain){ if(!node) return null; const box=el('details',{class:'card-field'}, el('summary',{},title)), body=el('div',{class:'card-field-body'+(plain?' plain':'')}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
+function hasContent(node){
+  if(node==null) return false;
+  if(typeof node==='string') return /\S/.test(node);
+  if(node.nodeType===3) return /\S/.test(node.data||'');
+  const tag=String(node.tagName||node.tag||'').toUpperCase();
+  if(['INPUT','SELECT','TEXTAREA','IMG','SVG','VIDEO','AUDIO','IFRAME','CANVAS'].includes(tag)) return true;
+  if(node.textContent && /\S/.test(node.textContent)) return true;
+  const html=node.innerHTML;
+  if(typeof html==='string' && /\S/.test(html.replace(/<[^>]*>/g,''))) return true;
+  const kids=node.childNodes||node.children||[];
+  for(const kid of kids) if(hasContent(kid)) return true;
+  return false;
+}
+function section(title, node, plain){ if(!node) return null; const empty=!hasContent(node), box=el('details',{class:'card-field',open:'open'}, el('summary',{},title)), body=el('div',{class:'card-field-body'+(plain?' plain':'')+(empty?' empty':'')}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
+function fold(title, node, plain){ if(!node) return null; const empty=!hasContent(node), box=el('details',{class:'card-field'}, el('summary',{},title)), body=el('div',{class:'card-field-body'+(plain?' plain':'')+(empty?' empty':'')}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
 function metaItem(k,v){return el('div',{class:'card-meta-item'},el('dt',{},k),el('dd',{},v==null||v===''?'—':String(v)));}
 function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
 function renderMaintenance(){
@@ -408,7 +425,7 @@ function renderDetail(){
   d.innerHTML=''; const wrap=el('div',{class:'detail'});
   wrap.appendChild(el('div',{class:'detail-head',id:'detail-head'},el('h2',{},c.title||'(无标题)')));
   wrap.appendChild(el('div',{class:'sub'}, c.id+'　'+c.path));
-  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence), c.workStatus?badge('需求 '+c.workStatus):null));
+  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence), c.workStatus?badge(c.workStatus==='closed'?'已完成':c.requirementStage==='proposal'?'待预评审':c.requirementStage==='development'?'开发中':'需求 '+c.workStatus):null));
   wrap.appendChild(el('p',{class:'card-summary'},el('strong',{},'摘要'),el('span',{},c.summary||'—')));
   const meta=el('dl',{class:'card-meta'});
   const sc=c.scope||{};

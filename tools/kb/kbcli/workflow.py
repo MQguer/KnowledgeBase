@@ -38,7 +38,7 @@ def run(root,args,symbols_factory=None):
         find(available,args.card_id)
         result=revisions.discard(root,args.card_id,args.reason,args.by) if args.discard else revisions.start(root,args.card_id,args.reason,args.by)
     elif args.cmd=='context':
-        result=knowledge.context(root,available,args.query,args.module,args.requirement,args.product,args.period_type,args.environment,args.status,args.limit,True,args.max_chars)
+        result=knowledge.context(root,available,args.query,args.module,args.requirement,args.product,args.period_type,args.environment,args.status,args.limit,args.include_restricted,args.max_chars)
     elif args.cmd=='similar':
         card=find(available,args.card) if args.card else None
         if not card and not args.query:raise SystemExit('请提供 --card 或 --query')

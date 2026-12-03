@@ -17,7 +17,7 @@ python3 "$ENTRY" --root "$KB" prd show checkout
 
 文档 ID 使用小写英文、数字、连字符；知识前缀对应已有内容包，可由用户业务确定。已存在知识目录首次使用新版时运行 `upgrade`，只更新 Schema 并保留备份。后续 ingest 可省略 card-prefix/owner，工具沿用文档配置。`--original` 可额外保留原始 PDF。PDF 默认使用可用的 pdftotext；没有读取器、扫描件或图表无法理解时，复用当前环境 PDF 能力，生成并核对 Markdown 后再导入，不强制安装新依赖。禁止从扫描提取的空文本推断需求。
 
-每次输出 sourcePath、cleanedPath、version、changes、corrections、warnings。相同输入及相同修正/答复复用版本。保存原文及清洗稿、原文差异、稳定章节标识；章节标识取标题路径，同标题重复章节按出现次序区分。标题改名或重复章节重排可能表现为删除/新增，需 Agent 人工确认对应关系。不要声称这是完整语义 diff。
+每次输出 sourcePath、cleanedPath、version、changes、corrections、warnings。相同输入及相同修正/答复复用版本。保存原文及清洗稿、原文差异、稳定章节标识；章节标识取标题路径，同标题重复章节按出现次序区分。标题改名或重复章节重排可能表现为删除/新增，需 Agent 人工确认对应关系；可在 ingest 时用 --alignment 显式延续章节/锚点 ID，见 [需求预分析](preanalysis.md)。不要声称这是完整语义 diff。
 
 清洗稿遵循 [模板](../assets/templates/prd-clean.md) 的十段结构；工具保守保留全部正文、表格及代码，不把未写明内容补成事实。Agent 读取清洗稿后，结合源章节给出背景、角色、流程、数据、验收和边界的语义整理，引用章节标识；可用 `prd organize` 保存结构化整理。整理只重排、概括已确认含义，事实修正必须走持久规则或用户澄清。
 
@@ -52,6 +52,8 @@ python3 "$ENTRY" --root "$KB" prd todo cancel general/business/checkout/todo-xxx
 
 ## 3. 先对照现有知识
 
+在本阶段记录实际检索范围、未命中原因及有依据的影响/冲突线索；载荷见 [需求预分析](preanalysis.md)。这些线索会在建立需求后进入人工预评审，不以 Agent 的候选匹配代替人工裁决。
+
 ```bash
 python3 "$ENTRY" --root "$KB" prd compare checkout
 python3 "$ENTRY" --root "$KB" prd map checkout --file /path/to/map.json
@@ -74,7 +76,7 @@ compare 只给检索候选，不代表已匹配或已实现。读相关卡片全
 
 ## 4. 拆分可分配需求
 
-完成本版映射后再 split。优先按可独立分配研发、明确验收、少跨负责人依赖拆大需求；默认大—小，必要时大—中—小，最多三层。不要按页面字段、文档小标题机械拆卡。
+完成本版映射后再 split。compare 会标出可复用的旧映射；map 支持 partial:true，只提交变化章节，工具合并仍有效的记录，不重复创建旧成果。优先按可独立分配研发、明确验收、少跨负责人依赖拆大需求；默认大—小，必要时大—中—小，最多三层。不要按页面字段、文档小标题机械拆卡。
 
 ```json
 {"version":"v0001","requirements":[
@@ -92,7 +94,11 @@ python3 "$ENTRY" --root "$KB" prd split checkout --file /path/to/split.json --ap
 
 PRD 更新不会静默改写已有需求。show 给出 changedSections；对受影响的未关闭需求显式 action=update 并携带当前 baseHash，保留历史事件；正式需求走独立修订。取消用 action=cancel、baseHash 和 reason，归档并保持 workStatus=open，不能假装完成。修改父子关系时把父项纳入同一计划。已关闭需求保留当时版本，新增后续需求；确需重开时走原有人工重开流程。已分配需求的范围变化应在对话中说明。
 
-## 5. 交付后融合知识，最后完成评审
+## 5. 先预评审，再开发与提测
+
+新建需求为 proposal。建立后使用 `review build --scope all --purpose requirements-pre`，人工确认目标、范围、验收和相关线索；通过后 active + development + open，进入开发。未通过仍可保留按意见重建或删除归档。分析与裁决记录、锚点、分析包参见 [需求预分析](preanalysis.md)。没有新增线索时直接评审需求本身，不凑条目。
+
+## 6. 交付后融合知识，最后提测评审
 
 开发后读取实际实现、验证结果和最终范围。用 closeout 查遗漏，再为**每张需求**形成 reconcile 计划。不要提前把预期改造成事实。
 
@@ -106,14 +112,14 @@ PRD 更新不会静默改写已有需求。show 给出 changedSections；对受�
 python3 "$ENTRY" --root "$KB" prd reconcile general/business/checkout/submit-delivery --file /path/to/closeout.json --apply
 # 用户评审知识草稿或修订稿，按原有 review 流程应用人工结果
 python3 "$ENTRY" --root "$KB" prd integrate general/business/checkout/submit-delivery --by alice
-# 重新生成需求完成评审，用户通过后才 active + closed
+# 生成需求提测评审，用户通过后才 closed
 ```
 
 changes 动作：create、revise（同 ID 独立修订）、merge（sources≥2、outputs=1）、split（sources=1、outputs≥2）、archive、delete。merge/split 必须由 Agent 提供完整实际知识输出，不是简单拼接 Markdown。archive/delete 需 sources 和 reason；delete 实际为保留历史的归档，不物理擦除。无变更用 `changes:[]` 和 noChangeReason。
 
 reconcile 暂存必要知识变更；integrate 只有在相关成果全部 active、内容仍匹配且修订评审完成后才归档旧来源，旧卡快照和事件保留。来源基线变化则重新分析。已有引用保留，inboundReferences 给出后续核对清单，不悄悄批改其他正式卡；旧引用可沿 mergedInto/splitInto 找替代卡。普通无关草稿不阻止需求关闭。
 
-需求完成评审检查：来源条款仍有效、无相关未决待办、子需求及依赖需求已完成、融合记录仍匹配、必要知识已批准并完成整理；人工确认验收与最终关联。已有非 PRD 需求保留原完成流程。
+需求提测评审检查：来源条款仍有效、无相关未决待办、子需求及依赖需求已完成、融合记录仍匹配、必要知识已批准并完成整理；人工确认验收与最终关联。新版直接建立的非 PRD 需求也需要预评审、交付变更分析与融合；旧版没有 requirementStage 的需求保持原完成流程，不强制回溯补审。
 
 ## 存储与迁移
 

@@ -56,7 +56,7 @@ def canonical_hash(fm, body):
     }
     if fm.get('type') == 'requirement':
         payload.update(workStatus=fm.get('workStatus', 'open'), closedAt=str(fm['closedAt']) if fm.get('closedAt') else None)
-    for key in ('prdRef', 'assignee', 'todoStatus', 'question', 'answer', 'answeredBy', 'resolutionNote', 'answerHistory'):
+    for key in ('prdRef', 'requirementStage', 'assignee', 'todoStatus', 'question', 'answer', 'answeredBy', 'resolutionNote', 'answerHistory'):
         if key in fm: payload[key] = fm[key]
     blob = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     return 'sha256:' + hashlib.sha256(blob.encode('utf-8')).hexdigest()

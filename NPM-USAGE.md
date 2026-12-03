@@ -1,61 +1,57 @@
-# npm 分发与使用
+# npm 分发与维护
 
-官方 npm 包名为 `@gagerain/knowledge-base-skill`。源码版本见 npm/package.json，在线版本通过 `npm view @gagerain/knowledge-base-skill version --registry=https://registry.npmjs.org` 确认。Skill/CLI 与独立 ZIP 共用维护源。
+官方包名为 `@gagerain/knowledge-base-skill`，Skill、Python CLI 与独立 ZIP 共用维护源。用户安装、更新和日常使用见 [npm 安装说明](npm/README.md)；对话示例与业务流程见[人类使用指南](SKILL-USAGE.md)。
 
-## 他人安装
+本页供维护者构建、验证和发布安装包。源码版本见 [npm/package.json](npm/package.json)，公开版本以官方 registry 查询为准：
 
 ```bash
-npx @gagerain/knowledge-base-skill install
+npm view @gagerain/knowledge-base-skill version --registry=https://registry.npmjs.org
 ```
 
-已有同名 Skill 时显式更新：
+## 1. 构建分发包
 
 ```bash
-npx @gagerain/knowledge-base-skill install --update
-```
-
-需要 Node 18+、Python 3.9+；一次 install 会安装 Skill 并准备其独立 Python 环境。npm 包本身不运行 postinstall，不改全局 npm registry。完整说明见 npm/README.md。
-
-随后在 Codex 用 `$knowledge-base` 沉淀/查找/维护知识，或：
-
-```bash
-npx @gagerain/knowledge-base-skill --root ./knowledge init
-npx @gagerain/knowledge-base-skill --root ./knowledge view --open
-```
-
-常用可 `npm install -g @gagerain/knowledge-base-skill`，之后使用 kb-skill 命令。初次仍需显式 install Skill。
-
-如果使用镜像但尚未同步新包，可在 npx 前指定 `--registry=https://registry.npmjs.org`，无需改全局配置。
-
-## 维护者构建
-
-```bash
+python3 tools/package_skill.py
 python3 tools/package_npm.py
 npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local/build/npm
-npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.5.tgz --dry-run --registry=https://registry.npmjs.org
 ```
 
-构建使用白名单：Node 命令入口、package.json、npm README、已有最小 Skill。没有设计文档、业务卡片、历史事件、原测试、虚拟环境或机器路径。
+构建采用白名单：Node 命令入口、包元数据、安装说明、许可和自包含 Skill。按当前源码携带需求分析、两阶段评审、离线工作台等工具与参考，不包含业务卡片、历史事件、本地设计、测试材料、虚拟环境或机器路径。
 
-## 发布
+构建结果默认在 `_local/build/`；具体 tarball 文件名以 npm pack 输出为准，不从旧文档推断版本。
 
-先确认当前包名/version，完成 pack、实际 tarball 本地安装测试和 dry-run；再用官方 npm 登录，账号需有 gagerain scope 的发布权限：
+## 2. 验证安装产物
+
+```bash
+.venv/bin/python tools/skill_test.py
+.venv/bin/python tools/npm_test.py
+```
+
+验证在临时目录进行，覆盖独立 Skill、实际 npm pack 产物、安装与更新、环境保留、命令转发、空库及工作台，不修改真实知识数据。
+
+将下面的路径替换为本次构建产物，检查待发布文件：
+
+```bash
+npm publish ./path/to/package.tgz --dry-run --registry=https://registry.npmjs.org
+```
+
+dry-run 只检查发布内容，不代表已经上传。新增功能还应完成对应行为验证；测试清单见[仓库开发说明](README.md#验证)。
+
+## 3. 发布与确认
+
+发布前核对包名和版本，更新版本后重新构建、验证；已发布版本不能覆盖。使用有 gagerain scope 发布权限的账号登录官方 registry：
 
 ```bash
 npm login --registry=https://registry.npmjs.org
 npm whoami --registry=https://registry.npmjs.org
-npm publish ./_local/build/npm/gagerain-knowledge-base-skill-0.5.5.tgz --access public --registry=https://registry.npmjs.org
+npm publish ./path/to/package.tgz --access public --registry=https://registry.npmjs.org
 npm view @gagerain/knowledge-base-skill version --registry=https://registry.npmjs.org
 ```
 
-登录和发布可能要求用户完成双重验证。不要把密码、Token 或验证码写入项目或对话。以实际发布成功和远端查询为准；dry-run 不代表上传。
+登录和发布可能要求账号验证或双重验证。密码、Token 和验证码不写入项目或对话。以发布成功结果和远端查询共同确认完成。
 
-版本升级先修改 npm/package.json，重新构建测试；已发布版本不重复覆盖。仓库、独立 Skill 和 npm 安装包均附带 MIT 许可证。
+## 4. 文档与许可随版本维护
 
-## 本地验证
+用户安装入口维护在 [npm/README.md](npm/README.md)，完整使用流程维护在 [SKILL-USAGE.md](SKILL-USAGE.md)，一页式说明维护在 [docs/index.html](docs/index.html)。新能力并入对应场景，不在各文档末尾重复追加功能公告；版本变化集中记录在 [CHANGELOG.md](CHANGELOG.md)。
 
-```bash
-.venv/bin/python tools/npm_test.py
-```
-
-测试实际 npm pack 产物、无生命周期脚本、全局安装命令链接、显式 Skill 安装、更新保留环境、自定义目录保护、CLI 转发和空库可视化。测试在临时目录，不发布或改动真实知识数据。
+仓库、独立 Skill 和 npm 包均附带 MIT 许可证。发布范围只包含通用能力和说明，业务资料继续保存在用户自己的知识目录。

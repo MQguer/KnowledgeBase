@@ -44,6 +44,7 @@ def start(root, cid, reason, by):
         fm.pop(key,None)
     if card.type == 'requirement':
         fm['workStatus']='open';fm.pop('closedAt',None)
+        if 'requirementStage' in fm:fm['requirementStage']='proposal'
     dest.mkdir(parents=True)
     meta = {'cardId':card.id,'revision':card.fm['revision'],'contentHash':card.content_hash,
             'sourceHash':loader.source_hash(card.path),'path':card.rel,'reason':reason}

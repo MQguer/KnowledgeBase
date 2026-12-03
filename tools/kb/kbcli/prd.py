@@ -124,7 +124,7 @@ def read_source(path):
     return text
 
 
-def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_version=None,original=None):
+def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_version=None,original=None,alignment=None):
     base=folder(root,doc);old=read(base/'state.json',{})
     if not old and not (file and card_prefix and owner):raise ValueError('首次导入需提供文件、卡片前缀和知识负责人')
     prefix=card_prefix or old['cardPrefix'];parts=prefix.split('/')
@@ -136,6 +136,16 @@ def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_ver
     source=Path(file) if file else oldbase/'source.md'
     raw=read_source(source);raw_sections=sections(raw)
     if not raw_sections:raise ValueError('文档没有可用正文')
+    from . import anchors
+    alignment=alignment or {};section_ids=dict(old.get('sectionIds',{}));prior=read(oldbase/'sections.json',[])
+    requested=alignment.get('sections',{})
+    history_sections=[s for p in sorted((base/'versions').glob('v[0-9]*/sections.json')) for s in read(p,[])]
+    if set(requested)-{s['id'] for s in raw_sections} or set(requested.values())-{s['id'] for s in history_sections}:raise ValueError('章节对齐需引用本版候选 ID 与已有历史 ID')
+    section_ids.update(requested)
+    for s in raw_sections:s['id']=section_ids.get(s['id'],s['id'])
+    if len({s['id'] for s in raw_sections})!=len(raw_sections):raise ValueError('章节对齐不是一对一关系')
+    history_anchors=[a for p in sorted((base/'versions').glob('v[0-9]*/anchors.json')) for a in read(p,[])]
+    anchor_items=anchors.build(raw_sections,history_anchors,alignment.get('anchors'))
     raw_hashes={s['id']:s['hash'] for s in raw_sections}
     for todo in todos(root,doc):
         ref=todo.fm['prdRef']
@@ -176,7 +186,7 @@ def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_ver
             if len(good)!=len(rows):warnings.append('来源、修正或答复已变化，语义整理待重新核对：'+number)
             if good:kept[number]=good
         organization=dict(organization,blocks=kept) if kept else None
-    signature=digest([organization,raw,rules(root,doc),clarification_hash(root,doc),{k:hashlib.sha256(v).hexdigest() for k,v in assets.items()},origin or old.get('origin'),source_version or old.get('sourceVersion'),'clean-template-1'])
+    signature=digest([organization,raw,rules(root,doc),clarification_hash(root,doc),{k:hashlib.sha256(v).hexdigest() for k,v in assets.items()},origin or old.get('origin'),source_version or old.get('sourceVersion'),'clean-template-2',section_ids,[a['id'] for a in anchor_items]])
     if old.get('signature')==signature:
         result=read(oldbase/'manifest.json');return dict(result,reused=True)
     version='v%04d'%(len(list((base/'versions').glob('v[0-9]*')))+1);dest=base/'versions'/version
@@ -202,9 +212,10 @@ def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_ver
     if file and source.suffix.lower()=='.pdf':shutil.copy2(source,dest/'original.pdf')
     if original:shutil.copy2(original,dest/('original'+Path(original).suffix.lower()))
     write(dest/'sections.json',raw_sections)
+    write(dest/'anchors.json',anchor_items)
     result={'document':doc,'version':version,'sourcePath':str((dest/'source.md').relative_to(root)),'cleanedPath':str((dest/'clean.md').relative_to(root)),'corrections':correction_report,'changes':changes,'warnings':warnings,'assetMap':asset_map,'assets':[str(p.relative_to(dest)) for p in (dest/'assets').rglob('*') if p.is_file()],'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'reused':False}
     write(dest/'manifest.json',result)
-    write(base/'state.json',dict(version=version,signature=signature,cardPrefix=prefix,owner=owner,origin=origin or old.get('origin'),sourceVersion=source_version or old.get('sourceVersion')))
+    write(base/'state.json',dict(version=version,signature=signature,cardPrefix=prefix,owner=owner,origin=origin or old.get('origin'),sourceVersion=source_version or old.get('sourceVersion'),sectionIds=section_ids))
     return result
 
 

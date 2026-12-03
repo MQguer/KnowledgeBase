@@ -6,7 +6,7 @@ from . import prd, prd_plan, delivery
 
 def run(root,a):
     name=a.prd_cmd
-    if name=='ingest':result=prd.ingest(root,a.document,a.file,a.card_prefix,a.owner,a.origin,a.source_version,a.original)
+    if name=='ingest':result=prd.ingest(root,a.document,a.file,a.card_prefix,a.owner,a.origin,a.source_version,a.original,prd.read(a.alignment) if a.alignment else None)
     elif name=='refresh':result=prd.ingest(root,a.document)
     elif name=='show':result=prd.show(root,a.document,a.version)
     elif name=='correction':
@@ -18,6 +18,12 @@ def run(root,a):
         elif a.action=='add':result=prd.todo_add(root,a.document,a.section,a.question,a.key)
         else:result=prd.todo_resolve(root,a.card_id,a.answer if a.action=='resolve' else a.reason,a.by,a.action=='cancel')
     elif name=='compare':result=prd_plan.compare(root,a.document,a.include_restricted)
+    elif name in ('analyze','analysis','package','anchors'):
+        from . import preanalysis, anchors
+        if name=='analyze':result=preanalysis.save(root,a.document,prd.read(a.file))
+        elif name=='analysis':result=preanalysis.view(root,a.document)
+        elif name=='package':result=preanalysis.package(root,a.document,a.out)
+        else:result={'items':anchors.current(root,a.document)}
     elif name in ('map','split'):
         result=(prd_plan.mapping if name=='map' else prd_plan.split)(root,a.document,prd.read(a.file),a.apply)
     elif name=='organize':result=prd.organize(root,a.document,prd.read(a.file))
@@ -32,7 +38,12 @@ def register(sub,root_fn):
     ps=p.add_subparsers(dest='prd_cmd',required=True)
     def attach(p):p.set_defaults(func=lambda a:run(root_fn(a),a))
     def actor(p):p.add_argument('--by',default=getpass.getuser())
-    p=ps.add_parser('ingest');p.add_argument('document');p.add_argument('--file',required=True);p.add_argument('--card-prefix');p.add_argument('--owner');p.add_argument('--origin');p.add_argument('--source-version');p.add_argument('--original');attach(p)
+    p=ps.add_parser('ingest');p.add_argument('document');p.add_argument('--file',required=True);p.add_argument('--card-prefix');p.add_argument('--owner');p.add_argument('--origin');p.add_argument('--source-version');p.add_argument('--original');p.add_argument('--alignment');attach(p)
+    for name in ('analyze','analysis','package','anchors'):
+        p=ps.add_parser(name);p.add_argument('document')
+        if name=='analyze':p.add_argument('--file',required=True)
+        if name=='package':p.add_argument('--out')
+        attach(p)
     p=ps.add_parser('refresh');p.add_argument('document');attach(p)
     p=ps.add_parser('show');p.add_argument('document');p.add_argument('--version');attach(p)
     p=ps.add_parser('compare');p.add_argument('document');p.add_argument('--include-restricted',action='store_true');attach(p)

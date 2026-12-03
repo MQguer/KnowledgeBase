@@ -19,7 +19,7 @@ repos:
 
 ## 评审闭环
 
-1. review build --scope draft/stale/active/all/queue/changed/card:<id>；用 `--purpose knowledge` 只评审知识卡、`--purpose requirements` 只评审需求卡。需求卡的「通过」等于完成评审并关闭需求（workStatus=closed），必须与知识卡分开评审。
+1. review build --scope draft/stale/active/all/queue/changed/card:<id>；用 `--purpose knowledge` 只评审知识卡、`--purpose requirements-pre` 预评审新需求、`--purpose requirements` 评审需求提测。前者通过后进入开发，后者在交付和知识融合完成后关闭；详见 [需求预分析](preanalysis.md)。
 2. 返回生成的 index.html、卡片数量和 lint 概况。需要检查符号时配置仓库；--no-symbols 不能据此宣称代码引用已验证。
 3. 人查看页面、明确选择结论并导出。页面顶部常驻「已填写 N 项 · 未导出」提示，有未导出内容时关闭或刷新会触发浏览器确认；填写内容同时自动存为本机草稿，重开同一页面自动恢复，重新生成评审页后也能按卡片集合找回（卡片或来源变化时不恢复）。不通过时，「后续处置」下拉与检查项、意见在同一屏内完成填写。
 4. 导出默认用「导出到知识库」：首次选目录（建议 `<知识库>/generated/review/exports`），句柄记在浏览器本地，之后同一页面路径不再询问；文件名为 `review-<会话ID>.json`，同一次评审重复导出按同名覆盖。不支持 File System Access 的浏览器（Safari/Firefox）自动降级为「下载一份」，不会静默失败。导出成功会把「请应用评审结果：<路径>」复制到剪贴板。
@@ -40,7 +40,7 @@ rename 保留 alias；split/merge 产出草稿，正文需要人工整理。只�
 
 ## 聚合卡评审
 
-module 沿用普通人工评审。requirement 增加 acceptance / membership 人工检查，通过后 active + closed；子需求需已关闭，成员资料不会自动激活。评审期间直接关联资料变更会冲突。关闭日期在复审时保留；重开用 reopen。详见 [聚合卡片](aggregation.md)。
+module 沿用普通人工评审。requirement 预评审增加 intent / findings 人工检查，通过后 active/development/open；提测增加 acceptance / membership 检查，通过后 active + closed；子需求需已关闭，成员资料不会自动激活。评审期间直接关联资料变更会冲突。关闭日期在复审时保留；重开用 reopen。详见 [聚合卡片](aggregation.md)。
 
 任务检索、独立修订、来源维护、需求收尾和实际使用反馈见 [持续使用与维护](workflows.md)。
 

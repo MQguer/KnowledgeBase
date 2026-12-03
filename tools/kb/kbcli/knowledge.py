@@ -15,6 +15,10 @@ def terms(text):
     return words-{'the','and','for','with','synthetic','fixture','说明','范围','相关','知识','卡片','需求'}
 
 
+def vocabulary(card):
+    return ' '.join(str(x) for key in ('terms','similarConcepts','triggerKeywords','aliases') for x in card.fm.get(key,[]))
+
+
 def evidence_quality(card):
     warnings=[];executed=[];accepted=[]
     for e in card.evidence_items:
@@ -41,6 +45,7 @@ def _scope(card,product=None,period=None,environment=None):
 
 def _warnings(card):
     out=[]
+    if card.type=='requirement' and card.fm.get('workStatus')!='closed':out.append('需求目标尚未交付，不代表已有实现；请核对实际代码与验证结果')
     if card.status!='active':out.append('知识状态: '+card.status)
     if card.fm.get('validUntil') and str(card.fm['validUntil'])<datetime.date.today().isoformat():out.append('已超过有效期')
     if (card.fm.get('scope') or {}).get('conditions'):out.append('需核对正文中的额外适用条件')
@@ -66,15 +71,15 @@ def context(root,cards,query,module=None,requirement=None,product=None,period=No
         if allowed is not None and c.id not in allowed:continue
         if status!='all' and c.status not in status.split(','):continue
         if not _scope(c,product,period,environment):continue
-        title=terms(c.fm.get('title','')+' '+c.id);summary=terms(c.fm.get('summary',''));body=terms(c.body)
+        title=terms(c.fm.get('title','')+' '+c.id+' '+vocabulary(c));summary=terms(c.fm.get('summary',''));body=terms(c.body)
         score=4*len(q&title)+2*len(q&summary)+len(q&body)
         if score==0:continue
-        items.append({'id':c.id,'title':c.fm.get('title'),'type':c.type,'status':c.status,'score':score,
+        items.append({'id':c.id,'title':c.fm.get('title'),'type':c.type,'status':c.status,'score':score,'matchedKeywords':sorted(q&(title|summary|body)),
             'summary':c.fm.get('summary'),'body':c.body,'scope':c.fm.get('scope'),'refs':c.code_refs,
             'evidence':c.evidence_items,'warnings':_warnings(c),'citation':{'cardId':c.id,'path':c.rel,'revision':c.fm['revision'],'contentHash':c.content_hash}})
     items.sort(key=lambda x:(-x['score'],x['id']))
     selected=items[:limit];matched=set()
-    for x in selected:matched |= q&terms(x['title']+' '+x['summary']+' '+x['body'])
+    for x in selected:matched.update(x['matchedKeywords'])
     allowance=max_chars//max(1,len(selected))
     for x in selected:
         if len(x['body'])>allowance:
@@ -85,7 +90,8 @@ def context(root,cards,query,module=None,requirement=None,product=None,period=No
     warnings=sorted({w for x in selected for w in x['warnings']})
     gaps=[] if selected else ['未找到符合状态与适用范围的知识；请核对源码/资料，确认后再补充草稿']
     if selected and q-matched:gaps.append('以下任务关键词未被现有卡片覆盖，仅作为核查线索: '+', '.join(sorted(q-matched)))
-    return {'query':query,'items':selected,'groups':groups,'warnings':warnings,'gaps':gaps,
+    record={'query':query,'scope':{'module':module,'requirement':requirement,'product':product,'periodType':period,'environment':environment,'statuses':status,'visibleCards':len(cards),'restrictedIncluded':include_restricted},'outcome':'found' if selected else 'unknown','keywords':sorted(q),'matches':[x['citation'] for x in selected],'candidateCount':len(items),'truncated':len(items)>limit,'limitations':['本地词项检索；未命中不等于系统未实现，命中不等于可复用']}
+    return {'query':query,'items':selected,'groups':groups,'warnings':warnings,'gaps':gaps,'retrievalRecord':record,
             'truncated':len(items)>limit,'retrieval':'本地词项与中文双字匹配；相关性候选不代表完整影响面或适用结论'}
 
 
@@ -103,7 +109,7 @@ def similar(cards,card=None,query='',limit=10,include_restricted=False):
     refs={(r.get('repo'),r.get('kind'),r.get('ref')) for r in card.code_refs} if card else set()
     for c in cards:
         if card and c.id==card.id:continue
-        t=terms(c.fm.get('title','')+' '+c.fm.get('summary','')+' '+c.body)
+        t=terms(c.fm.get('title','')+' '+c.fm.get('summary','')+' '+c.body+' '+vocabulary(c))
         share=q&t;score=len(share)/max(1,len(q|t) if card else len(q))
         declared=False
         shared_refs=refs&{(r.get('repo'),r.get('kind'),r.get('ref')) for r in c.code_refs}

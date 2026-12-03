@@ -36,16 +36,25 @@ def compare(root,doc,include_restricted=False):
     d=prd.show(root,doc)
     from . import knowledge
     available=[c for c in prd.cards(root).values() if c.type not in ('requirement','todo','module') and (include_restricted or c.fm.get('acl')!='restricted')]
-    rows=[]
+    rows=[];previous={r['section']:r for r in (d.get('mapping') or {}).get('items',[])}
     for s in d['sections']:
         if s['blocked']:continue
         candidates=knowledge.similar(available,None,s['title']+' '+s['text'],6,include_restricted)
-        rows.append({'section':s['id'],'title':s['title'],'candidates':candidates,'disposition':'unassessed','note':'候选不是实现证据；读取候选全文及当前代码后确认复用、修订、缺失或计划新增'})
+        saved=previous.get(s['id']);reusable=bool(saved and saved.get('basis')==s['intentHash'])
+        if reusable:
+            known=prd.cards(root)
+            reusable=all(cid in known and known[cid].content_hash==h for cid,h in saved.get('cardBasis',{}).items())
+        rows.append({'section':s['id'],'title':s['title'],'candidates':candidates,'reusable':reusable,'previous':saved,'disposition':'unassessed','note':'候选不是实现证据；读取候选全文及当前代码后确认复用、修订、缺失或计划新增'})
     return {'document':doc,'version':d['version'],'items':rows,'blocked':[s['id'] for s in d['sections'] if s['blocked']]}
 
 
 def mapping(root,doc,plan,apply=False):
     d=current(root,doc,plan);known=prd.cards(root);st=prd.state(root,doc);payloads=[];seen=set()
+    plan=copy.deepcopy(plan)
+    if plan.get('partial'):
+        supplied={r['section'] for r in plan.get('items',[])}
+        reusable={r['section']:r['previous'] for r in compare(root,doc)['items'] if r['reusable'] and r['section'] not in supplied}
+        plan['items']=list(reusable.values())+plan.get('items',[])
     choices={'reuse','create','revise','planned','no-evidence','skip'}
     for row in plan.get('items',[]):
         sid=row.get('section');scope(d,[sid])
@@ -61,13 +70,19 @@ def mapping(root,doc,plan,apply=False):
             if row['disposition'] not in ('create','revise') or p.get('type') in ('requirement','todo','module'):raise ValueError('对照阶段只补充现状基础知识')
             payloads.append((p,row['disposition']=='revise'))
         if row['disposition'] in ('create','revise') and not row.get('outputs') and not targets:raise ValueError('需提供补充草稿或已建立卡片')
+        row['basis']=next(s['intentHash'] for s in d['sections'] if s['id']==sid)
+        row['cardBasis']={cid:known[cid].content_hash for cid in targets}
     required={s['id'] for s in d['sections'] if not s['blocked']}
     if seen!=required:raise ValueError('需覆盖所有未阻塞条款；无业务含义的章节可显式 skip')
     staged=batch(root,payloads,st['owner'])
     if staged and not apply:raise ValueError('含卡片变更的对照需要 --apply；仅分析请勿携带 outputs')
     plan=copy.deepcopy(plan);plan['clarifications']=prd.clarification_hash(root,doc)
     plan['cards']=[c.id for c,_ in staged]
-    plan['baseline']={cid:known[cid].content_hash for row in plan['items'] for cid in row.get('cards',[])}
+    resulting=dict(known,**{c.id:c for c,_ in staged})
+    for row in plan['items']:
+        row['cards']=list(dict.fromkeys(row.get('cards',[])+[p['id'] for p in row.pop('outputs',[])]))
+        row['cardBasis']={cid:resulting[cid].content_hash for cid in row['cards']}
+    plan['baseline']={cid:resulting[cid].content_hash for row in plan['items'] for cid in row.get('cards',[])}
     for c,update in staged:card_write.stage(root,c,st['owner'],'PRD 现状知识对照',update)
     dest=prd.folder(root,doc)
     prd.write(dest/'mapping.json',plan);prd.write(dest/'analyses'/(d['version']+'-'+prd.digest(plan)[:12]+'.json'),plan)
@@ -125,6 +140,9 @@ def split(root,doc,plan,apply=False):
         rel += [{'type':'dependsOn','targetId':x} for x in deps]+[{'type':'involves','targetId':x} for x in involves]
         payload={'id':cid,'type':'requirement','title':row.get('title',''),'summary':row['goal'][:200],'owner':st['owner'],'prdRef':{'document':doc,'version':d['version'],'sections':row['sections'],'sectionHashes':hashes},'relations':rel,'evidence':{'items':[{'kind':'doc','ref':d['sourcePath'],'status':'valid'}]},'body':'## 需求说明\n'+row['goal']+'\n\n范围：'+row.get('scope','见关联条款')+'\n\n## 验收与完成总结\n'+'\n'.join('- '+a for a in row['acceptance'])+'\n\n知识影响（待交付后核对）：'+row.get('knowledgeImpact','依据实际实现分析，关闭时完成知识融合')+'\n'}
         if row.get('assignee'):payload['assignee']=row['assignee']
+        if row.get('anchors'):
+            from . import anchors
+            payload['prdRef']['anchors']=row['anchors'];payload['prdRef']['anchorHashes']=anchors.hashes(root,doc,row['anchors'],row['sections'])
         payloads.append((payload,action=='update'))
     # Validate dependency cycles across existing and planned requirements.
     edges={c.id:[r['targetId'] for r in c.relations if r['type']=='dependsOn'] for c in existing.values() if c.type=='requirement'}

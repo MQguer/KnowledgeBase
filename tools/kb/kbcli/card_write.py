@@ -26,6 +26,7 @@ def prepare(root, payload):
     for item in data['evidence']['items']:
         if item.get('kind') in ('run','test'):item.setdefault('verification','source')
     data['status']='draft';fm=loader.with_defaults(data)
+    if fm['type']=='requirement':fm['requirementStage']='proposal'
     errors=list(Draft7Validator(loader.load_schema(str(root))).iter_errors(fm))
     if errors:raise ValueError('; '.join(e.message for e in errors[:5]))
     path=Path(pack['dir'])/'cards'/domain/module/(slug+'.md')

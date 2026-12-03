@@ -138,6 +138,7 @@ def split(root, card_id, into_ids, titles=None):
         if card.type == 'requirement':
             fm['workStatus'] = 'open'
             fm.pop('closedAt', None)
+            fm['requirementStage']='proposal'
         fm['splitFrom'] = card.id
         fm['version'] = '1.0.0'
         fm['revision'] = 1
@@ -192,6 +193,7 @@ def merge(root, ids, into_id, title=None):
     if cards[0].type == 'requirement':
         fm['workStatus'] = 'open'
         fm.pop('closedAt', None)
+        fm['requirementStage']='proposal'
     fm['mergedFrom'] = ids
     fm['version'] = '1.0.0'
     fm['revision'] = 1
@@ -264,6 +266,7 @@ def reopen(root, card_id, by, reason):
     fm = dict(card.fm)
     fm.update(status='draft', workStatus='open')
     fm.pop('closedAt', None)
+    if 'requirementStage' in fm:fm['requirementStage']='proposal'
     new_hash = _write(root, card, fm, card.body)
     ev.append_event(root, ev.make_event(root, card, 'reopened', card.status, 'draft', by, reason, 'manual',
                                       before_hash=card.content_hash, after_hash=new_hash))

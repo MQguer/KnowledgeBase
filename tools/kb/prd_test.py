@@ -42,10 +42,17 @@ class PrdTests(unittest.TestCase):
     def req(self,slug,**extra):return dict(dict(id='kb/engineering/workflow/'+slug,title=slug,goal='Deliver submission',acceptance=['Submit accepted by fixture'],sections=[self.sid('提交流程')]),**extra)
     def card(self,cid):return next(c for c in loader.load_cards(str(self.root))[0] if c.id==cid)
     def approval(self,ids):
-        _,base,_=review.build(str(self.root),'draft')
+        _,base,_=review.build(str(self.root),'all')
         p=json.loads(Path(base,'review.template.json').read_text());p['reviewers']=[{'erp':'tester'}];p['items']=[i for i in p['items'] if i['cardId'] in ids]
         for i in p['items']:i.update(action='approve',checks=dict.fromkeys(i['checks'],True))
         return self.plan('review',p)
+
+    def develop(self,cid):
+        _,base,_=review.build(str(self.root),'all',purpose='requirements-pre')
+        p=json.loads(Path(base,'review.template.json').read_text());p['reviewers']=[{'erp':'tester'}]
+        p['items']=[i for i in p['items'] if i['cardId']==cid]
+        for i in p['items']:i.update(action='approve',checks=dict.fromkeys(i['checks'],True))
+        self.cmd('review','apply',self.plan('pre-review',p))
 
     def test_identical_ingest_reuses_version_and_change_is_section_scoped(self):
         a=self.ingest();b=self.ingest();self.assertEqual(a['version'],b['version']);self.assertTrue(b['reused'])
@@ -79,7 +86,7 @@ class PrdTests(unittest.TestCase):
         self.cmd('prd','todo','resolve',todo['cardId'],'--answer','Use concise wording','--by','tester')
         self.assertFalse(next(s for s in self.show()['sections'] if s['id']==sid)['blocked'])
         self.assertEqual('resolved',self.card(todo['cardId']).fm['todoStatus'])
-        _,_,d=review.build(str(self.root),'draft');self.assertNotIn(todo['cardId'],[i['cardId'] for i in d['items']])
+        _,_,d=review.build(str(self.root),'all');self.assertNotIn(todo['cardId'],[i['cardId'] for i in d['items']])
 
     def test_changed_clause_reopens_clarification_without_losing_answer(self):
         self.ingest();todo=self.cmd('prd','todo','add','demo','--section',self.sid('文案'),'--question','Confirm wording','--key','wording')
@@ -110,12 +117,12 @@ class PrdTests(unittest.TestCase):
         self.cmd('prd','split','demo','--file',p,'--apply',ok=1)
 
     def test_requirement_needs_knowledge_closeout_plan_before_approval(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);p=self.approval([r['id']])
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id']);p=self.approval([r['id']])
         result=self.cmd('review','apply',p,ok=1);self.assertEqual(1,result['invalid'])
         self.assertEqual('open',self.card(r['id']).fm['workStatus'])
 
     def test_no_change_plan_allows_completion_without_inventing_cards(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r])
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id'])
         plan=self.plan('close',{'deliveryEvidence':'Fixture acceptance checked','noChangeReason':'Existing knowledge already covers implementation','changes':[]})
         self.cmd('prd','reconcile',r['id'],'--file',plan,'--apply');self.cmd('prd','integrate',r['id'],'--by','tester')
         self.cmd('review','apply',self.approval([r['id']]))
@@ -124,7 +131,7 @@ class PrdTests(unittest.TestCase):
         self.assertEqual([],delivery.closure_blockers(str(self.root),self.card(r['id'])))
 
     def test_pending_knowledge_changes_block_integration(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r])
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id'])
         payload={'id':'kb/engineering/workflow/new-rule','type':'decision','title':'Actual delivered behavior','summary':'Verified fixture result','owner':'tester','refs':{'codeRefs':[]},'evidence':{'items':[{'kind':'doc','ref':'materials/delivery.md','status':'valid'}]},'body':'## 背景\nVerified delivery.\n## 备选方案\nReuse.\n## 取舍\nSimple.\n## 后续影响\nMaintain.\n'}
         plan=self.plan('close',{'deliveryEvidence':'Fixture checked','changes':[{'action':'create','outputs':[payload]}]})
         self.cmd('prd','reconcile',r['id'],'--file',plan,'--apply')
@@ -187,7 +194,7 @@ class PrdTests(unittest.TestCase):
         self.cmd('prd','map','demo','--file',p,ok=1)
 
     def test_reconcile_retry_is_idempotent(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r])
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id'])
         p=self.plan('close',{'deliveryEvidence':'Checked','noChangeReason':'Already documented','changes':[]})
         self.cmd('prd','reconcile',r['id'],'--file',p,'--apply')
         self.assertTrue(self.cmd('prd','reconcile',r['id'],'--file',p,'--apply')['reused'])
@@ -219,7 +226,7 @@ class PrdTests(unittest.TestCase):
         return {'id':'kb/engineering/workflow/'+slug,'type':'decision','title':'Verified '+slug,'summary':'Verified actual delivery','owner':'tester','refs':{'codeRefs':[]},'evidence':{'items':[{'kind':'doc','ref':'materials/accepted.md','status':'valid'}]},'body':'## 背景\nVerified.\n## 备选方案\nReuse.\n## 取舍\nSimple.\n## 后续影响\nMaintain.\n'}
 
     def test_merge_keeps_originals_until_replacements_approved(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);sources=[LEAF,'kb/platform/logging/structured-logs'];out=self.fact('merged-fact')
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id']);sources=[LEAF,'kb/platform/logging/structured-logs'];out=self.fact('merged-fact')
         p=self.plan('merge',{'deliveryEvidence':'Actual implementation checked','changes':[{'action':'merge','sources':sources,'outputs':[out]}]})
         self.cmd('prd','reconcile',r['id'],'--file',p,'--apply');self.assertNotEqual('archived',self.card(LEAF).status)
         self.cmd('prd','integrate',r['id'],'--by','tester',ok=1)
@@ -228,7 +235,7 @@ class PrdTests(unittest.TestCase):
         for cid in sources:self.assertEqual('archived',self.card(cid).status);self.assertEqual(out['id'],self.card(cid).fm['mergedInto'])
 
     def test_split_requires_all_approved_outputs_and_keeps_old_history(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);outs=[self.fact('first-part'),self.fact('second-part')]
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id']);outs=[self.fact('first-part'),self.fact('second-part')]
         p=self.plan('splitfacts',{'deliveryEvidence':'Actual implementation checked','changes':[{'action':'split','sources':[LEAF],'outputs':outs}]})
         self.cmd('prd','reconcile',r['id'],'--file',p,'--apply')
         self.cmd('review','apply',self.approval([outs[0]['id']]))
@@ -238,7 +245,7 @@ class PrdTests(unittest.TestCase):
         self.assertTrue(list((self.root/'delivery/history').rglob('*.md')))
 
     def test_revise_live_fact_keeps_old_version_until_review(self):
-        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);live='kb/platform/logging/structured-logs';old=self.card(live)
+        self.ingest();self.mapping();r=self.req('delivery');self.split([r]);self.develop(r['id']);live='kb/platform/logging/structured-logs';old=self.card(live)
         p=self.fact('unused');p.update(id=live,type='rule',title=old.fm['title'],refs=old.fm['refs'],body='## 结论\nUpdated actual rule.\n## 依据\nVerified code.\n## 反例\nInvalid request.\n## 怎么校验\nInspect source.\n')
         plan=self.plan('revise',{'deliveryEvidence':'Actual rule checked','changes':[{'action':'revise','outputs':[p]}]})
         self.cmd('prd','reconcile',r['id'],'--file',plan,'--apply');self.assertEqual(old.body,self.card(live).body)

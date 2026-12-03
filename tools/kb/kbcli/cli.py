@@ -241,8 +241,8 @@ def build_parser():
     rsub = p.add_subparsers(dest='review_cmd')
     pb = rsub.add_parser('build')
     pb.add_argument('--scope', default='draft', help='draft|stale|active|all|changed|revisions|card:<id>')
-    pb.add_argument('--purpose', choices=['knowledge', 'requirements', 'knowledge-review'],
-                    help='限定评审内容：knowledge=仅知识卡（不含需求）；requirements=仅需求卡（通过即关闭需求）；knowledge-review=正式/待复核知识')
+    pb.add_argument('--purpose', choices=['knowledge', 'requirements', 'requirements-pre', 'knowledge-review'],
+                    help='knowledge=知识草稿；requirements-pre=需求预评审（通过进入开发）；requirements=需求提测（通过关闭）；knowledge-review=正式/待复核知识')
     pb.add_argument('--index', action='store_true')
     pb.add_argument('--no-symbols', action='store_true')
     pb.add_argument('--repo-root'); pb.add_argument('--repo', action='append')
@@ -317,7 +317,7 @@ def build_parser():
     prd_cli.register(sub, _root)
 
     p = sub.add_parser('version')
-    p.set_defaults(func=lambda a: print('kb 0.5.5') or 0)
+    p.set_defaults(func=lambda a: print('kb 0.6.0') or 0)
     for parser in (sub.choices['lint'], sub.choices['index'], pb, sub.choices['view']):
         parser.add_argument('--project', help='显式选择 overlays/<project>')
         parser.add_argument('--legacy-patches', action='store_true', help='兼容旧字段 patch（不支持回写）')

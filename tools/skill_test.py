@@ -62,6 +62,16 @@ class SkillPackageTests(unittest.TestCase):
                 text = (self.skill / name).read_text()
                 self.assertNotIn(__import__('getpass').getuser(), text)
 
+    def test_installed_analysis_and_package_need_no_author_workspace(self):
+        self.init();source=self.base/'prd.md';source.write_text('# PRD\n\n## 提交\n允许提交。\n')
+        self.run_kb('prd','ingest','demo','--file',str(source),'--card-prefix','general/design/cache','--owner','tester')
+        data=json.loads(self.run_kb('prd','show','demo').stdout)
+        anchors=json.loads(self.run_kb('prd','anchors','demo').stdout)['items'];self.assertTrue(anchors)
+        plan=self.base/'analysis.json';plan.write_text(json.dumps({'version':data['version'],'retrieval':[{'query':'submit','scope':{'modules':['cache']},'outcome':'unknown'}],'findings':[{'id':'boundary','sections':[anchors[0]['section']],'anchors':[anchors[0]['id']],'text':'Confirm boundary','evidence':[{'kind':'prd','anchor':anchors[0]['id']}]}]}))
+        self.run_kb('prd','analyze','demo','--file',str(plan))
+        result=json.loads(self.run_kb('prd','package','demo').stdout)
+        self.assertTrue(Path(result['path']).is_file());self.run_kb('view')
+
     def test_init_is_empty_and_does_not_replace_existing_data(self):
         self.init()
         self.assertFalse(list(self.data.glob('packs/*/cards/**/*.md')))
@@ -125,6 +135,15 @@ class SkillPackageTests(unittest.TestCase):
         r['items'][0].update(action='approve',checks=dict.fromkeys(r['items'][0]['checks'],True))
         output=self.base/'review.json';output.write_text(json.dumps(r))
         self.run_kb('review','apply',str(output),'--dry-run');self.run_kb('review','apply',str(output))
+        self.assertEqual('open',json.loads(self.run_kb('search','Cache','--type','requirement','--work-status','open').stdout)['items'][0]['workStatus'])
+        plan=self.base/'delivery.json';plan.write_text(json.dumps({'deliveryEvidence':'Fixture implementation verified','noChangeReason':'Existing facts cover it','changes':[]}))
+        self.run_kb('prd','reconcile','general/design/cache/cache-request','--file',str(plan),'--apply')
+        self.run_kb('prd','integrate','general/design/cache/cache-request','--by','tester')
+        self.run_kb('review','build','--scope','all','--purpose','requirements','--no-symbols')
+        template=next(p.parent/'review.template.json' for p in self.data.glob('generated/review/*/data.json') if json.loads(p.read_text())['meta']['purpose']=='requirements')
+        r=json.loads(template.read_text());r['reviewers']=[{'erp':'tester'}]
+        for item in r['items']:item.update(action='approve',checks=dict.fromkeys(item['checks'],True))
+        output.write_text(json.dumps(r));self.run_kb('review','apply',str(output))
         found=json.loads(self.run_kb('search','Cache','--type','requirement','--work-status','closed').stdout)['items']
         self.assertEqual(1,len(found))
         self.run_kb('view');self.run_kb('lint','--index','--no-symbols')

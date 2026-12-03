@@ -29,6 +29,20 @@ init 不生成任何示例卡；既有配置/卡片不覆盖。默认包 general
 
 知识目录包含 core/schema、core/lint、packs、events；持续维护另保存 sources、revisions。它们随知识目录迁移，不用复制工具代码。已有兼容的知识目录可以直接 --root 使用，不需再 init。
 
+## 更新 Skill 与已有知识目录
+
+安装新版 Skill 后，对已有知识目录执行升级和定向检查：
+
+```bash
+python3 "$ENTRY" --root /path/to/kb upgrade
+python3 "$ENTRY" --root /path/to/kb lint --no-symbols
+python3 "$ENTRY" --root /path/to/kb index --no-symbols
+python3 "$ENTRY" --root /path/to/kb view
+```
+
+upgrade 只替换通用卡片 Schema，旧文件留在 generated/schema-upgrades；不会改卡片、事件、词表和本机仓库配置。自定义 Schema 先备份比对；init 仍不覆盖已有配置。
+
+旧需求不自动添加新阶段或强制补审；新增字段的使用由当前 Skill 流程决定。
 ## 常用命令
 
 ```bash
@@ -61,17 +75,15 @@ Skill 运行代码由原 CLI 和查看器在构建时复制，只有一个维护
 
 通用 Python 入口可用于支持本地 Skill 的其他 Agent。当前安装和验证面向 Codex；没有自动配置 Claude Code/JoyCode 或验证其客户端转换链路。
 
-## 聚合与升级
 
-新增 module / requirement 及需求进度筛选，详见 [聚合卡片](aggregation.md)。旧知识目录更新 Skill 后运行：
+## 按任务继续阅读
 
-```bash
-python3 "$ENTRY" --root /path/to/kb upgrade
-python3 "$ENTRY" --root /path/to/kb lint --no-symbols
-python3 "$ENTRY" --root /path/to/kb index --no-symbols
-python3 "$ENTRY" --root /path/to/kb view
-```
-
-upgrade 只替换通用卡片 Schema，旧文件留在 generated/schema-upgrades；不会改卡片、事件、词表和本机仓库配置。自定义 Schema 先备份比对；init 仍不覆盖已有配置。
-
-任务检索、独立修订、来源维护、需求收尾和实际使用反馈见 [持续使用与维护](workflows.md)。
+| 任务 | 参考 |
+| --- | --- |
+| 卡片沉淀与引用 | [沉淀与引用](authoring.md) |
+| 模块关系与需求阶段 | [聚合卡片](aggregation.md) |
+| PRD 取得、清洗、拆分及交付融合 | [PRD 生命周期](prd.md) |
+| 预分析线索、裁决、锚点及分析包 | [需求预分析](preanalysis.md) |
+| 人工评审与结果应用 | [维护与评审](maintenance.md) |
+| 持续修订、来源检查与反馈 | [持续使用与维护](workflows.md) |
+| 离线页面 | [可视化](visualization.md) |

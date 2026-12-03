@@ -40,9 +40,9 @@ python3 "$ENTRY" --root /path/to/kb search "缓存" --type requirement --work-st
 
 members 适用于任意卡片，返回聚合成员与反向引用；--recursive 仅沿 contains 展开，不因 involves 某模块而自动将整个模块都认定为需求范围。restricted 默认不返回，可按已有授权显式包含。view 展示类型、需求进度、成员展开和反向入口；成员保留独立状态。
 
-## 需求完成评审
+## 需求预评审与提测
 
-需求卡的 approve 是“完成评审”，不是需求立项或方案评审。先更新真实验收结果、完成总结及最终关联清单，再 review build；人工确认普通检查项以及 acceptance（验收结果）、membership（最终关联与子需求完成）。应用通过结果后同次写入：
+新需求先用 `review build --scope all --purpose requirements-pre` 预评审，确认目标、范围、验收及线索裁决；通过后 active/development/open，进入开发。开发完成后用 `--purpose requirements` 提测评审。旧无阶段字段的需求保持原完成语义。先更新真实验收结果、完成总结及最终关联清单，再准备提测；人工确认普通检查项以及 acceptance（验收结果）、membership（最终关联与子需求完成）。应用通过结果后同次写入：
 
 ```yaml
 status: active
@@ -50,7 +50,7 @@ workStatus: closed
 closedAt: YYYY-MM-DD
 ```
 
-contains 的子需求必须已经 closed；同一份人工结果中可以同时批准子需求和父需求，工具先处理子需求。dry-run 与实际应用使用相同顺序。成员知识卡不自动激活；参考卡处于 draft 或 stale 不直接阻止关闭，但评审人应确认其对验收的影响。
+提测时，contains 的子需求必须已经 closed；同一份人工结果中可以同时批准子需求和父需求，工具先处理子需求。dry-run 与实际应用使用相同顺序。成员知识卡不自动激活；参考卡处于 draft 或 stale 不直接阻止关闭，但评审人应确认其对验收的影响。
 
 需求评审记录直接关联卡的内容指纹；应用前关联内容变化则要求重新生成会话。关闭事件保留完成时的直接关联指纹，日后成员更新不自动重开需求，也不将旧完成结论解释为新版本验收。保存 Markdown 与事件即可迁移，无需额外数据库。
 

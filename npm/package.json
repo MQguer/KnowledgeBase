@@ -1,6 +1,6 @@
 {
   "name": "@gagerain/knowledge-base-skill",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "description": "Local knowledge cards, review workflows and offline visualization as an installable AI skill",
   "license": "MIT",
   "engines": {
@@ -31,7 +31,7 @@
     "type": "git",
     "url": "git+https://github.com/MQguer/KnowledgeBase.git"
   },
-  "homepage": "https://github.com/MQguer/KnowledgeBase#readme",
+  "homepage": "https://mqguer.github.io/KnowledgeBase/",
   "bugs": {
     "url": "https://github.com/MQguer/KnowledgeBase/issues"
   }

@@ -1,51 +1,63 @@
 # @gagerain/knowledge-base-skill
 
-本地知识卡片工具与 Codex Skill：沉淀、检索、校验、人工评审、离线可视化、备份迁移。没有业务样本、测试数据、设计稿或常驻服务。
+把确认过的知识保存为本地卡片，通过对话检索、整理和维护。支持需求文档分析、预评审、交付提测，以及无需服务的离线工作台；工具与业务知识分别保存。
 
-## 0.5.5
+## 安装
 
-离线工作台支持待办结果直接导出到知识库、复制应用提示词；统一章节层级、筛选对齐与摘要元信息样式，并收紧正文与竖线间距。评审填写、自动草稿、导出与原有知识流程保持可用。
-
-## 能力
-
-支持模块/需求聚合、独立知识修订、任务上下文、需求收尾、来源跟踪、相似检查及使用反馈。升级后对旧知识目录执行 `kb-skill --root ./knowledge upgrade`，然后重新 lint/index/view。
-
-新增 PRD 生命周期能力：版本清洗、长期修正、澄清待办、现状知识对照、需求分解及交付后的知识融合，离线页面可查看结果。日常使用见[人类指南](https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md)。
-
-## 快速安装
-
-需要 Node.js 18+、Python 3.9+（含 venv/pip）。
+需要 Node.js 18+、Python 3.9+（含 venv/pip）和 Codex。
 
 ```bash
 npx @gagerain/knowledge-base-skill install
 ```
 
-安装到 `~/.codex/skills/knowledge-base`，并在 Skill 自己的 `.venv` 安装 PyYAML/jsonschema。首次准备 Python 依赖需要软件源；日常使用离线可用。npm 包没有第三方 Node 依赖，也没有 postinstall 脚本；只有显式 install 命令才写入 Skill 目录和安装 Python 依赖。
+安装到 `~/.codex/skills/knowledge-base`，并准备 Skill 自己的 Python 环境。首次安装需要联网准备依赖；后续本地工具离线可用。npm 包没有第三方 Node 依赖或自动安装脚本，只有显式运行安装命令才写入 Skill 目录。
 
-已经通过 ZIP 安装过同名 Skill 时：
+如果当前会话尚未发现新 Skill，可重新打开会话，或请 Agent 读取安装目录中的 SKILL.md。
+
+## 更新已有安装
 
 ```bash
 npx @gagerain/knowledge-base-skill install --update
 ```
 
---update 保留已有虚拟环境，更新工具与说明；不要把业务知识放进 Skill 安装目录。其他同名目录不会被强行覆盖。
+适用于已有 npm 或 ZIP 安装，保留虚拟环境并更新工具与说明。不要把业务知识放进 Skill 安装目录；其他同名目录不会被强行覆盖。
 
-## 对话使用
+随后对 Agent 说：
 
-在 Codex 中使用 `$knowledge-base`：
+```text
+我更新了知识基座 Skill，请升级[知识目录]并刷新工作台。
+保留已有卡片、历史和未完成工作。
+```
 
-- “在当前项目的 .kb 初始化空知识库。”
-- “把刚才确认的结论沉淀为草稿，注明来源和适用范围。”
-- “查找与缓存有关的历史结论，并引用卡片。”
-- “打开知识库的可视化卡片页面。”
-- “为 draft 卡片生成评审页面。”
-- “备份知识库，保留评审历史。”
+升级知识目录会先备份旧格式，不强制已有需求补做预评审。更新内容见[更新记录](https://github.com/MQguer/KnowledgeBase/blob/main/CHANGELOG.md)。
 
-如果当前会话尚未列出新 Skill，可给 Agent 安装目录内的 SKILL.md 路径。详细操作在 Skill 自带 references/usage.md 中。
+## 开始使用
 
-## 命令行使用
+```text
+使用 $knowledge-base。
+知识目录：[填写你的知识目录]
+请检查这个知识库是否可以正常使用，并整理与[当前任务]有关的知识。
+```
 
-无需全局安装也可重复使用 npx：
+没有知识库时，把后两句换成“请在[指定目录]建立一个空知识库，用于沉淀[项目]的知识”。新库不附带业务样本。
+
+| 当前任务 | 可以直接对 Agent 说 |
+| --- | --- |
+| 查找与沉淀 | 查找已有结论并说明适用条件；把本次确认的经验整理为草稿。 |
+| 分析需求 | 清洗这份 PRD，对照知识与实现，整理检索范围和分析线索，拆分需求并准备预评审。 |
+| 进入开发与交付 | 预评审通过后进入开发；开发后更新有关知识，再准备需求提测。 |
+| 跟进需求变更 | 只重分析受影响条款，保留有效结论和历史裁决。 |
+| 分享需求分析 | 导出包含本次版本、证据、检索范围与裁决的分析包，供同事离线阅读。 |
+| 评审和待办 | 打开离线工作台，填写结论或答复，导出并复制提示词，再交给 Agent 应用。 |
+| 维护与迁移 | 核对来源、修订知识、记录使用反馈，或完整备份并恢复知识库。 |
+
+需求预评审通过表示需求成立，提测评审通过后关闭需求卡；不自动执行外部测试。页面填写、保存和导出后，还需要 Agent 应用结果，知识目录才会更新。
+
+详细流程见[人类使用指南](https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md)。
+
+## 可选：使用命令行
+
+无需全局安装，可以重复使用 npx：
 
 ```bash
 npx @gagerain/knowledge-base-skill --root ./knowledge init
@@ -53,38 +65,32 @@ npx @gagerain/knowledge-base-skill --root ./knowledge doctor
 npx @gagerain/knowledge-base-skill --root ./knowledge view --open
 ```
 
-常用时可装全局命令：
+常用时也可安装全局命令：
 
 ```bash
 npm install -g @gagerain/knowledge-base-skill
 kb-skill --root ./knowledge search "关键词" --full
-kb-skill --root ./knowledge lint --no-symbols
-kb-skill --root ./knowledge review build --scope draft --no-symbols
 kb-skill --root ./knowledge bundle --out ./knowledge-backup.zip
 ```
 
-知识目录与 npm/Skill 安装目录独立。init 不附带示例卡；默认搜索 active/stale，找草稿时加 --status all。可视化生成可双击打开的单文件 HTML，支持搜索、筛选、引用与历史查看。
+全局安装命令不会代替首次显式安装 Skill。知识目录独立保存；默认搜索正式或待复核知识，找草稿时使用 `--status all`。离线工作台生成可双击打开的 HTML，无需启动服务。
 
-评审页面默认未评审，人填写并导出 review.json 后应用；工具不会因为检查通过自动批准草稿。
+## 自定义安装与排查
 
-## 配置
+| 需要调整什么 | 方式 |
+| --- | --- |
+| Codex 的安装位置 | 设置 `CODEX_HOME`，Skill 位于其 skills/knowledge-base 下 |
+| 默认知识目录 | 设置 `KB_ROOT`，或每次指定 `--root` |
+| Python 可执行文件 | 设置 `KB_SKILL_PYTHON` |
+| Skill 的独立安装目录 | `install --target <目录>`，运行时使用 `--skill-dir <目录>` |
+| 先复制文件、稍后准备依赖 | `install --skip-setup`，之后运行 `kb-skill setup` |
 
-- `CODEX_HOME`：自定义 Codex 目录，Skill 放其 skills/knowledge-base 下。
-- `KB_ROOT`：默认知识目录，也可从项目 .kb 自动定位。
-- `KB_SKILL_PYTHON`：指定 Python 可执行文件路径。
-- `install --target <目录>`：自定义 Skill 安装目录；运行时用 `--skill-dir <目录>`。
-- `install --skip-setup`：只安装文件；之后可运行 `kb-skill setup` 准备依赖。
+Windows 同样通过 npx 或命令行使用，不要求 Bash。更换机器后重建 Python 环境，业务知识通过完整备份迁移。
 
-Windows 同样通过 npx/命令行使用，不要求 Bash。更换机器后重建 Python 环境，知识库通过 bundle 迁移。
-
-如果镜像 registry 尚未同步，可显式使用官方地址：
+镜像未同步新包时，可单次指定官方地址，无需更改全局配置：
 
 ```bash
 npx --registry=https://registry.npmjs.org @gagerain/knowledge-base-skill install
 ```
 
-本包以 [MIT 许可证](https://github.com/MQguer/KnowledgeBase/blob/main/LICENSE) 开源；安装包内附有许可证全文。
-
-模块/需求聚合卡支持 contains / involves。更新安装后对旧知识目录运行 `kb-skill --root ./knowledge upgrade`，再 lint/index/view；旧 Schema 自动备份。需求的人工完成评审通过后 closed，相关知识不会自动激活。
-
-持续维护命令：revise、context、closeout、health、similar、feedback、report。卡片、sources、revisions 与反馈事件均可通过 bundle 迁移。
+本包以 [MIT 许可证](https://github.com/MQguer/KnowledgeBase/blob/main/LICENSE) 开源，安装包内附有许可证全文；不包含维护者的业务卡片、设计稿或测试数据。

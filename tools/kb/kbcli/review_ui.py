@@ -4,6 +4,8 @@ from . import ui_tokens
 CSS=r'''
 
 main{min-width:0}button{color:var(--text)}input,select,textarea{max-width:100%}aside input,aside select{width:100%;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.finding-row{padding:12px 0;border-bottom:1px solid var(--line)}.finding-row:last-child{border-bottom:0}.finding-row p{margin:5px 0}.finding-controls{display:grid;grid-template-columns:minmax(160px,230px) minmax(0,1fr);align-items:start;gap:10px;margin-top:10px}.finding-controls textarea{width:100%;min-height:70px;padding:8px 10px;font-size:13px}.finding-row .hint{font-size:12px;color:var(--muted)}
+@media(max-width:700px){.finding-controls{grid-template-columns:minmax(0,1fr)}}
 details{border:1px solid var(--line);border-radius:8px;padding:10px;margin:12px 0}summary{cursor:pointer;color:var(--muted)}.reviewbox{border-left:3px solid var(--brand)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .export-state{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted);white-space:nowrap}
@@ -47,17 +49,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .segmented{border-color:var(--line)}.segmented .seg.ok.on{background:#052e22;color:#6ee7b7}.segmented .seg.warn.on{background:#451a03;color:#fcd34d}.segmented .seg.bad.on{background:#450a0a;color:#fca5a5}
 .requirement-hint{background:#451a03;border-left-color:#b45309}}
 
+body.embedded{min-height:0}
+body.embedded header{padding:6px 18px;position:static;box-shadow:none}
+body.embedded .review-heading h1{display:none}
+body.embedded .review-heading .stats{font-size:11px}
+body.embedded .layout{height:auto;min-height:0}
+body.embedded main{overflow:visible}
+body.embedded .list{overflow:visible;max-height:none}
+body.embedded aside{overflow:visible;padding:8px 18px}
 ''' + ui_tokens.SURFACE_CSS + r'''
-header{display:block;padding:8px 16px}
-.review-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px 14px;flex-wrap:wrap;margin-bottom:4px}
+header{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:8px 16px}
+.review-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px 12px;flex-wrap:wrap;flex:1 1 auto;margin:0}
 .review-heading h1{font-size:17px;margin:0}
 .review-heading .export-state{width:auto;max-width:100%;padding:0;border:0;border-radius:0;background:transparent;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 .review-heading .export-state::before{content:' ';display:inline-block;width:6px;height:6px;margin:0 7px 1px 0;border-radius:50%;background:currentColor;opacity:.7}
-.review-heading .stats{justify-content:flex-end;margin-left:auto}
-.review-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.review-heading .stats{justify-content:flex-start;margin-left:0}
+.review-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:0 1 auto;margin-left:auto}
 .review-toolbar .muted{white-space:nowrap;margin-right:0;font-size:13px}
-.review-toolbar input{width:160px;padding:6px 9px}
-.review-toolbar button{min-height:34px;padding:5px 9px;white-space:nowrap}
+.review-toolbar input{width:150px;padding:5px 8px}
+.review-toolbar button{min-height:32px;padding:5px 9px;white-space:nowrap}
 .review-toolbar button:not(.primary){border-color:transparent;background:transparent;color:var(--muted)}
 .review-toolbar button:not(.primary):hover{background:var(--chip);color:var(--text)}
 #review-notice:empty{display:none}
@@ -101,20 +111,20 @@ details{background:var(--panel)}
 @media(max-width:700px){header{position:static;padding:12px 14px}.review-heading{display:block}.review-heading .stats{display:flex;justify-content:flex-start;margin-top:6px}.review-heading .export-state{display:inline-block;margin-top:6px}.review-toolbar input{flex:1 1 160px;width:auto}.review-toolbar button{flex:1 1 auto}.layout{display:block}aside{display:block;border-right:0;padding:14px}aside input,aside select{width:100%}.list{max-height:min(34dvh,300px);overflow:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px 14px}.reviewbox{padding:15px}.purpose-notice,.export-result{padding:10px 14px}}
 /* Keep every filter aligned on one baseline while giving the card and body the width. */
 .layout{grid-template-columns:260px minmax(0,1fr);grid-template-rows:max-content minmax(0,1fr)}
-.layout>aside{grid-column:1/-1;display:flex;align-items:flex-end;gap:10px 20px;flex-wrap:wrap;overflow:visible;padding:12px 18px;border-right:0;border-bottom:1px solid var(--line)}
+.layout>aside{grid-column:1/-1;display:flex;align-items:flex-end;gap:8px 16px;flex-wrap:wrap;overflow:visible;padding:10px 18px;border-right:0;border-bottom:1px solid var(--line)}
 .layout>.list{grid-column:1;max-height:none}
 .layout>main{grid-column:2}
 aside .facet{display:flex;flex-direction:column;justify-content:flex-end;min-width:90px;margin:0!important}
-aside .facet h3{font-size:11px!important;font-weight:600;color:var(--muted);letter-spacing:.03em;line-height:18px;margin:0 0 6px!important;padding:0 12px}
-aside .chips{min-height:40px;align-items:center}
-aside .chip{display:inline-flex;align-items:center;justify-content:center;padding:0 11px;min-height:40px;background:transparent;border-color:transparent;border-radius:7px;font-size:13px}
+aside .facet h3{font-size:11px!important;font-weight:600;color:var(--muted);letter-spacing:.03em;line-height:14px;margin:0 0 4px!important;padding:0 12px}
+aside .chips{min-height:34px;align-items:center}
+aside .chip{display:inline-flex;align-items:center;justify-content:center;padding:0 11px;min-height:34px;background:transparent;border-color:transparent;border-radius:7px;font-size:13px}
 aside .chip:hover{background:var(--bg)}
 aside .chip.on{background:var(--chip);border-color:transparent;color:var(--brand)}
 aside .select-facet{width:160px}
 aside .search-facet{flex:1 1 220px;max-width:360px}
-aside .search-facet input{height:40px;width:100%;margin:0;padding:8px 11px}
+aside .search-facet input{height:34px;width:100%;margin:0;padding:6px 11px}
 aside .choice-select{width:100%}
-aside .select-facet .choice-select{height:40px}
+aside .select-facet .choice-select{height:34px}
 aside .select-facet .choice-trigger{min-height:0;height:100%;padding:0 11px}
 .field-row .choice-select{flex:1 1 260px;max-width:440px}
 .review-heading .stats{font-size:11px}
@@ -127,6 +137,7 @@ main details.review-section[open]>summary::after{transform:rotate(225deg)}
 .review-section-body{margin:4px 0 8px 12px;padding:6px 0 2px 12px;border-left:2px solid var(--line);min-width:0}
 .review-section-body:not(.plain) ul{padding-left:24px}
 .review-section-body.plain{margin:0;padding:9px 12px 2px;border-left:0}
+.review-section-body.empty{display:none}
 /* 子块用更轻的次级标题，避免和父级章节标题长得一样 */
 .review-section-body details.review-section{margin:4px 0 10px;padding:0;border:0;background:transparent}
 .review-section-body details.review-section>summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px 5px 17px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;font-size:14px;line-height:1.5;font-weight:600;color:var(--text)}
@@ -159,18 +170,47 @@ main details.review-section[open]>summary::after{transform:rotate(225deg)}
 @media(prefers-color-scheme:dark){.export-state.bad{background:#491e1e;color:#f5b5b5;border-color:#b54545}.segmented .seg:hover{background:var(--chip)}}
 ''' + ui_tokens.BADGE_CSS
 JS=ui_tokens.SELECT_JS + r'''
+function findingsReady(it,form){return (it.analysis?.findings||[]).every(f=>{const decision=form.findings?.[f.id]||f.decision;return !f.stale&&decision&&['accept','reject','defer'].includes(decision.verdict)&&!!decision.reason?.trim()&&!(f.blocking&&decision.verdict==='defer');});}
+function renderFindings(parent,it,form){
+  const rows=it.analysis?.findings||[];
+  const contents=el('div',{});
+  if(!rows.length)contents.appendChild(el('p',{class:'muted'},'暂无预分析线索。请结合需求正文确认目标、范围与验收标准；不要求为凑齐清单创建线索。'));
+  for(const f of rows){
+    const row=el('article',{class:'finding-row'},el('strong',{},f.id+' · '+f.text),el('p',{class:'hint'},(f.stale?'依据已变化，需重新分析':({verified:'已证实',pending:'待验证',excluded:'已排除'}[f.verification]||f.verification))+' · '+(f.blocking?'阻塞事项':'非阻塞事项')+(f.reason?' · '+f.reason:'')));
+    const previous=form.findings?.[f.id]||f.decision||{verdict:'',reason:''};
+    const choose=choicePicker([['','请选择裁决'],['accept','接受：纳入本需求'],['reject','驳回：说明排除原因'],['defer','待定：保留后续处理']],previous.verdict,value=>{form.findings??={};form.findings[f.id]={...(form.findings[f.id]||previous),verdict:value};markChanged();renderDetail();},'线索裁决 '+f.id);
+    const reason=el('textarea',{rows:'2','aria-label':'裁决理由 '+f.id,placeholder:'说明接受、驳回或待定的理由'});reason.value=previous.reason||'';
+    reason.addEventListener('input',()=>{form.findings??={};form.findings[f.id]={...(form.findings[f.id]||previous),reason:reason.value};markChanged();});
+    row.appendChild(el('div',{class:'finding-controls'},choose,reason));
+    const evidence=el('div',{},...(f.evidence||[]).map(e=>el('div',{class:'entry'},el('strong',{},e.kind==='code'?e.repo+' · '+e.path+':'+e.start+'–'+e.end:e.kind==='card'?'知识卡 · '+e.cardId:'需求原文 · '+(e.anchor||e.section)),el('pre',{class:'code'},e.text||''))));
+    const history=el('ul',{},...(f.history||[]).map(h=>el('li',{},(h.cardId===it.cardId?'本需求':h.cardId)+' · '+h.by+' · '+({accept:'接受',reject:'驳回',defer:'待定'}[h.verdict]||h.verdict)+' · '+h.reason)));
+    row.appendChild(reviewFold('来源与历次裁决',evidence,history));contents.appendChild(row);
+  }
+  parent.appendChild(reviewSection('需求预分析与人工裁决',contents));
+}
 function humanLabel(value){return ({rule:'规则',interface:'接口',flow:'流程',concept:'概念',pitfall:'问题经验',decision:'决策',module:'模块',requirement:'需求',draft:'草稿',active:'正式',stale:'待复核',open:'进行中',closed:'已完成'})[value]||value;}
 
+const EMBEDDED=!!(typeof DATA!=='undefined'&&DATA.embedded);
+if(EMBEDDED&&document.body)document.body.classList.add('embedded');
+function notifyParent(message){if(!EMBEDDED||!window.parent||window.parent===window)return;try{window.parent.postMessage(message,'*')}catch(e){}}
+function reportReviewHeight(){if(!EMBEDDED||!document.body)return;notifyParent({kind:'kb-review-height',height:Math.ceil(document.body.scrollHeight||0)})}
+const baseSelect=select;
+select=function(id){baseSelect(id);notifyParent({kind:'kb-review-select',cardId:id});reportReviewHeight();};
+if(EMBEDDED){
+  setTimeout(reportReviewHeight,0);
+  window.addEventListener('load',reportReviewHeight);
+  if(typeof ResizeObserver!=='undefined'&&document.body)new ResizeObserver(reportReviewHeight).observe(document.body);
+}
 function reviewAlert(message){const region=document.getElementById('review-notice');region.textContent=message;toast(message);}
 
-function itemFingerprint(it){return JSON.stringify([it.baseRevision,it.baseContentHash,it.sourceHash,it.memberHashes,it.deliveryHash,it.sourceState]);}
+function itemFingerprint(it){return JSON.stringify([it.baseRevision,it.baseContentHash,it.sourceHash,it.memberHashes,it.deliveryHash,it.sourceState,it.analysis?.hash,it.reviewPhase]);}
 function reviewDraft(){return {kind:'review-draft',schemaVersion:'1.0.0',sessionId:DATA.meta.sessionId,reviewer:document.getElementById('reviewer').value,items:DATA.items.map(it=>({cardId:it.cardId,fingerprint:itemFingerprint(it),...state.form[it.cardId]}))};}
 function restoreReviewDraft(data){
   if(data.kind!=='review-draft'||data.schemaVersion!=='1.0.0'||!Array.isArray(data.items))throw Error('请选择“保存填写”导出的评审文件');
   let restored=0,stale=0;
-  for(const row of data.items){const it=DATA.items.find(x=>x.cardId===row.cardId);if(!it||row.fingerprint!==itemFingerprint(it)){if(row.action)stale++;continue;}
+  for(const row of data.items){const it=DATA.items.find(x=>x.cardId===row.cardId);if(!it||row.fingerprint!==itemFingerprint(it)){if(row.action||Object.keys(row.findings||{}).length)stale++;continue;}
     if(row.action!==null&&!['approve','needsChange','reject'].includes(row.action))throw Error('不支持的评审结论');
-    state.form[row.cardId]={action:row.action,disposition:['retain','delete'].includes(row.disposition)?row.disposition:null,checks:Object.fromEntries(checksFor(it).map(k=>[k,row.checks?.[k]===true])),comment:typeof row.comment==='string'?row.comment:''};restored++;
+    state.form[row.cardId]={action:row.action,disposition:['retain','delete'].includes(row.disposition)?row.disposition:null,checks:Object.fromEntries(checksFor(it).map(k=>[k,row.checks?.[k]===true])),comment:typeof row.comment==='string'?row.comment:'',findings:row.findings||{}};restored++;
   }
   document.getElementById('reviewer').value=typeof data.reviewer==='string'?data.reviewer:'';
   markChanged();if(state.sel)renderDetail();toast('已恢复 '+restored+' 项填写'+(stale?'；'+stale+' 项来源已变化，请重新评审':''));
@@ -235,10 +275,10 @@ function restoreAutosave(){
   let restored=0,stale=0;
   for(const row of data.items){
     const it=DATA.items.find(x=>x.cardId===row.cardId);
-    if(!it||row.fingerprint!==itemFingerprint(it)){if(row.action)stale++;continue;}
+    if(!it||row.fingerprint!==itemFingerprint(it)){if(row.action||Object.keys(row.findings||{}).length)stale++;continue;}
     if(row.action!==null&&!['approve','needsChange','reject'].includes(row.action))continue;
     state.form[row.cardId]={action:row.action,disposition:['retain','delete'].includes(row.disposition)?row.disposition:null,
-      checks:Object.fromEntries(checksFor(it).map(k=>[k,row.checks?.[k]===true])),comment:typeof row.comment==='string'?row.comment:''};
+      checks:Object.fromEntries(checksFor(it).map(k=>[k,row.checks?.[k]===true])),comment:typeof row.comment==='string'?row.comment:'',findings:row.findings||{}};
     restored++;
   }
   if(typeof data.reviewer==='string'&&data.reviewer)document.getElementById('reviewer').value=data.reviewer;
@@ -251,7 +291,13 @@ function restoreAutosave(){
   }
 }
 
-function markChanged(){renderStats();renderList();sendDraft();if(typeof queueAutosave==='function')queueAutosave();}
+function markChanged(){renderStats();renderList();sendDraft();refreshReviewReadiness();if(typeof queueAutosave==='function')queueAutosave();}
+function refreshReviewReadiness(){
+  const it=DATA.items.find(x=>x.cardId===state.sel),button=document.getElementById('complete-review-item'),hint=document.getElementById('review-action-hint');if(!it||!button)return;
+  const form=state.form[it.cardId];
+  const can=form.action==='approve'?checksFor(it).every(k=>form.checks[k])&&findingsReady(it,form):!!form.action&&!!form.comment?.trim()&&['retain','delete'].includes(form.disposition);
+  button.disabled=!can;if(hint){hint.className='action-hint '+(can?'ok':'muted');hint.textContent=can?'本项已就绪':'请补齐结论、检查项、线索裁决或评审意见';}
+}
 
 if(window&&window.addEventListener){
   window.addEventListener('beforeunload',function(event){
@@ -322,13 +368,13 @@ function hideExportResult(){
   if(node)node.hidden=true;
   if(document.body&&document.body.classList)document.body.classList.remove('result-on');
 }
-function showExportResult(path,copied){
+function showExportResult(path,copied,downloaded=false){
   const node=document.getElementById('export-result');
   if(!node)return;
   try{node.innerHTML='';}catch(e){}
   node.hidden=false;
   if(document.body&&document.body.classList)document.body.classList.add('result-on');
-  node.appendChild(el('span',{},copied?'已写入知识库目录，提示语已复制：':'已写入，但提示语未能自动复制：'));
+  node.appendChild(el('span',{},(downloaded?'结果已下载':'已写入知识库目录')+(copied?'，提示语已复制：':'，请复制提示语：')));
   node.appendChild(el('code',{},path));
   node.appendChild(el('div',{class:'export-result-actions'},
     el('button',{type:'button',onclick:async()=>{const ok=await copyText(path);toast(ok?'已复制提示语':'复制失败，请手动选中路径');}},'复制提示语'),
@@ -340,8 +386,9 @@ function showPurposeNotice(){
   const meta=DATA.meta||{};
   const hasRequirement=(DATA.items||[]).some(it=>it.type==='requirement');
   let text='';
-  if(meta.purpose==='requirements'){text='本页只包含需求卡：点“通过”= 完成评审，需求会转为正式并关闭（workStatus=closed）。请在该需求开发与验收完成后再评审。';}
-  else if(hasRequirement){text='本页包含需求卡：需求卡点“通过”会关闭该需求。建议用 review build --scope draft --purpose requirements 单独评审需求卡。';}
+  if(meta.purpose==='requirements-pre'){text='需求预评审：确认目标、范围、验收与预分析线索；通过后进入开发，不关闭需求。';}
+  else if(meta.purpose==='requirements'){text='本页只包含需求卡：点“通过”= 完成评审，需求会关闭。请在该需求开发与验收完成后再评审。';}
+  else if(hasRequirement){text='本页包含需求卡：预评审通过后进入开发，提测通过后关闭。请按卡片提示确认当前阶段。';}
   if(!text){node.hidden=true;if(document.body&&document.body.classList)document.body.classList.remove('notice-on');return;}
   node.textContent=text;node.hidden=false;
   if(document.body&&document.body.classList)document.body.classList.add('notice-on');
@@ -352,10 +399,18 @@ function reviewExportObject(){  const erp=document.getElementById('reviewer').va
   const obj=collect();
   if(!obj.items.length){reviewAlert('请先明确填写至少一张卡的评审结论');return null;}
   const invalid=obj.items.some(i=>i.action==='approve'
-    ? !checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k])
+    ? !checksFor(DATA.items.find(it=>it.cardId===i.cardId)).every(k=>i.checks[k])||!findingsReady(DATA.items.find(it=>it.cardId===i.cardId),state.form[i.cardId])
     : !String(i.comment||'').trim()||!['retain','delete'].includes(i.disposition));
   if(invalid){reviewAlert('请补齐检查项、修改意见，以及保留/删除选项');return null;}
   return obj;
+}
+function reviewApplyPrompt(path){return (DATA.meta.purpose==='requirements-pre'?'请应用需求预评审结果：':DATA.meta.purpose==='requirements'?'请应用需求提测评审结果：':'请应用评审结果：')+path;}
+async function download(){
+  const obj=reviewExportObject();if(!obj)return;
+  const name='review-'+DATA.meta.sessionId+'.json',url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const prompt=reviewApplyPrompt('刚下载的 '+name),copied=await copyText(prompt);
+  showExportResult(prompt,copied,true);toast(copied?'结果已下载，提示语已复制':'结果已下载，可点击“复制提示语”');
 }
 
 async function submitExport(){
@@ -365,7 +420,7 @@ async function submitExport(){
   if(!('showDirectoryPicker' in window)){
     state.fsaUnsupported=true;updateExportState();
     reviewAlert('当前浏览器不支持直接写入目录（Safari/Firefox），已改为下载；用 Chrome/Edge 打开可一键写入知识库');
-    download();return;
+    await download();return;
   }
   let dir=null;
   try{dir=await ensureDirectory();}
@@ -373,7 +428,7 @@ async function submitExport(){
     if(e&&e.name==='AbortError'){reviewAlert('已取消导出，未写入文件');return;}
     state.fsaUnsupported=true;updateExportState();
     reviewAlert('目录授权失败，已改为下载：'+((e&&e.message)||e));
-    download();return;
+    await download();return;
   }
   const name='review-'+DATA.meta.sessionId+'.json';
   try{
@@ -383,13 +438,13 @@ async function submitExport(){
     await writable.close();
     state.dirty=state.changeVersion!==exportVersion;state.exportedName=name;state.exportedDir=(dir.name||'');
     state.exportedAt=new Date().toLocaleTimeString();
-    const hint=(DATA.meta.purpose==='requirements'?'请应用需求完成评审结果：':'请应用评审结果：')+((DATA.meta.exportHint&&dir.name&&DATA.meta.exportHint.split('/').pop()===dir.name)?DATA.meta.exportHint+'/':(dir.name?dir.name+'/':''))+name;
+    const hint=reviewApplyPrompt(((DATA.meta.exportHint&&dir.name&&DATA.meta.exportHint.split('/').pop()===dir.name)?DATA.meta.exportHint+'/':(dir.name?dir.name+'/':''))+name);
     const copied=await copyText(hint);
     showExportResult(hint,copied);
     toast(copied?'已写入 '+name+'，提示语已复制':'已写入 '+name+'（提示语未自动复制，可点上方“复制提示语”）');
     updateExportState();writeAutosave();
   }catch(e){
-    reviewAlert('写入失败：'+((e&&e.message)||e)+'，已改为下载');download();
+    reviewAlert('写入失败：'+((e&&e.message)||e)+'，已改为下载');await download();
   }
 }
 

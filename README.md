@@ -1,36 +1,44 @@
 # knowledge-base Skill
 
-将知识保存为有来源和适用范围的 Markdown 卡片，支持沉淀、检索、校验、人工评审、离线可视化和备份迁移。无需数据库或常驻服务，运行时离线可用。
+把确认过的经验、规则和实现知识保存为有来源的 Markdown 卡片，通过对话持续使用。支持需求分析与人工评审，离线工作台无需数据库或常驻服务。
 
-工具与知识数据分离。本仓库包含通用工具、Skill、模板和合成测试，不包含维护者的业务知识、设计稿、工作记录或运行环境。
+工具与知识分别保存。本仓库提供通用工具、Skill、模板和合成测试，不包含维护者的业务知识、设计稿、工作记录或运行环境。
 
-## 0.6 系列更新
+## 安装并开始使用
 
-离线工作台补齐待办导出与章节层级：待办结果可一键写入知识库、复制应用提示词；浏览与评审页统一筛选、摘要与子块样式，正文与竖线间距更紧凑。上一系列的评审导出、`--purpose`、`--latest` 与 lint 规则保持可用。[更新记录](CHANGELOG.md) · [人类使用指南](SKILL-USAGE.md)
-
-## 快速安装
-
-需要 Node.js 18+、Python 3.9+（含 venv/pip）。
+需要 Node.js 18+、Python 3.9+（含 venv/pip）和 Codex。
 
 ```bash
 npx @gagerain/knowledge-base-skill install
 ```
 
-安装后，在 Codex 中使用 `$knowledge-base`：
+然后在 Codex 中说：
 
-- “在当前项目的 .kb 初始化空知识库。”
-- “把刚才确认的结论保存为草稿，注明来源和适用范围。”
-- “查找缓存相关的已有结论，并引用原卡片。”
-- “打开知识库的可视化卡片页面。”
-- “为草稿生成评审页面。”
-- “建立模块卡，聚合子模块和已有知识。”
-- “整理需求关联，完成评审后关闭需求。”
-- “针对当前任务整理适用知识，修订已有结论并记录使用反馈。”
-- “清洗这份 PRD，先对照现状知识，再拆分可分配需求；交付后融合知识。”
+```text
+使用 $knowledge-base。
+知识目录：[填写你的知识目录]
+请检查这个知识库，并整理与[当前任务]有关的已有知识和待核实问题。
+```
 
-已有同名 Skill 使用 `install --update`。安装不会创建样例知识，也不会移动现有数据。详见 [Skill 使用说明](SKILL-USAGE.md) 和 [npm 使用说明](npm/README.md)。
+没有知识库时，可以请 Agent 在指定目录建立空库。更新已有安装使用 `install --update`，再请 Agent 升级知识目录并刷新工作台；原卡片和历史保留。
 
-## 命令行
+[安装与更新](npm/README.md) · [完整使用指南](SKILL-USAGE.md) · [一页式说明](https://mqguer.github.io/KnowledgeBase/) · [更新记录](CHANGELOG.md)
+
+## 按任务选择能力
+
+| 当前任务 | 知识基座提供什么 |
+| --- | --- |
+| 查找与沉淀知识 | 检索已有结论，记录范围与未命中；按来源和适用条件起草、评审知识卡 |
+| 组织模块 | 聚合子模块及相关知识，成员卡片各自维护 |
+| 分析需求 | 读取和清洗 PRD，保留长期修正与澄清，对照现有知识和实际实现，拆分可分配需求 |
+| 预评审与开发 | 逐条裁决分析线索，确认目标、范围与验收标准；预评审通过后需求进入开发 |
+| 变更与交付 | 按条款锚点只重分析受影响部分；交付后更新知识，融合完成并通过提测评审后关闭需求 |
+| 离线查看与分享 | 浏览卡片、评审、处理待办；导出并复制应用提示词，或生成供同事阅读的分析包 |
+| 持续维护与迁移 | 独立修订、来源复核、真实使用反馈，以及保留历史的完整备份 |
+
+页面填写与导出后，需交给 Agent 应用才会更新知识。正式需求只表示预评审通过，不代表功能已实现；需求提测也不自动执行外部测试。
+
+## 可选命令行入口
 
 ```bash
 npx @gagerain/knowledge-base-skill --root ./knowledge init
@@ -39,13 +47,7 @@ npx @gagerain/knowledge-base-skill --root ./knowledge view --open
 npx @gagerain/knowledge-base-skill --root ./knowledge search "关键词" --full
 ```
 
-可视化生成单个 HTML，双击即可离线搜索、筛选和查看卡片/历史。人工评审使用独立评审页面，人填写结论并导出 JSON 后再应用；检查通过不会自动激活草稿。
-
-卡片、词表和评审事件保存在自己的知识目录。普通检索不写入数据；备份迁移时保留事件，工具安装目录可以独立升级。
-
-模块卡与需求卡的关系、完成评审和重开操作见 [聚合卡片说明](skills/knowledge-base/references/aggregation.md)。更新 Skill 后，旧知识目录执行 `upgrade` 更新 Schema；卡片和事件保持原位。
-
-持续修订、任务上下文、需求收尾、来源检查、去重和反馈处理见 [持续使用说明](skills/knowledge-base/references/workflows.md)。
+详细安装配置见 [npm 说明](npm/README.md)。Agent 所需的参数、载荷和阶段约定由 [Skill 入口](skills/knowledge-base/SKILL.md) 按场景指向对应参考。
 
 ## 从源码使用
 
@@ -61,6 +63,9 @@ bash tools/install.sh
 `repos.example.yaml` 是通用仓库映射模板，复制到知识目录的 `repos.local.yaml` 后填写实际路径。符号和代码变更分析为启发式文件定位，不代表完整调用链或测试执行。
 
 ## 开发与分发
+
+构建、安装验证与发布流程见 [npm 分发维护说明](NPM-USAGE.md)。
+
 
 ```bash
 python3 tools/package_skill.py
@@ -81,6 +86,8 @@ Skill 与 npm 使用同一份工具源码，构建时通过白名单封装。默
 ## 验证
 
 ```bash
+.venv/bin/python tools/kb/preanalysis_test.py
+.venv/bin/python tools/kb/prd_test.py
 .venv/bin/python tools/kb/sustainability_test.py
 .venv/bin/python tools/kb/aggregate_test.py
 .venv/bin/python tools/kb/regression.py

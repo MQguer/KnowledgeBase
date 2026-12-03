@@ -38,9 +38,9 @@ main code{overflow-wrap:anywhere}
 .choice-trigger:hover{background:var(--chip)}
 .choice-trigger::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px 0}
 .choice-select.open .choice-trigger::after{transform:rotate(225deg);margin:4px 4px 0 0}
-.choice-options{position:absolute;z-index:31;top:calc(100% - 1px);left:-1px;right:-1px;max-height:260px;overflow:auto;padding:4px;border:1px solid var(--brand);border-top-color:var(--line);border-radius:0 0 10px 10px;background:var(--panel);box-shadow:var(--shadow)}
+.choice-options{position:fixed;z-index:100;max-height:260px;overflow:auto;overscroll-behavior:contain;padding:4px;border:1px solid var(--brand);border-top-color:var(--line);border-radius:0 0 10px 10px;background:var(--panel);box-shadow:var(--shadow)}
 .choice-select.open.up{border-radius:0 0 10px 10px}
-.choice-select.open.up .choice-options{top:auto;bottom:calc(100% - 1px);border-radius:10px 10px 0 0;border-top-color:var(--brand);border-bottom-color:var(--line)}
+.choice-select.open.up .choice-options{border-radius:10px 10px 0 0;border-top-color:var(--brand);border-bottom-color:var(--line)}
 .choice-options[hidden]{display:none}
 .choice-option{display:block;width:100%;min-height:36px;text-align:left;border:0!important;border-radius:7px;background:transparent;color:var(--text);padding:7px 9px}
 .choice-option:hover,.choice-option[aria-selected=true]{background:var(--chip);color:var(--brand)}
@@ -52,13 +52,25 @@ main code{overflow-wrap:anywhere}
 '''
 
 SELECT_JS = r'''
+let activeChoice=null;
+window.addEventListener('pointerdown',event=>{if(activeChoice&&!activeChoice.box.contains(event.target))activeChoice.close();});
+window.addEventListener('resize',()=>{if(activeChoice)activeChoice.close();});
+window.addEventListener('scroll',event=>{if(activeChoice&&!activeChoice.menu.contains(event.target))activeChoice.close();},true);
 function choicePicker(options, selected, onChange, label){
   const box=el('div',{class:'choice-select'});
   const trigger=el('button',{type:'button',class:'choice-trigger','aria-label':label,'aria-expanded':'false'});
   const menu=el('div',{class:'choice-options',role:'listbox','aria-label':label});menu.hidden=true;
-  function close(){menu.hidden=true;box.className='choice-select';trigger.setAttribute('aria-expanded','false');}
-  function open(){const rect=box.getBoundingClientRect(),height=Math.min(260,options.length*42+8);
-    menu.hidden=false;box.className='choice-select open'+(window.innerHeight-rect.bottom<height&&rect.top>height?' up':'');trigger.setAttribute('aria-expanded','true');}
+  function close(){menu.hidden=true;box.className='choice-select';trigger.setAttribute('aria-expanded','false');if(activeChoice?.box===box)activeChoice=null;}
+  function open(){
+    if(activeChoice&&activeChoice.box!==box)activeChoice.close();
+    const rect=box.getBoundingClientRect(),below=Math.max(0,window.innerHeight-rect.bottom-8),above=Math.max(0,rect.top-8);
+    const wanted=Math.min(260,options.length*42+8),up=below<wanted&&above>below;
+    menu.hidden=false;box.className='choice-select open'+(up?' up':'');
+    const height=Math.min(wanted,up?above:below);
+    menu.style.maxHeight=height+'px';menu.style.width=rect.width+'px';menu.style.left=rect.left+'px';
+    menu.style.top=(up?Math.max(8,rect.top-(menu.offsetHeight||height)+1):rect.bottom-1)+'px';
+    trigger.setAttribute('aria-expanded','true');activeChoice={box,menu,close};
+  }
   function update(value){selected=value;trigger.textContent=(options.find(row=>row[0]===value)||options[0]||['',''])[1];
     for(const option of menu.children)option.setAttribute('aria-selected',option.value===value?'true':'false');}
   for(const [value,text] of options){
@@ -70,6 +82,7 @@ function choicePicker(options, selected, onChange, label){
   trigger.addEventListener('keydown',event=>{
     if(event.key==='Escape'){close();return;}
     if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      if(!options.length)return;
       event.preventDefault();open();
       const index=options.findIndex(row=>row[0]===selected);
       const next=(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;
@@ -79,6 +92,7 @@ function choicePicker(options, selected, onChange, label){
   menu.addEventListener('keydown',event=>{
     if(event.key==='Escape'){close();trigger.focus();return;}
     if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      if(!menu.children.length)return;
       event.preventDefault();
       const index=Array.prototype.indexOf.call(menu.children,document.activeElement);
       menu.children[(index+(event.key==='ArrowDown'?1:-1)+menu.children.length)%menu.children.length].focus();

@@ -38,7 +38,7 @@ class WorkbenchTests(unittest.TestCase):
         _,data=self.build();sessions=data['reviewSessions']
         self.assertTrue(sessions)
         knowledge=next(s for s in sessions if s['key']=='draft')['data']['items']
-        requirements=next(s for s in sessions if s['key']=='requirements')['data']['items']
+        requirements=next(s for s in sessions if s['key']=='requirements-pre')['data']['items']
         self.assertNotIn(todo,[i['cardId'] for s in sessions for i in s['data']['items']])
         self.assertNotIn(r['id'],[i['cardId'] for i in knowledge]);self.assertIn(r['id'],[i['cardId'] for i in requirements])
         for s in sessions:self.assertTrue((Path(s['directory'])/'manifest.json').exists())
