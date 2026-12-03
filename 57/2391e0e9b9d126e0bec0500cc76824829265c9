@@ -1,0 +1,27 @@
+tools/card-viewer/build.py
+  s_5ed1053d7b9299::t_911b80574e9213 207,222
+tools/kb/workbench-ui-test.js
+  s_5ed1053d7b9299::t_b31f0e93f2da9b 96,99-115
+tools/kb/kbcli/review_ui.py
+  s_5ed1053d7b9299::t_5be986772c36ab 386
+tools/kb/kbcli/workbench.py
+  s_5ed1053d7b9299::t_4e2a0427d1f34e 129-137,197,222-285,298,302,305-312,323,325,329-331,362-363
+tools/kb/review-ui-test.js
+  s_5ed1053d7b9299::t_521753c0388363 138,152-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "572391e0e9b9d126e0bec0500cc76824829265c9",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
