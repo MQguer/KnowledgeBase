@@ -58,7 +58,12 @@ main{padding:28px clamp(20px,3vw,48px)}
 .detail-head h2{flex:1 1 340px;margin:0}
 .detail-review-action{flex:none;min-height:34px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--brand);font-size:13px;font-weight:600}
 .detail-review-action:hover{background:var(--chip);border-color:var(--brand)}
-main section.card-field>h3{margin:0 0 12px;padding:9px 12px;border-left:3px solid var(--brand);border-radius:6px;background:var(--chip);font-size:16px;line-height:1.4;font-weight:650;color:var(--text)}
+main details.card-field{margin:14px 0;padding:0;border:0;background:transparent}
+main details.card-field>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;margin:0;padding:9px 12px;border-left:3px solid var(--brand);border-radius:6px;background:var(--chip);font-size:16px;line-height:1.4;font-weight:650;color:var(--text)}
+main details.card-field>summary::-webkit-details-marker{display:none}
+main details.card-field>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+main details.card-field[open]>summary::after{transform:rotate(225deg)}
+main .card-field-body{padding:9px 12px 2px;min-width:0}
 .card-summary{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;margin:20px 0 12px;line-height:1.7}
 .card-summary strong{font-size:12px;color:var(--muted);font-weight:600;padding-top:2px}
 .card-summary span{font-size:14px;overflow-wrap:anywhere}
@@ -67,7 +72,7 @@ main section.card-field>h3{margin:0 0 12px;padding:9px 12px;border-left:3px soli
 .card-meta-item dt{font-size:12px;color:var(--muted)}
 .card-meta-item dd{margin:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:720px){.card-meta{grid-template-columns:minmax(0,1fr)}.card-summary{grid-template-columns:64px minmax(0,1fr)}.card-meta-item{grid-template-columns:90px minmax(0,1fr)}}
-.scene-intro{margin-bottom:24px}
+.scene-intro{margin-bottom:12px}
 .scene-intro p{margin:7px 0 0}
 .group-title{margin:0;padding:11px 16px;background:var(--bg);border-bottom:1px solid var(--line);letter-spacing:.02em}
 .card{padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -107,6 +112,31 @@ nav button{min-height:36px;padding:6px 11px;font-size:13px}
 .scene-browse>main{grid-column:2}
 .layout.scene-documents{grid-template-columns:200px minmax(0,1fr)}
 .scene-documents>main{grid-column:2}
+.layout.scene-todos{grid-template-columns:300px minmax(0,1fr);grid-template-rows:max-content minmax(0,1fr)}
+.scene-todos>aside{grid-column:1/-1;grid-row:1;display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap;max-height:none;overflow:visible;padding:10px 18px;border-right:0;border-bottom:1px solid var(--line)}
+.scene-todos>.list{grid-column:1;grid-row:2;max-height:none}
+.scene-todos>main{grid-column:2;grid-row:2;padding:20px clamp(18px,3vw,44px)}
+.scene-todos .todo-control{display:grid;gap:4px;min-width:0;color:var(--muted);font-size:11px;font-weight:600}
+.scene-todos .todo-control input{height:38px;margin:0;padding:7px 10px;color:var(--text);font-size:13px}
+.scene-todos .todo-actor{width:190px}.scene-todos .todo-status{width:170px}.scene-todos .todo-search{flex:1 1 220px;max-width:360px}
+.scene-todos .todo-control .choice-select{min-width:0;width:100%}.scene-todos .todo-control .choice-trigger{min-height:38px;padding:7px 10px;font-size:13px}
+.scene-todos .todo-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 1px auto}
+.scene-todos .todo-actions button{min-height:36px;padding:6px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);font-size:13px;white-space:nowrap}
+.scene-todos .todo-actions button:hover{background:var(--chip);color:var(--text)}
+.scene-todos .todo-actions .primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.scene-todos>.list .card{display:block;width:100%;min-height:0;padding:13px 15px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);text-align:left}
+.scene-todos>.list .card:hover{background:var(--chip)}
+.scene-todos>.list .card.sel{background:var(--chip);box-shadow:inset 3px 0 var(--brand)}
+.scene-todos>.list .card .t{font-size:14px;line-height:1.45}
+.scene-todos>.list .todo-list-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:11px;color:var(--muted)}
+.scene-todos>.list .todo-list-meta .hint{overflow-wrap:anywhere}
+.todo-detail-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 16px;font-size:12px;color:var(--muted)}
+.todo-detail-meta .todo-doc-open{padding:3px 7px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--brand);font-size:11px}
+.todo-detail-meta .todo-doc-open:hover{background:var(--chip)}
+.scene-todos .toolbar button{padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);font-size:12px}
+.scene-todos .toolbar button:hover{background:var(--chip);color:var(--text)}
+.todo-empty{padding:24px 0;text-align:left}
+.scene-todos #q,header.scene-todos #q{display:none!important}
 .layout.scene-maintenance{grid-template-columns:minmax(0,1fr)}
 .scene-maintenance>aside{display:none}
 .scene-maintenance>main{grid-column:1}
@@ -121,14 +151,29 @@ nav button{min-height:36px;padding:6px 11px;font-size:13px}
 .scene-review .scene-intro h2{font-size:17px}
 .scene-review .scene-intro p{font-size:12px;margin:0}
 .scene-review main>.hint{margin:6px 0 10px}
+.scene-review>main{padding-top:8px}
 .scene-review .review-help{margin:0 0 8px;padding:0;border:0;background:transparent}
 .scene-review .review-help summary{width:max-content;max-width:100%;font-size:12px;color:var(--muted);padding:3px 0}
 .scene-review .review-help[open]{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .scene-review .review-help p{margin:6px 0;font-size:12px;color:var(--muted)}
-#review-frame{box-shadow:none;border-radius:9px;height:max(760px,calc(100dvh - 190px))}
+#review-frame{box-shadow:none;border-radius:9px;height:max(760px,calc(100dvh - 148px))}
+.rework-card{margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.rework-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rework-head h3{margin:0;font-size:16px;line-height:1.45}
+.rework-head .hint{margin-top:5px;overflow-wrap:anywhere}
+.rework-open{flex:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--brand);font-size:12px}
+.rework-open:hover{background:var(--chip)}
+.rework-card .card-field{margin:12px 0 0}
+.rework-card .card-field>summary{font-size:14px}
+.rework-prompt{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.rework-prompt span{flex:1 1 340px;min-width:0;overflow-wrap:anywhere}
+.rework-prompt button{flex:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--chip);color:var(--brand);font-size:12px}
+.rework-prompt button:hover{border-color:var(--brand)}
 @media(max-width:1100px){.layout.scene-browse{grid-template-columns:250px minmax(0,1fr)}.scene-browse>.list{grid-column:1;max-height:none}.scene-browse>main,.scene-review>main{grid-column:auto}.scene-review>aside{grid-row:auto}.scene-review>main,.scene-maintenance>main{grid-column:1}.scene-documents>main{grid-column:2}}
 @media(max-width:700px){header{padding:10px 12px}header h1{width:auto;font-size:16px}nav{order:4;width:100%;flex-wrap:wrap}nav button{padding:6px 9px}.stats-panel{order:2;margin-left:auto}.stats-panel[open]{order:5}#filters-toggle{order:3}#q{order:6}.scene-browse.filters-open>aside{display:flex;max-height:none}.scene-browse>.list{max-height:min(36dvh,320px)}.scene-review>aside{padding:5px 12px}.scene-review>aside h3{width:100%;margin:4px 0 0}.scene-tab{padding:8px 10px}.scene-review>main{padding:12px}#review-frame{height:max(760px,85dvh)}}
+@media(max-width:700px){.scene-todos>aside{padding:10px 12px}.scene-todos .todo-actor,.scene-todos .todo-status{flex:1 1 150px;width:auto}.scene-todos .todo-search{flex:1 1 100%;max-width:none}.scene-todos .todo-actions{margin-left:0}.scene-todos>.list{max-height:min(36dvh,320px);overflow:auto}.scene-todos>main{padding:18px 14px}}
 @media(prefers-color-scheme:dark){nav button[aria-current=page]{box-shadow:none}}
+@media(prefers-color-scheme:dark){.scene-todos .todo-actions .primary{color:#171c2d}}
 ''' + ui_tokens.BADGE_CSS
 
 JS=ui_tokens.SELECT_JS + r'''
@@ -142,12 +187,12 @@ Object.assign(state,{scene:'browse',queries:{},todoFilter:'open',todoForm:{},act
 for(const c of DATA.cards.filter(c=>c.type==='todo'))state.todoForm[c.id]={action:null,answer:''};
 function layout(wide){document.getElementById('layout').className='layout scene-'+state.scene+(state.filtersOpen?' filters-open':'');document.getElementById('app-header').className='scene-'+state.scene;document.getElementById('list').style.display=wide?'none':'';document.getElementById('filters-toggle').style.display=state.scene==='browse'?'':'none';}
 function announce(text){document.getElementById('notice').textContent=text;}
-function intro(title,text){return el('div',{class:'scene-intro'},el('h2',{},title),el('p',{},text));}
+function intro(title,text){return el('div',{class:'scene-intro'},el('h2',{title:text},title));}
 function setScene(scene,render=true){
   if(state.scene==='todos')state.actor=document.getElementById('todo-actor').value||state.actor;
   state.queries[state.scene]=state.q;state.scene=scene;state.q=state.queries[scene]||'';document.getElementById('q').value=state.q;
   for(const name of ['browse','review','todos','documents','maintenance'])document.getElementById('nav-'+name).setAttribute('aria-current',scene===name?'page':'false');
-  layout(!['browse','todos'].includes(scene));document.getElementById('q').style.display=['review','maintenance'].includes(scene)?'none':'';document.getElementById('q').setAttribute('placeholder',scene==='todos'?'搜索待办问题':scene==='documents'?'搜索需求文档':'搜索知识标题、摘要或正文');announce('');
+  layout(!['browse','todos'].includes(scene));document.getElementById('q').style.display=['review','maintenance','todos'].includes(scene)?'none':'';document.getElementById('q').setAttribute('placeholder',scene==='documents'?'搜索需求文档':'搜索知识标题、摘要或正文');announce('');
   if(!render)return;
   location.hash='#/'+scene;
   if(scene==='review')openReviews(state.reviewKey);
@@ -181,22 +226,22 @@ function renderTodoTools(){
   const f=document.getElementById('filters');f.innerHTML='';
   const actor=el('input',{id:'todo-actor',placeholder:'填写你的姓名或账号',value:state.actor});actor.value=state.actor;actor.addEventListener('input',()=>state.actor=actor.value);
   const status=choicePicker([['open','待处理'],['resolved','已解决'],['cancelled','已取消'],['all','全部待办']],state.todoFilter,value=>{state.todoFilter=value;renderTodoList();},'待办状态');
-  append(f,el('h3',{},'待办处理'),el('label',{class:'field'},'处理人',actor),el('div',{class:'field'},'处理状态',status),el('p',{class:'hint'},'在页面填写用户确认的答复，再导出交给 Agent 保存。仅查看不会改变待办。'));
-  f.appendChild(el('div',{class:'stack'},el('button',{class:'primary',onclick:()=>{const data=collectTodos();if(!data.actor||!data.items.length||data.items.some(i=>!i.answer))return alert('请填写处理人，明确选择结论并补充答复或取消原因。');downloadObject(data,'todo-decisions.json');announce('已导出。将文件交给 Agent，要求应用待办处理结果；刷新页面后可查看保存状态。');}},'导出处理结果'),el('button',{onclick:()=>downloadObject(todoDraft(),'todo-draft.json')},'保存填写'),el('button',{onclick:()=>importObject(restoreTodoDraft)},'继续填写')));
+  const search=el('input',{type:'search',placeholder:'搜索待办问题',value:state.q,'aria-label':'搜索待办问题'});search.value=state.q;search.addEventListener('input',()=>{state.q=search.value;renderTodoList();});
+  append(f,el('label',{class:'todo-control todo-actor'},'处理人',actor),el('div',{class:'todo-control todo-status'},'处理状态',status),el('label',{class:'todo-control todo-search'},'搜索',search));
+  f.appendChild(el('div',{class:'todo-actions'},el('button',{class:'primary',type:'button',onclick:()=>{const data=collectTodos();if(!data.actor||!data.items.length||data.items.some(i=>!i.answer))return alert('请填写处理人，明确选择结论并补充答复或取消原因。');downloadObject(data,'todo-decisions.json');announce('已导出。将文件交给 Agent，要求应用待办处理结果；刷新页面后可查看保存状态。');}},'导出处理结果'),el('button',{type:'button',onclick:()=>downloadObject(todoDraft(),'todo-draft.json')},'保存填写'),el('button',{type:'button',onclick:()=>importObject(restoreTodoDraft)},'继续填写')));
 }
 function renderTodoList(){
   const list=document.getElementById('list');list.innerHTML='';const todos=DATA.cards.filter(c=>c.type==='todo'&&(state.todoFilter==='all'||c.todoStatus===state.todoFilter)&&(!state.q||(c.question+' '+c.title+' '+c.summary).toLowerCase().includes(state.q.toLowerCase())));
   list.appendChild(el('div',{class:'group-title'},'待办 '+todos.length+' 项'));
-  for(const c of todos)list.appendChild(el('button',{class:'card'+(state.sel===c.id?' sel':''),style:'display:block;width:100%;text-align:left',onclick:()=>select(c.id)},el('div',{class:'t'},c.question||c.title),el('div',{},badge(c.todoStatus),state.todoForm[c.id]?.action?badge('已填写，待导出'):null),el('div',{class:'hint'},c.prdRef?.document||'')));
+  for(const c of todos)list.appendChild(el('button',{class:'card'+(state.sel===c.id?' sel':''),type:'button',onclick:()=>select(c.id)},el('div',{class:'t'},c.question||c.title),el('div',{class:'todo-list-meta'},badge(c.todoStatus),state.todoForm[c.id]?.action?badge('已填写，待导出'):null,el('span',{class:'hint'},c.prdRef?.document||''))));
   if(!todos.length)list.appendChild(el('div',{class:'empty'},state.todoFilter==='open'?'当前没有待处理事项。可切换状态查看处理记录。':'没有匹配的待办。'));
 }
-function renderTodos(){renderTodoTools();renderTodoList();const c=DATA.cards.find(c=>c.id===state.sel&&c.type==='todo');if(c)renderTodoDetail(c);else{const d=document.getElementById('detail');d.innerHTML='';append(d,intro('待办处理','逐项阅读问题及来源，记录用户确认的答复。解决待办表示问题已澄清，不等于知识评审通过。'),el('p',{},'从左侧选择一项。可以保存填写文件，稍后继续；导出处理结果后交给 Agent 应用。'));}}
+function renderTodos(){renderTodoTools();renderTodoList();const c=DATA.cards.find(c=>c.id===state.sel&&c.type==='todo');if(c)renderTodoDetail(c);else{const d=document.getElementById('detail');d.innerHTML='';d.appendChild(el('div',{class:'empty todo-empty'},'从左侧选择一项待办，阅读问题后填写处理结论。'));}}
 function renderTodoDetail(c){
   const d=document.getElementById('detail');d.innerHTML='';const form=state.todoForm[c.id];
-  append(d,intro(c.question||c.title,'待办状态：'+label(c.todoStatus)+' · 来源需求：'+(c.prdRef?.document||'—')),section('待澄清问题',el('div',{html:c.bodyHtml})));
+  append(d,intro(c.question||c.title,'待澄清问题'),el('div',{class:'todo-detail-meta'},badge(c.todoStatus),el('span',{},'来源需求：'+(c.prdRef?.document||'—')),c.prdRef?el('button',{class:'todo-doc-open',type:'button',onclick:()=>renderDocuments(c.prdRef.document)},'查看完整需求文档'):null),section('问题详情',el('div',{html:c.bodyHtml})));
   const context=c.todoContext||[];
   if(context.length)d.appendChild(section('关联原文与影响范围',el('div',{},...context.map(s=>el('details',{},el('summary',{},s.title),el('pre',{},s.text))))));
-  if(c.prdRef)d.appendChild(el('button',{onclick:()=>renderDocuments(c.prdRef.document)},'查看完整需求文档'));
   if(c.answerHistory?.length)d.appendChild(section('历史处理记录',el('ul',{},...c.answerHistory.map(a=>el('li',{},a.by+' · '+label(a.status)+' · '+a.answer)))));
   if(c.todoStatus!=='open'){d.appendChild(el('div',{class:'callout'},'此项已处理。页面为快照；若来源更新或需重新确认，请让 Agent 更新后重新生成。'));return;}
   if(!c.todoBaseline){d.appendChild(el('p',{},'此待办无法确定来源，请让 Agent 核对后再处理。'));return;}
@@ -213,9 +258,6 @@ function openReviews(key,cardId=null){
   if(state.reviewKey==='rework'){renderRework(d);return;}
   const session=(DATA.reviewSessions||[]).find(x=>x.key===state.reviewKey);
   const title={draft:'知识草稿',revisions:'修订评审',stale:'知识复核',requirements:'需求完成'}[state.reviewKey]||'知识评审';
-  d.appendChild(el('details',{class:'review-help'},el('summary',{},title+' · 评审说明'),
-    el('p',{},'阅读资料、填写结论后导出评审结果，交给 Agent 应用。系统检查供参考，不代替人工判断。'),
-    el('p',{},state.reviewKey==='stale'?'正式或待复核知识按需复审；无需逐张填写。':'评审表单使用本次生成的正式会话。工作台重新生成后，请在新会话中评审。')));
   if(state.reviewKey==='requirements')d.appendChild(el('div',{class:'callout'},'注意：这里评审的是「需求完成」——点“通过”会把需求置为正式并关闭（workStatus=closed），请在该需求开发与验收完成后再评审；开发中的需求请留在草稿。'));
   if(!session){d.appendChild(el('div',{class:'empty'},'此场景目前没有待评审内容。内容更新后请让 Agent 刷新工作台。'));return;}
   const frame=el('iframe',{id:'review-frame',title:title+'评审表单',sandbox:'allow-scripts allow-same-origin allow-downloads'});
@@ -225,8 +267,19 @@ function renderRework(d){
   d.appendChild(intro('保留卡片的修订与复审','查看用户意见及处理进度。让 Agent 结合实际依据批量复核、修订或重建，再生成新一轮人工评审。'));
   const rows=DATA.reworkQueue||[];
   if(!rows.length)d.appendChild(el('p',{class:'empty'},'没有保留待处理的评审问题。'));
-  for(const row of rows)d.appendChild(section(row.title,el('div',{},el('a',{onclick:()=>select(row.cardId)},'查看卡片'),el('p',{},row.status==='pending'?'待按意见重建':'已重建，等待再次审核'),el('ul',{},...row.feedback.map(f=>el('li',{},f.by+' · '+(f.comment||'通过')))),row.response?el('p',{},'处理说明：'+row.response):null)));
-  d.appendChild(el('div',{class:'callout'},'可以直接对 Agent 说：“按用户意见批量复核并重建保留的卡片，准备再次审核，保留历史意见。”'));
+  for(const row of rows)d.appendChild(el('article',{class:'rework-card'},
+    el('div',{class:'rework-head'},el('div',{},el('h3',{},row.title),el('div',{class:'hint'},row.cardId+' · '+(row.status==='pending'?'待按意见重建':'已重建，等待再次审核'))),el('button',{class:'rework-open',type:'button',onclick:()=>select(row.cardId)},'查看卡片')),
+    section('评审意见 · '+row.feedback.length,el('ul',{},...row.feedback.map(f=>el('li',{},f.by+' · '+(f.comment||'通过'))))),
+    row.response?section('本轮处理说明',el('p',{},row.response)):null));
+  const prompt='按用户意见批量复核并重建保留的卡片，准备再次审核，保留历史意见。';
+  d.appendChild(el('div',{class:'rework-prompt'},el('span',{},'交给 Agent：'+prompt),el('button',{type:'button',onclick:event=>copyPrompt(prompt,event.currentTarget)},'复制提示词')));
+}
+async function copyPrompt(text,button){
+  let copied=false;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch(e){}
+  if(!copied){const area=el('textarea',{});area.value=text;area.style.position='fixed';area.style.left='-9999px';document.body.appendChild(area);area.select();copied=document.execCommand('copy');document.body.removeChild(area);}
+  button.textContent=copied?'已复制':'请手动复制上方文字';
+  setTimeout(()=>button.textContent='复制提示词',2500);
 }
 function receiveReviewDraft(event){
   const frame=document.getElementById('review-frame');const data=event.data;

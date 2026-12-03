@@ -51,6 +51,7 @@ class SkillPackageTests(unittest.TestCase):
     def test_distribution_is_minimal_and_self_contained(self):
         names = [str(p.relative_to(self.skill)) for p in self.skill.rglob('*') if p.is_file()]
         self.assertIn('SKILL.md', names)
+        self.assertIn('LICENSE', names)
         self.assertIn('scripts/runtime/tools/card-viewer/build.py', names)
         self.assertIn('scripts/runtime/tools/kb/kbcli/review.py', names)
         for name in names:

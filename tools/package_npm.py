@@ -20,6 +20,7 @@ def build(output):
     for name in ('package.json', 'README.md', 'bin/kb-skill.cjs'):
         destination = target / name; destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / 'npm' / name, destination)
+    shutil.copy2(ROOT / 'LICENSE', target / 'LICENSE')
     with tempfile.TemporaryDirectory(prefix='kb-npm-skill-') as tmp:
         skill, _ = build_skill(tmp)
         shutil.copytree(skill, target / 'skill')

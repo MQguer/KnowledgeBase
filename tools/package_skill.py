@@ -19,6 +19,7 @@ def build(output):
     for name in ('SKILL.md', 'agents/openai.yaml', 'scripts/kb.py', 'assets/templates/card.md'):
         dest = target / name; dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / name, dest)
+    shutil.copy2(ROOT / 'LICENSE', target / 'LICENSE')
     for path in sorted((source / 'references').glob('*.md')):
         dest = target / 'references' / path.name; dest.parent.mkdir(exist_ok=True)
         shutil.copy2(path, dest)

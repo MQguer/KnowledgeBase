@@ -2,9 +2,9 @@
 
 本地知识卡片工具与 Codex Skill：沉淀、检索、校验、人工评审、离线可视化、备份迁移。没有业务样本、测试数据、设计稿或常驻服务。
 
-## 0.5.2
+## 0.5.3
 
-离线工作台和评审页扩大了卡片工作区，统一卡片信息、筛选、章节标题及表单样式；未定位来源可展开查看。评审状态提示更清晰。原有填写、自动草稿与导出流程保持可用。
+离线工作台和评审页统一卡片信息、筛选、章节标题及表单样式；待办页改为紧凑工具栏和双栏工作区。卡片字段可展开或收起，评审状态提示更清晰。原有填写、自动草稿与导出流程保持可用。
 
 ## 能力
 
@@ -83,7 +83,7 @@ Windows 同样通过 npx/命令行使用，不要求 Bash。更换机器后重�
 npx --registry=https://registry.npmjs.org @gagerain/knowledge-base-skill install
 ```
 
-本包当前未附加开源许可证（UNLICENSED）。
+本包以 [MIT 许可证](https://github.com/MQguer/KnowledgeBase/blob/main/LICENSE) 开源；安装包内附有许可证全文。
 
 模块/需求聚合卡支持 contains / involves。更新安装后对旧知识目录运行 `kb-skill --root ./knowledge upgrade`，再 lint/index/view；旧 Schema 自动备份。需求的人工完成评审通过后 closed，相关知识不会自动激活。
 

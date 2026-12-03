@@ -48,16 +48,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .requirement-hint{background:#451a03;border-left-color:#b45309}}
 
 ''' + ui_tokens.SURFACE_CSS + r'''
-header{display:block;padding:14px 20px}
-.review-heading{display:flex;align-items:center;justify-content:flex-start;gap:8px 16px;flex-wrap:wrap;margin-bottom:10px}
-.review-heading h1{font-size:18px;margin:0}
+header{display:block;padding:8px 16px}
+.review-heading{display:flex;align-items:center;justify-content:flex-start;gap:6px 14px;flex-wrap:wrap;margin-bottom:4px}
+.review-heading h1{font-size:17px;margin:0}
 .review-heading .export-state{width:auto;max-width:100%;padding:0;border:0;border-radius:0;background:transparent;white-space:normal;overflow-wrap:anywhere;font-size:12px}
 .review-heading .export-state::before{content:' ';display:inline-block;width:6px;height:6px;margin:0 7px 1px 0;border-radius:50%;background:currentColor;opacity:.7}
 .review-heading .stats{justify-content:flex-end;margin-left:auto}
-.review-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.review-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .review-toolbar .muted{white-space:nowrap;margin-right:0;font-size:13px}
-.review-toolbar input{width:170px;padding:8px 10px}
-.review-toolbar button{padding:7px 11px;white-space:nowrap}
+.review-toolbar input{width:160px;padding:6px 9px}
+.review-toolbar button{min-height:34px;padding:5px 9px;white-space:nowrap}
+.review-toolbar button:not(.primary){border-color:transparent;background:transparent;color:var(--muted)}
+.review-toolbar button:not(.primary):hover{background:var(--chip);color:var(--text)}
 #review-notice:empty{display:none}
 #review-notice:not(:empty){padding:8px 0 0;font-size:12px}
 .layout{grid-template-columns:210px 280px minmax(0,1fr)}
@@ -87,8 +89,13 @@ main>div[style*="display:grid"]{grid-template-columns:repeat(auto-fit,minmax(min
 .actions button{padding:8px 12px}
 details{background:var(--panel)}
 .purpose-notice{position:static;flex:none;padding:10px 20px}
-.export-result{flex:none;padding:10px 20px;overflow-wrap:anywhere}
-.export-result button{margin-left:0}
+.export-result{flex:none;gap:6px 10px;padding:7px 16px;overflow-wrap:anywhere;color:var(--text);background:var(--panel);border-bottom:1px solid var(--line)}
+.export-result>span:first-child{color:var(--ok);font-weight:600}
+.export-result code{color:var(--muted);font-size:11px}
+.export-result-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.export-result-actions button{min-height:30px;margin-left:0;padding:4px 8px;border-color:transparent;background:transparent;color:var(--brand);font-size:12px}
+.export-result-actions button:hover{background:var(--chip)}
+.export-result-actions .dismiss{width:30px;padding:0;color:var(--muted);font-size:20px;line-height:1}
 #toast{z-index:20;max-width:min(420px,calc(100vw - 24px));right:12px;bottom:12px;box-shadow:var(--shadow)}
 @media(max-width:1000px){.layout{grid-template-columns:200px minmax(0,1fr)}aside{grid-column:1/-1;display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-bottom:1px solid var(--line)}aside .facet{margin:0}aside input,aside select{width:auto;min-width:150px}.list{max-height:none}main{padding:20px}}
 @media(max-width:700px){header{position:static;padding:12px 14px}.review-heading{display:block}.review-heading .stats{display:flex;justify-content:flex-start;margin-top:6px}.review-heading .export-state{display:inline-block;margin-top:6px}.review-toolbar input{flex:1 1 160px;width:auto}.review-toolbar button{flex:1 1 auto}.layout{display:block}aside{display:block;border-right:0;padding:14px}aside input,aside select{width:100%}.list{max-height:min(34dvh,300px);overflow:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px 14px}.reviewbox{padding:15px}.purpose-notice,.export-result{padding:10px 14px}}
@@ -110,7 +117,12 @@ aside .choice-select{width:100%}
 .field-row .choice-select{flex:1 1 260px;max-width:440px}
 .review-heading .stats{font-size:11px}
 main{padding:20px clamp(18px,3vw,44px)}
-main>h3{margin:24px 0 12px;padding:9px 12px;border-left:3px solid var(--brand);border-radius:6px;background:var(--chip);font-size:16px;line-height:1.4;font-weight:650;color:var(--text)}
+main details.review-section{margin:18px 0;padding:0;border:0;background:transparent}
+main details.review-section>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;padding:9px 12px;border-left:3px solid var(--brand);border-radius:6px;background:var(--chip);font-size:16px;line-height:1.4;font-weight:650;color:var(--text)}
+main details.review-section>summary::-webkit-details-marker{display:none}
+main details.review-section>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg)}
+main details.review-section[open]>summary::after{transform:rotate(225deg)}
+.review-section-body{padding:9px 12px 2px;min-width:0}
 .review-card-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:16px 0 0;border-top:1px solid var(--line)}
 .review-meta-item{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);min-width:0}
 .review-meta-item dt{font-size:12px;color:var(--muted)}
@@ -134,7 +146,7 @@ main>h3{margin:24px 0 12px;padding:9px 12px;border-left:3px solid var(--brand);b
 .reviewbox .actions .action-hint{flex:1 1 160px}
 .reviewbox .actions button{min-height:38px}
 @media(max-width:900px){.layout{grid-template-columns:220px minmax(0,1fr)}.layout>aside{grid-column:1/-1}.layout>.list{grid-column:1}.layout>main{grid-column:2}}
-@media(max-width:700px){.layout{display:block}.layout>aside{display:flex;padding:12px 14px}.layout>.list{max-height:min(34dvh,300px);overflow:auto}.layout>main{padding:18px 14px}aside .search-facet{max-width:none}.review-card-meta{grid-template-columns:minmax(0,1fr)}.review-form-section,.reviewbox .actions{padding:15px}.reviewbox .field-row,.reviewbox>.muted{margin-left:15px;margin-right:15px}.reviewbox .segmented{width:100%}}
+@media(max-width:700px){.layout{display:block}.layout>aside{display:flex;padding:12px 14px}.layout>.list{max-height:min(34dvh,300px);overflow:auto}.layout>main{padding:18px 14px}aside .search-facet{max-width:none}.review-card-meta{grid-template-columns:minmax(0,1fr)}.review-form-section,.reviewbox .actions{padding:15px}.reviewbox .field-row,.reviewbox>.muted{margin-left:15px;margin-right:15px}.reviewbox .segmented{width:100%}.review-toolbar button:not(.primary){flex:0 0 auto}}
 @media(prefers-color-scheme:dark){.export-state.bad{background:#491e1e;color:#f5b5b5;border-color:#b54545}.segmented .seg:hover{background:var(--chip)}}
 ''' + ui_tokens.BADGE_CSS
 JS=ui_tokens.SELECT_JS + r'''
@@ -170,14 +182,15 @@ function updateExportState(){
   if(state.dirty){
     setExportState('warn','评审状态：有未导出的修改'+(filled?' · 已填写 '+filled+' 项':''));
   }else if(state.exportedAt){
-    setExportState('ok','评审状态：已导出 '+state.exportedAt+(state.exportedName?' · '+state.exportedName:'')+'（再次导出会覆盖）');
+    setExportState('ok','评审状态：已导出 '+state.exportedAt);
   }else if(filled){
     setExportState('warn','评审状态：已填写 '+filled+' 项 · 未导出（关闭页面会丢失）');
   }else{
     setExportState('','评审状态：尚未填写结论');
   }
-  if(state.exportedDir){document.getElementById('export-state').title='写入目录：'+state.exportedDir;}
-  else if(DATA.meta.exportHint){document.getElementById('export-state').title='建议导出目录：'+DATA.meta.exportHint;}
+  const stateNode=document.getElementById('export-state');
+  if(state.exportedName)stateNode.title='已导出 '+state.exportedName+(state.exportedDir?' · 目录：'+state.exportedDir:'')+'；再次导出会覆盖同名文件';
+  else if(DATA.meta.exportHint)stateNode.title='建议导出目录：'+DATA.meta.exportHint;
 }
 
 function autosavePayload(){
@@ -295,6 +308,11 @@ async function copyText(text){
     const ok=document.execCommand('copy');document.body.removeChild(area);return !!ok;
   }catch(e){return false;}
 }
+function hideExportResult(){
+  const node=document.getElementById('export-result');
+  if(node)node.hidden=true;
+  if(document.body&&document.body.classList)document.body.classList.remove('result-on');
+}
 function showExportResult(path,copied){
   const node=document.getElementById('export-result');
   if(!node)return;
@@ -303,7 +321,9 @@ function showExportResult(path,copied){
   if(document.body&&document.body.classList)document.body.classList.add('result-on');
   node.appendChild(el('span',{},copied?'已写入知识库目录，提示语已复制：':'已写入，但提示语未能自动复制：'));
   node.appendChild(el('code',{},path));
-  node.appendChild(el('button',{type:'button',onclick:async()=>{const ok=await copyText(path);toast(ok?'已复制提示语':'复制失败，请手动选中路径');}},'复制提示语'));
+  node.appendChild(el('div',{class:'export-result-actions'},
+    el('button',{type:'button',onclick:async()=>{const ok=await copyText(path);toast(ok?'已复制提示语':'复制失败，请手动选中路径');}},'复制提示语'),
+    el('button',{type:'button',class:'dismiss','aria-label':'关闭导出提示',title:'关闭导出提示',onclick:hideExportResult},'×')));
 }
 function showPurposeNotice(){
   const node=document.getElementById('purpose-notice');

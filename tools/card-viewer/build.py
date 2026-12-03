@@ -265,6 +265,12 @@ main{overflow:auto;padding:16px 20px}
 .badge.draft{color:var(--warn);border-color:var(--warn)}.badge.active{color:var(--ok);border-color:var(--ok)}
 .badge.stale,.badge.deprecated,.badge.archived{color:var(--bad);border-color:var(--bad)}
 .detail h2{margin:0 0 4px;font-size:20px}.detail .sub{color:var(--muted);font-size:12px;margin-bottom:12px;word-break:break-all}
+details.card-field{margin:14px 0;padding:0;border:0;background:transparent}
+details.card-field>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;padding:9px 12px;border-left:3px solid var(--brand);border-radius:6px;background:var(--chip);font-size:16px;font-weight:650;color:var(--text);cursor:pointer}
+details.card-field>summary::-webkit-details-marker{display:none}
+details.card-field>summary::after{content:'';flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg)}
+details.card-field[open]>summary::after{transform:rotate(225deg)}
+.card-field-body{padding:9px 12px 2px;min-width:0}
 table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:color-mix(in srgb,var(--brand) 5%,transparent);font-weight:600}
@@ -351,13 +357,12 @@ function renderList(){
   }
   if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
 }
-function section(title, node){ if(!node) return null; const box=el('section',{class:'card-field'}, el('h3',{},title)); if(typeof node==='string') box.appendChild(el('p',{html:node})); else box.appendChild(node); return box; }
+function section(title, node){ if(!node) return null; const box=el('details',{class:'card-field',open:'open'}, el('summary',{},title)), body=el('div',{class:'card-field-body'}); if(typeof node==='string') body.appendChild(el('p',{html:node})); else body.appendChild(node); box.appendChild(body); return box; }
 function metaItem(k,v){return el('div',{class:'card-meta-item'},el('dt',{},k),el('dd',{},v==null||v===''?'—':String(v)));}
 function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
 function renderMaintenance(){
   state.sel=null;renderList();const d=document.getElementById('detail');d.innerHTML='';
   const r=DATA.report||{};d.appendChild(el('h2',{},'维护与使用概览'));
-  d.appendChild(el('p',{},'显式记录实际引用、错误与未命中；报告供人工安排维护，不自动批准知识。'));
   d.appendChild(section('反馈统计',el('pre',{},JSON.stringify(r.feedback||{},null,2))));
   d.appendChild(section('待处理反馈 / 知识缺口',el('ul',{},...(r.unresolvedFeedback||[]).map(x=>el('li',{},x.kind+' · '+(x.query||x.note)+' · '+(x.task||'未关联任务')+' · '+x.id)))));
   for(const [label,ids] of [['待审修订',r.pendingRevisions||[]],['孤立知识候选',r.orphans||[]]])
