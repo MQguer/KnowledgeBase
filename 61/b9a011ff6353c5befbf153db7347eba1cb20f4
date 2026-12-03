@@ -1,0 +1,20 @@
+docs/index.html
+  s_5ed1053d7b9299::t_cd000ec84ac406 36-41
+  s_5ed1053d7b9299::t_071e4deff182cb 35,44,56-60,62-63,65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "61b9a011ff6353c5befbf153db7347eba1cb20f4",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
