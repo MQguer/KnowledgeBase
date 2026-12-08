@@ -1,0 +1,60 @@
+tools/browser_test.py
+  s_e4111836c04bbb::t_9265a593fb58f7 17,41-55,94-97,105-112
+CHANGELOG.md
+  s_e4111836c04bbb::t_667c072785e5bc 11
+  s_e4111836c04bbb::t_ad76be4d680fbc 3-10
+tools/kb/kbcli/review_ui.py
+  s_e4111836c04bbb::t_17d7c8d865634f 172-193
+  s_e4111836c04bbb::t_0a9585de33efa6 478-486
+  s_e4111836c04bbb::t_a1f09ee84624e3 113
+tools/kb/kbcli/review.py
+  s_e4111836c04bbb::t_17d7c8d865634f 563,568,620,627-629,648-649
+  s_e4111836c04bbb::t_9539fc89712b15 203,650-651,702,720-723
+tools/card-viewer/build.py
+  s_e4111836c04bbb::t_17d7c8d865634f 449
+  s_e4111836c04bbb::t_7a4d9b92abd769 362-365,443-448,480-482
+tools/kb/review-ui-test.js
+  s_e4111836c04bbb::t_667c072785e5bc 39-47,254
+  s_e4111836c04bbb::t_c0be3aba6c880d 48-73
+  s_e4111836c04bbb::t_bf51e79946cdb4 16,18,20,253,255-256
+tools/kb/kbcli/relation_tree.py
+  s_e4111836c04bbb::t_17d7c8d865634f 4-24,39-45,61,67,71,97-106
+  s_e4111836c04bbb::t_c0b1d355c3fd23 28-33
+  s_e4111836c04bbb::t_72eecd1db4347c 1-3,25-27,34-38,46-60,62-66,68-70,72-96,107-117
+SKILL-USAGE.md
+  s_e4111836c04bbb::t_3e510c190ccfba 252-253,271
+docs/index.html
+  s_e4111836c04bbb::t_8e7ae60b6cde7c 7,44
+npm/package.json
+  s_e4111836c04bbb::t_75a8b14d234bd7 3
+skills/knowledge-base/references/visualization.md
+  s_e4111836c04bbb::t_550ef783102928 27-32,39
+tools/kb/aggregate_test.py
+  s_e4111836c04bbb::t_a40e65322687f3 171-188
+tools/kb/kbcli/aggregate.py
+  s_e4111836c04bbb::t_7fb0066f961a82 33,71-89
+tools/kb/kbcli/workbench.py
+  s_e4111836c04bbb::t_01428aee795e63 108,142-143,186,320
+tools/kb/navigation-ui-test.js
+  s_e4111836c04bbb::t_37cb3bb827833e 1-36
+tools/kb/workbench_test.py
+  s_e4111836c04bbb::t_6bc09a0756c34e 46-71
+tools/skill_test.py
+  s_e4111836c04bbb::t_6a8dbfc3f56c59 57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "41c2a2baf282094bf86721d73ebe1dde1d7251b7",
+  "prompts": {},
+  "sessions": {
+    "s_e4111836c04bbb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a254ce-561c-7280-98dc-cb8647280921",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
