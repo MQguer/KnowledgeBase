@@ -24,6 +24,8 @@ outcome：found 只代表找到候选；unknown 为当前范围未发现/资料�
 
 证据支持：`{"kind":"prd","section":"s-actual"}` 或 anchor；`{"kind":"card","cardId":"general/business/checkout/submit"}`；`{"kind":"code","repo":"sample-service","path":"src/Submit.java","start":12,"end":35}`。工具保存当时片段、文件/卡片指纹和仓库完整 commit、未提交文件指纹；仓库由 repos.local.yaml 映射，分析记录不保存本机绝对仓库路径。不导入受限卡片。确认“已证实”仍由 Agent 核对真实证据语义；保存成功不等于结论正确。
 
+未提交文件包括已暂存、未暂存、新增与删除。读取分析、刷新工作台及导出分析包时，会重新核对检索记录的证据；“未实现”还核对当时声明的仓库范围，避免新增文件后继续沿用旧的缺失结论。变化记录标记 `stale:true`、`currentOutcome:unknown`，原 `outcome` 和证据保留为历史。只需重新核对相关检索记录；局部更新线索不会刷新旧检索的依据，不额外阻断无关需求。
+
 线索可带 anchors（必须属于 sections）、impact、reason。相同 id 修订线索，`partial:true` 只替换本次提供的线索，其余保留，变化项仍显示 stale。完整输入会替换当前集合，旧分析始终在 analyses 历史中。
 
 ## 在需求预评审中裁决线索

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0,str(Path(__file__).parent))
 from fixtures import populate_fixture
@@ -94,6 +95,25 @@ class PrdTests(unittest.TestCase):
         self.file.write_text(self.file.read_text().replace('您可以提交','您必须审批后提交'));self.ingest()
         self.assertEqual('open',self.card(todo['cardId']).fm['todoStatus'])
         self.assertTrue(self.card(todo['cardId']).fm['answerHistory'])
+
+    def test_failed_ingest_preserves_version_todos_and_history(self):
+        from kbcli import prd
+        self.ingest();todo=self.cmd('prd','todo','add','demo','--section',self.sid('文案'),'--question','Confirm wording','--key','wording')
+        self.cmd('prd','todo','resolve',todo['cardId'],'--answer','Use original wording','--by','tester')
+        def snapshot():
+            return {str(p.relative_to(self.root)):p.read_bytes() for pattern in ('documents/**/*','packs/*/cards/**/*.md','events/**/*') for p in self.root.glob(pattern) if p.is_file()}
+        before=snapshot();self.file.write_text(self.file.read_text().replace('您可以提交','您必须审批后提交'))
+        with self.assertRaises((OSError,ValueError)):
+            prd.ingest(self.root,'demo',file=self.file,original=Path(self.tmp.name)/'missing.pdf')
+        self.assertEqual(before,snapshot())
+        write=prd.write
+        def fail_manifest(path,data):
+            if Path(path).name=='manifest.json':raise OSError('Cannot write snapshot')
+            return write(path,data)
+        with mock.patch.object(prd,'write',side_effect=fail_manifest):
+            with self.assertRaises(OSError):prd.ingest(self.root,'demo',file=self.file)
+        self.assertEqual(before,snapshot())
+        self.ingest();self.assertEqual('open',self.card(todo['cardId']).fm['todoStatus'])
 
     def test_mapping_does_not_split_requirements_and_stale_mapping_cannot_be_used(self):
         self.ingest();self.mapping();self.assertFalse([c for c in loader.load_cards(str(self.root))[0] if c.type=='requirement'])

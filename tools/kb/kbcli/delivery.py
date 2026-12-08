@@ -103,7 +103,7 @@ def closure_blockers(root,card):
         for cid in row['sources']:
             c=known.get(cid)
             if not c or c.status!='archived':issues.append('知识来源尚未完成归档: '+cid)
-    for rel in card.relations:
+    for rel in loader.resolve_relations(card,loader.card_lookup(known.values())):
         if rel['type']=='dependsOn' and (rel['targetId'] not in known or known[rel['targetId']].fm.get('workStatus')!='closed'):issues.append('依赖需求未关闭: '+rel['targetId'])
     return issues
 

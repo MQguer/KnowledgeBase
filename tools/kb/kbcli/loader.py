@@ -114,6 +114,21 @@ def load_cards(root):
     return cards, errors
 
 
+def card_lookup(cards):
+    """Resolve current IDs and historical aliases without changing card contents."""
+    by_id = {c.id: c for c in cards}
+    lookup = dict(by_id)
+    for c in by_id.values():
+        for alias in c.fm.get('aliases') or []:
+            lookup.setdefault(alias, c)
+    return lookup
+
+
+def resolve_relations(card, lookup):
+    return [dict(r, targetId=lookup[r['targetId']].id) if r.get('targetId') in lookup else dict(r)
+            for r in card.relations]
+
+
 def load_vocab(root, pack=None):
     import glob
     out = {}

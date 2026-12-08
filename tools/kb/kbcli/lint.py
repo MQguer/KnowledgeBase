@@ -116,12 +116,12 @@ def _check_alias(cards, out):
 
 
 def _check_relations(cards, known, out):
-    by_id = {c.id: c for c in cards}
+    by_id = loader.card_lookup(cards)
     edges = {}
     contains_edges = {}
     for c in cards:
         seen = set()
-        for rel in c.relations:
+        for rel in loader.resolve_relations(c, by_id):
             tid = rel.get('targetId')
             key = (rel.get('type'), tid)
             if rel.get('type') in ('contains', 'involves'):
@@ -148,7 +148,7 @@ def _check_relations(cards, known, out):
                     out.append(Issue('KB-REL-003', 'error', c.id, 'supersedes 目标状态非法: %s=%s' % (tid, t.status)))
             if typ == 'contradicts':
                 t = by_id.get(tid)
-                back = [r for r in (t.relations if t else []) if r.get('type') == 'contradicts' and r.get('targetId') == c.id]
+                back = [r for r in (loader.resolve_relations(t, by_id) if t else []) if r.get('type') == 'contradicts' and r.get('targetId') == c.id]
                 if not back:
                     out.append(Issue('KB-REL-004', 'error', c.id, 'contradicts 未双向: %s' % tid))
     color = {}

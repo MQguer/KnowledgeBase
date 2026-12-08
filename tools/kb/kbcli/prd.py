@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 
 from . import loader, events, card_write
 
@@ -106,8 +107,9 @@ def show(root,doc,version=None):
     return result
 
 
-def clarification_hash(root,doc):
-    return digest([(c.id,c.fm['todoStatus'],c.fm.get('answer'),c.fm.get('resolutionNote')) for c in todos(root,doc)])
+def clarification_hash(root,doc,current_todos=None):
+    current_todos=todos(root,doc) if current_todos is None else current_todos
+    return digest([(c.id,c.fm['todoStatus'],c.fm.get('answer'),c.fm.get('resolutionNote')) for c in current_todos])
 
 
 def read_source(path):
@@ -147,11 +149,12 @@ def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_ver
     history_anchors=[a for p in sorted((base/'versions').glob('v[0-9]*/anchors.json')) for a in read(p,[])]
     anchor_items=anchors.build(raw_sections,history_anchors,alignment.get('anchors'))
     raw_hashes={s['id']:s['hash'] for s in raw_sections}
-    for todo in todos(root,doc):
+    current_todos=todos(root,doc);reopened=[]
+    for todo in current_todos:
         ref=todo.fm['prdRef']
         if todo.fm['todoStatus']=='resolved' and any(raw_hashes.get(s)!=h for s,h in ref.get('sectionHashes',{}).items()):
             todo.fm['todoStatus']='open';todo.fm.pop('answer',None);todo.fm.pop('answeredBy',None)
-            save_card(root,todo,'prd','来源条款变化，重新澄清；历史答复已保留')
+            reopened.append(todo)
     correction_report=[];clean=copy.deepcopy(raw_sections)
     for rule in rules(root,doc):
         targets=[s for s in clean if s['id']==rule['section']]
@@ -182,39 +185,46 @@ def ingest(root,doc,file=None,card_prefix=None,owner=None,origin=None,source_ver
     if organization:
         kept={}
         for number,rows in organization['blocks'].items():
-            good=[row for row in rows if all(s in raw_hashes and organization['basis'].get(s)==intent_hash(root,doc,s,raw_hashes[s],correction_report) for s in row['sections'])]
+            good=[row for row in rows if all(s in raw_hashes and organization['basis'].get(s)==intent_hash(root,doc,s,raw_hashes[s],correction_report,current_todos) for s in row['sections'])]
             if len(good)!=len(rows):warnings.append('来源、修正或答复已变化，语义整理待重新核对：'+number)
             if good:kept[number]=good
         organization=dict(organization,blocks=kept) if kept else None
-    signature=digest([organization,raw,rules(root,doc),clarification_hash(root,doc),{k:hashlib.sha256(v).hexdigest() for k,v in assets.items()},origin or old.get('origin'),source_version or old.get('sourceVersion'),'clean-template-2',section_ids,[a['id'] for a in anchor_items]])
+    signature=digest([organization,raw,rules(root,doc),clarification_hash(root,doc,current_todos),{k:hashlib.sha256(v).hexdigest() for k,v in assets.items()},origin or old.get('origin'),source_version or old.get('sourceVersion'),'clean-template-2',section_ids,[a['id'] for a in anchor_items]])
     if old.get('signature')==signature:
         result=read(oldbase/'manifest.json');return dict(result,reused=True)
-    version='v%04d'%(len(list((base/'versions').glob('v[0-9]*')))+1);dest=base/'versions'/version
+    version='v%04d'%(max([int(p.name[1:]) for p in (base/'versions').glob('v[0-9]*') if p.name[1:].isdigit()]+[0])+1);dest=base/'versions'/version
     prior=read(oldbase/'sections.json',[]);prev={s['id']:s for s in prior};now={s['id']:s for s in raw_sections}
     changes={'added':list(now.keys()-prev.keys()),'removed':list(prev.keys()-now.keys()),'modified':[k for k in now.keys() & prev.keys() if now[k]['hash']!=prev[k]['hash']], 'corrected':[s['id'] for s in clean if s['text']!=now[s['id']]['text']]}
     diff='\n'.join(difflib.unified_diff((oldbase/'source.md').read_text(encoding='utf-8').splitlines() if old else [],raw.splitlines(),fromfile=old.get('version','empty'),tofile=version))
-    clean_text='# 需求清洗稿\n\n## 1. 来源与版本\n'+json.dumps({'document':doc,'version':version,'origin':origin or old.get('origin'),'sourceVersion':source_version or old.get('sourceVersion')},ensure_ascii=False)+'\n\n## 2. 范围与背景\n以下按原文保留；语义整理以分析记录为准。\n\n## 3. 需求条款\n'+ '\n\n'.join('<!-- section:'+s['id']+' -->\n'+s['text'].rstrip() for s in clean)+'\n\n## 4. 角色与流程\n参见上述原文条款，不推断未写明的流程。\n\n## 5. 数据与接口\n参见上述原文条款；实现事实在知识对照阶段核对。\n\n## 6. 验收与边界\n仅采用原文及用户明确补充。\n\n## 7. 固定修正\n'+json.dumps(correction_report,ensure_ascii=False,indent=2)+'\n\n## 8. 待澄清事项\n'+json.dumps([{'cardId':c.id,'question':c.fm['question'],'status':c.fm['todoStatus'],'answer':c.fm.get('answer')} for c in todos(root,doc)],ensure_ascii=False,indent=2)+'\n\n## 9. 材料与遗漏\n'+('\n'.join(warnings) or '未发现本地引用缺失；图片和附件仍需按需阅读。')+'\n\n## 10. 本次变化\n'+json.dumps(changes,ensure_ascii=False)+'\n'
+    clean_text='# 需求清洗稿\n\n## 1. 来源与版本\n'+json.dumps({'document':doc,'version':version,'origin':origin or old.get('origin'),'sourceVersion':source_version or old.get('sourceVersion')},ensure_ascii=False)+'\n\n## 2. 范围与背景\n以下按原文保留；语义整理以分析记录为准。\n\n## 3. 需求条款\n'+ '\n\n'.join('<!-- section:'+s['id']+' -->\n'+s['text'].rstrip() for s in clean)+'\n\n## 4. 角色与流程\n参见上述原文条款，不推断未写明的流程。\n\n## 5. 数据与接口\n参见上述原文条款；实现事实在知识对照阶段核对。\n\n## 6. 验收与边界\n仅采用原文及用户明确补充。\n\n## 7. 固定修正\n'+json.dumps(correction_report,ensure_ascii=False,indent=2)+'\n\n## 8. 待澄清事项\n'+json.dumps([{'cardId':c.id,'question':c.fm['question'],'status':c.fm['todoStatus'],'answer':c.fm.get('answer')} for c in current_todos],ensure_ascii=False,indent=2)+'\n\n## 9. 材料与遗漏\n'+('\n'.join(warnings) or '未发现本地引用缺失；图片和附件仍需按需阅读。')+'\n\n## 10. 本次变化\n'+json.dumps(changes,ensure_ascii=False)+'\n'
     if organization:
         for number,rows in organization['blocks'].items():
             content='\n\n'.join(row['text']+'\n\n来源章节：'+', '.join(row['sections']) for row in rows)
             pattern=r'(## '+number+r'\. [^\n]+\n).*?(?=\n## [0-9]+\. |\Z)'
             clean_text=re.sub(pattern,lambda m:m[1]+content+'\n',clean_text,flags=re.S)
-    dest.mkdir(parents=True)
-    (dest/'source.md').write_text(raw,encoding='utf-8');(dest/'clean.md').write_text(clean_text,encoding='utf-8');(dest/'diff.patch').write_text(diff,encoding='utf-8')
-    # Never allow attachment names to overwrite snapshot metadata.
-    asset_map={}
-    for link,content in assets.items():
-        target=dest/'assets'/digest(link)[:12]/Path(link).name
-        target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(content)
-        asset_map[link]=str(target.relative_to(dest))
-        clean_text=clean_text.replace('('+link+')','('+str(target.relative_to(dest))+')')
-    (dest/'clean.md').write_text(clean_text,encoding='utf-8')
-    if file and source.suffix.lower()=='.pdf':shutil.copy2(source,dest/'original.pdf')
-    if original:shutil.copy2(original,dest/('original'+Path(original).suffix.lower()))
-    write(dest/'sections.json',raw_sections)
-    write(dest/'anchors.json',anchor_items)
-    result={'document':doc,'version':version,'sourcePath':str((dest/'source.md').relative_to(root)),'cleanedPath':str((dest/'clean.md').relative_to(root)),'corrections':correction_report,'changes':changes,'warnings':warnings,'assetMap':asset_map,'assets':[str(p.relative_to(dest)) for p in (dest/'assets').rglob('*') if p.is_file()],'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'reused':False}
-    write(dest/'manifest.json',result)
+    published=dest
+    published.parent.mkdir(parents=True,exist_ok=True)
+    # Prepare every file before changing the current version or reopening clarifications.
+    with tempfile.TemporaryDirectory(prefix='.ingest-',dir=published.parent) as work:
+        dest=Path(work)/version;dest.mkdir()
+        (dest/'source.md').write_text(raw,encoding='utf-8');(dest/'clean.md').write_text(clean_text,encoding='utf-8');(dest/'diff.patch').write_text(diff,encoding='utf-8')
+        # Never allow attachment names to overwrite snapshot metadata.
+        asset_map={}
+        for link,content in assets.items():
+            target=dest/'assets'/digest(link)[:12]/Path(link).name
+            target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(content)
+            asset_map[link]=str(target.relative_to(dest))
+            clean_text=clean_text.replace('('+link+')','('+str(target.relative_to(dest))+')')
+        (dest/'clean.md').write_text(clean_text,encoding='utf-8')
+        if file and source.suffix.lower()=='.pdf':shutil.copy2(source,dest/'original.pdf')
+        if original:shutil.copy2(original,dest/('original'+Path(original).suffix.lower()))
+        write(dest/'sections.json',raw_sections)
+        write(dest/'anchors.json',anchor_items)
+        result={'document':doc,'version':version,'sourcePath':str((published/'source.md').relative_to(root)),'cleanedPath':str((published/'clean.md').relative_to(root)),'corrections':correction_report,'changes':changes,'warnings':warnings,'assetMap':asset_map,'assets':[str(p.relative_to(dest)) for p in (dest/'assets').rglob('*') if p.is_file()],'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'reused':False}
+        write(dest/'manifest.json',result)
+        dest.rename(published)
+    for todo in reopened:
+        save_card(root,todo,'prd','来源条款变化，重新澄清；历史答复已保留')
     write(base/'state.json',dict(version=version,signature=signature,cardPrefix=prefix,owner=owner,origin=origin or old.get('origin'),sourceVersion=source_version or old.get('sourceVersion'),sectionIds=section_ids))
     return result
 

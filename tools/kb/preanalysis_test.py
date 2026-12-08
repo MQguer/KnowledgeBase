@@ -111,6 +111,47 @@ class AnalysisTests(unittest.TestCase):
         self.cmd('prd','analyze','demo','--file',self.plan('absent',p),ok=1)
         p['retrieval'][0]['outcome']='unknown';self.cmd('prd','analyze','demo','--file',self.plan('unknown',p))
 
+    def test_repository_snapshot_includes_staged_added_and_deleted_files(self):
+        from kbcli import preanalysis
+        repo=Path(self.tmp.name)/'service';repo.mkdir()
+        for name in ('edited.txt','deleted.txt'):(repo/name).write_text('original')
+        for args in [('init',),('add','.'),('-c','user.name=Test','-c','user.email=test@example.org','commit','-m','fixture')]:
+            subprocess.run(['git','-C',str(repo),*args],check=True,capture_output=True)
+        (repo/'edited.txt').write_text('updated');(repo/'deleted.txt').unlink();(repo/'added.txt').write_text('new')
+        subprocess.run(['git','-C',str(repo),'add','.'],check=True,capture_output=True)
+        (repo/'untracked.txt').write_text('pending')
+        data=preanalysis.repositories({'service':repo})['service']
+        self.assertTrue(data['dirty']);self.assertEqual({'edited.txt','deleted.txt','added.txt','untracked.txt'},set(data['workingFiles']))
+        self.assertIsNone(data['workingFiles']['deleted.txt'])
+
+    def test_retrieval_evidence_is_rechecked_without_erasing_historical_outcome(self):
+        self.ingest();card=self.card('kb/engineering/workflow/commit-actions')
+        plan={'version':self.show()['version'],'findings':[],'retrieval':[{'query':'approval','scope':{'modules':['workflow']},'outcome':'not-implemented','evidence':[{'kind':'card','cardId':card.id}]}]}
+        first=self.cmd('prd','analyze','demo','--file',self.plan('analysis',plan))
+        self.assertFalse(first['retrieval'][0]['stale'])
+        Path(card.path).write_text(loader.dump_card(card.fm,card.body+'\nApproval is now implemented.\n'))
+        current=self.cmd('prd','analysis','demo')['retrieval'][0]
+        self.assertTrue(current['stale']);self.assertEqual('not-implemented',current['outcome']);self.assertEqual('unknown',current['currentOutcome'])
+        self.cmd('prd','analyze','demo','--file',self.plan('partial',{'version':self.show()['version'],'partial':True,'findings':[]}))
+        package=self.cmd('prd','package','demo')
+        with zipfile.ZipFile(package['path']) as z:
+            self.assertTrue(json.loads(z.read('manifest.json'))['analysis']['retrieval'][0]['stale'])
+            self.assertIn('需重新核对',z.read('report.md').decode())
+
+    def test_absence_record_detects_new_files_and_partial_analysis_keeps_original_baseline(self):
+        self.ingest();repo=Path(self.tmp.name)/'service';repo.mkdir();(repo/'Submit.java').write_text('class Submit {}\n')
+        for args in [('init',),('add','.'),('-c','user.name=Test','-c','user.email=test@example.org','commit','-m','fixture')]:
+            subprocess.run(['git','-C',str(repo),*args],check=True,capture_output=True)
+        (self.root/'repos.local.yaml').write_text('repos:\n  service: ../service\n')
+        plan={'version':self.show()['version'],'findings':[],'retrieval':[{'query':'approval','scope':{'repositories':['service']},'outcome':'not-implemented','evidence':[{'kind':'code','repo':'service','path':'Submit.java'}]}]}
+        first=self.cmd('prd','analyze','demo','--file',self.plan('analysis',plan))
+        self.assertFalse(first['retrieval'][0]['stale'])
+        (repo/'Approval.java').write_text('class Approval {}\n')
+        current=self.cmd('prd','analysis','demo');self.assertTrue(current['retrieval'][0]['stale'])
+        partial=self.cmd('prd','analyze','demo','--file',self.plan('partial',{'version':self.show()['version'],'partial':True,'findings':[]}))
+        self.assertTrue(partial['retrieval'][0]['stale'])
+        self.assertEqual(first['retrieval'][0]['repositories'],partial['retrieval'][0]['repositories'])
+
     def test_anchored_requirement_is_not_blocked_by_unrelated_paragraph_change(self):
         self.file.write_text('# PRD\n\n## 提交流程\n第一条要求。\n\n第二条要求。\n');self.ingest();self.mapping()
         a=self.cmd('prd','anchors','demo')['items'][0];r=self.req('scoped',anchors=[a['id']]);self.split([r])

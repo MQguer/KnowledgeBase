@@ -12,7 +12,7 @@ from . import prd, anchors, loader
 def _git(repo,*args):
     try:
         p=subprocess.run(['git','-C',str(repo),*args],capture_output=True,timeout=10)
-        return p.stdout.decode('utf-8',errors='replace').strip() if p.returncode==0 else None
+        return p.stdout.decode('utf-8',errors='replace').rstrip('\n') if p.returncode==0 else None
     except (OSError,subprocess.TimeoutExpired):return None
 
 
@@ -20,8 +20,9 @@ def repositories(mapping):
     result={}
     for alias,path in sorted(mapping.items()):
         dirty=_git(path,'ls-files','--modified','--deleted','--others','--exclude-standard','-z')
+        staged=_git(path,'diff','--cached','--name-only','--no-renames','-z')
         files={}
-        for rel in sorted(set((dirty or '').split('\0'))- {''}):
+        for rel in sorted((set((dirty or '').split('\0'))|set((staged or '').split('\0')))- {''}):
             p=Path(path)/rel
             files[rel]=loader.source_hash(str(p)) if p.is_file() and p.resolve().is_relative_to(Path(path).resolve()) else None
         result[alias]={'commit':_git(path,'rev-parse','HEAD'),'dirty':bool(files),'workingFiles':files}
@@ -70,6 +71,10 @@ def _basis(root,doc,sections,ids):
     return {s:known[s]['intentHash'] for s in sections}
 
 
+def _retrieval_repositories(row):
+    return set(row['scope'].get('repositories',[]))|{e['repo'] for e in row.get('evidence',[]) if e['kind']=='code'}
+
+
 def save(root,doc,plan):
     d=prd.show(root,doc)
     if plan.get('version')!=d['version']:raise ValueError('分析版本过期')
@@ -92,7 +97,8 @@ def save(root,doc,plan):
         f.update(verification=verification,blocking=row.get('blocking',True),basis=basis,evidence=evidence)
         f['fingerprint']=prd.digest(f);findings[fid]=f
     retrieval=copy.deepcopy(plan.get('retrieval',old.get('retrieval',[]) if plan.get('partial') else []))
-    for row in (retrieval if 'retrieval' in plan or not plan.get('partial') else []):
+    refreshed='retrieval' in plan or not plan.get('partial')
+    for row in (retrieval if refreshed else []):
         if not row.get('query','').strip() or not isinstance(row.get('scope'),dict) or not row['scope']:raise ValueError('检索记录需关键词与实际范围')
         if row.get('outcome') not in ('found','unknown','not-implemented'):raise ValueError('未命中必须标 unknown；确认未实现需单独依据')
         if row['outcome']=='not-implemented' and not any(e.get('kind') in ('code','card') for e in row.get('evidence',[])):raise ValueError('确认未实现需提供限定范围的实现核查证据，不能仅用 PRD 目标证明')
@@ -104,22 +110,31 @@ def save(root,doc,plan):
     involved=set(plan.get('repositories',[]))
     for f in findings.values():involved.update(e['repo'] for e in f['evidence'] if e['kind']=='code')
     for r in retrieval:
-        involved.update(r['scope'].get('repositories',[]))
-        involved.update(e['repo'] for e in r.get('evidence',[]) if e['kind']=='code')
-    data={'document':doc,'version':d['version'],'findings':list(findings.values()),'retrieval':retrieval,'repositories':repositories({k:mapping[k] for k in involved if k in mapping}),'unavailableRepositories':sorted(involved-mapping.keys())}
+        involved.update(_retrieval_repositories(r))
+    repo_state=repositories({k:mapping[k] for k in involved if k in mapping})
+    for row in retrieval:
+        baseline=repo_state if refreshed else old.get('repositories',{})
+        if refreshed or 'repositories' not in row:row['repositories']={k:baseline[k] for k in _retrieval_repositories(row) if k in baseline}
+    data={'document':doc,'version':d['version'],'findings':list(findings.values()),'retrieval':retrieval,'repositories':repo_state,'unavailableRepositories':sorted(involved-mapping.keys())}
     signature=prd.digest(data);data['signature']=signature
     prd.write(prd.folder(root,doc)/'analysis.json',data);prd.write(prd.folder(root,doc)/'analyses'/('analysis-'+signature+'.json'),data)
     return view(root,doc)
 
 
-def _stale(root,doc,f,mapping):
+def _evidence_stale(root,doc,refs,mapping):
     try:
-        if f['basis']!=_basis(root,doc,f.get('sections',[]),f.get('anchors',[])):return True
-        for e in f['evidence']:
+        for e in refs:
             now=_evidence(root,doc,e,mapping,prd.show(root,doc))
             if now['hash']!=e['hash']:return True
     except (ValueError,OSError):return True
     return False
+
+
+def _stale(root,doc,f,mapping):
+    try:
+        if f['basis']!=_basis(root,doc,f.get('sections',[]),f.get('anchors',[])):return True
+    except (ValueError,OSError):return True
+    return _evidence_stale(root,doc,f['evidence'],mapping)
 
 
 def view(root,doc):
@@ -137,8 +152,15 @@ def view(root,doc):
         if restricted:
             f.update(text='线索涉及受限知识，请重新提供可用依据',evidence=[],history=[],decision=None,stale=True,restricted=True)
     data['affectedFindings']=[f['id'] for f in data['findings'] if f['stale']]
+    scoped={k for row in data.get('retrieval',[]) if row['outcome']=='not-implemented' for k in _retrieval_repositories(row)}
+    current_repos=repositories({k:mapping[k] for k in scoped if k in mapping})
     for i,row in enumerate(data.get('retrieval',[])):
         refs=row.get('evidence',[])+row.get('matchedCards',[])
+        row['stale']=_evidence_stale(root,doc,refs,mapping)
+        if row['outcome']=='not-implemented':
+            baseline=row.get('repositories',data.get('repositories',{}))
+            row['stale']=row['stale'] or any(k not in current_repos or baseline.get(k)!=current_repos[k] for k in _retrieval_repositories(row))
+        row['currentOutcome']='unknown' if row['stale'] else row['outcome']
         if any(e.get('kind')=='card' and known.get(e.get('cardId')) and known[e['cardId']].fm.get('acl')=='restricted' for e in refs):
             data['retrieval'][i]={'query':'检索记录涉及受限知识','scope':{},'outcome':'unknown','restricted':True,'limitations':['请重新提供可用依据']}
     data['currentVersion']=prd.state(root,doc)['version']
@@ -215,7 +237,8 @@ def package(root,doc,out=None):
         if f['history']:report+='\n历次意见见 manifest.json 中本线索的 history（'+str(len(f['history']))+' 条）。\n'
     report+='\n## 检索覆盖与缺口\n'
     for r in analysis['retrieval']:
-        report+='\n- '+r['query']+'：'+{'found':'找到候选','unknown':'当前范围未发现，无法确认是否实现','not-implemented':'已核查限定范围内未实现'}[r['outcome']]+'\n  范围：'+json.dumps(r['scope'],ensure_ascii=False)+'\n  限制：'+'；'.join(r.get('limitations',[]))+'\n'
+        outcome='依据或检索范围已变化，需重新核对；历史结论：'+{'found':'找到候选','unknown':'未确定','not-implemented':'限定范围内未实现'}[r['outcome']] if r.get('stale') else {'found':'找到候选','unknown':'当前范围未发现，无法确认是否实现','not-implemented':'已核查限定范围内未实现'}[r['outcome']]
+        report+='\n- '+r['query']+'：'+outcome+'\n  范围：'+json.dumps(r['scope'],ensure_ascii=False)+'\n  限制：'+'；'.join(r.get('limitations',[]))+'\n'
     report+='\n## 材料缺口\n\n'+('\n'.join('- '+w for w in d['warnings']) or '当前未记录缺失材料；仍需按实际分析范围判断覆盖。')+'\n\n## 相关知识\n\n'+'\n'.join('- ['+c.fm['title']+'](cards/'+cid+'.md)' for cid,c in linked.items())+'\n'
     with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:
         z.writestr('manifest.json',json.dumps(manifest,ensure_ascii=False,indent=2));z.writestr('report.md',report)

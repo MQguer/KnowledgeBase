@@ -56,6 +56,27 @@ class RepositoryTests(unittest.TestCase):
                 target = href.split('#')[0].strip('<>')
                 self.assertTrue((ROOT / p.parent / target).exists(), str(p) + ': ' + href)
 
+    def test_backup_restores_business_directories_and_archived_attachments(self):
+        spec = importlib.util.spec_from_file_location('bundle', ROOT / 'tools/bundle.py')
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp, 'knowledge')
+            contents = {
+                'packs/general/cards/design/build/example.md': b'knowledge',
+                'packs/general/cards/design/dist/example.md': b'more knowledge',
+                'documents/prd/versions/v0001/assets/build/materials.zip': b'archive attachment',
+                'documents/prd/versions/v0001/assets/generated/spec.dmg': b'original attachment',
+                'events/example.jsonl': b'history', 'revisions/example/card.md': b'pending revision'}
+            excluded = ['generated/view/index.html', 'packs/general/generated/index.yaml',
+                        '_local/private.md', 'repos.local.yaml', '.env']
+            for name, data in {**contents, **dict.fromkeys(excluded, b'local')}.items():
+                target = root / name; target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
+            archive = module.bundle(root, root / 'backup.zip')
+            with zipfile.ZipFile(archive) as z:
+                self.assertEqual(set(contents), set(z.namelist()))
+                restored = Path(temp, 'restored'); z.extractall(restored)
+            self.assertEqual(contents, {str(p.relative_to(restored)): p.read_bytes() for p in restored.rglob('*') if p.is_file()})
+
     def test_clean_public_copy_runs_core_tests(self):
         with tempfile.TemporaryDirectory(prefix='kb-public-copy-') as temp:
             for p in public_files():

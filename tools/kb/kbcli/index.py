@@ -168,8 +168,9 @@ def _build_metrics(cards, reverse, root=None, symbols=None):
         except (ValueError, TypeError, KeyError):
             continue
     inbound = {}
+    lookup = loader.card_lookup(cards)
     for c in cards:
-        for target in {r.get('targetId') for r in c.relations}:
+        for target in {r.get('targetId') for r in loader.resolve_relations(c,lookup)}:
             inbound[target] = inbound.get(target, 0) + 1
     return {c.id: {'usage30Days': uses.get(c.id, 0), 'inboundLinks': inbound.get(c.id, 0),
                    'codeRefs': len(c.code_refs), 'confidence': loader.derive_confidence(c.fm),

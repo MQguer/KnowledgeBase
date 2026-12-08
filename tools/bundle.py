@@ -6,8 +6,8 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED = {'.git', '.venv', '.venv-pack', '.codegraph', '.changes', '__pycache__',
-            '.cache', 'generated', 'dist', 'build', '_local', 'node_modules'}
+EXCLUDED_ROOT = {'.git', '.venv', '.venv-pack', '.codegraph', '.changes', '__pycache__',
+                 '.cache', 'generated', 'dist', 'build', '_local', 'node_modules'}
 
 
 def bundle(root, output):
@@ -15,12 +15,16 @@ def bundle(root, output):
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for current, dirs, files in os.walk(root):
-            dirs[:] = sorted(d for d in dirs if d not in EXCLUDED and not (Path(current) / d).is_symlink())
+            relative = Path(current).relative_to(root)
+            excluded = EXCLUDED_ROOT if not relative.parts else set()
+            if len(relative.parts) == 2 and relative.parts[0] == 'packs':
+                excluded = {'generated'}
+            dirs[:] = sorted(d for d in dirs if d not in excluded and not (Path(current) / d).is_symlink())
             for name in sorted(files):
                 path = Path(current) / name
                 if path.is_symlink() or path == output:
                     continue
-                if name in ('repos.local.yaml', '.DS_Store', '.npmrc', '.env') or name.startswith('.env.') or path.suffix in ('.pyc', '.zip', '.dmg'):
+                if name == '.DS_Store' or (not relative.parts and (name in ('repos.local.yaml', '.npmrc', '.env') or name.startswith('.env.'))):
                     continue
                 archive.write(path, path.relative_to(root))
     return output

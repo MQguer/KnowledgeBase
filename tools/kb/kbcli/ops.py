@@ -259,8 +259,9 @@ def reopen(root, card_id, by, reason):
     if card.status not in ('active', 'stale'):
         raise SystemExit('请先恢复已归档或废弃的卡片，再重新打开需求')
     cards, _ = loader.load_cards(root)
+    lookup = loader.card_lookup(cards)
     parents = [c.id for c in cards if c.type == 'requirement' and c.fm.get('workStatus') == 'closed'
-               and any(r.get('type') == 'contains' and r.get('targetId') == card.id for r in c.relations)]
+               and any(r.get('type') == 'contains' and r.get('targetId') == card.id for r in loader.resolve_relations(c, lookup))]
     if parents:
         raise SystemExit('请先重新打开已关闭父需求: ' + ', '.join(parents))
     fm = dict(card.fm)

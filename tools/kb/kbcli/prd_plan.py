@@ -100,9 +100,10 @@ def split(root,doc,plan,apply=False):
     if len(set(ids))!=len(ids):raise ValueError('需求 ID 重复')
     by_id={r['id']:r for r in rows};parents={r['id']:r.get('parent') for r in rows}
     # Include existing requirement hierarchy, so partial updates cannot bypass depth/cycles.
+    lookup=loader.card_lookup(existing.values())
     for c in existing.values():
         if c.type=='requirement':
-            for rel in c.relations:
+            for rel in loader.resolve_relations(c,lookup):
                 if rel['type']=='contains':parents.setdefault(rel['targetId'],c.id)
     for cid in ids:
         chain=set();node=cid
@@ -145,7 +146,7 @@ def split(root,doc,plan,apply=False):
             payload['prdRef']['anchors']=row['anchors'];payload['prdRef']['anchorHashes']=anchors.hashes(root,doc,row['anchors'],row['sections'])
         payloads.append((payload,action=='update'))
     # Validate dependency cycles across existing and planned requirements.
-    edges={c.id:[r['targetId'] for r in c.relations if r['type']=='dependsOn'] for c in existing.values() if c.type=='requirement'}
+    edges={c.id:[r['targetId'] for r in loader.resolve_relations(c,lookup) if r['type']=='dependsOn'] for c in existing.values() if c.type=='requirement'}
     edges.update({r['id']:r.get('dependsOn',[]) for r in rows})
     def visit(n,path):
         if n in path:raise ValueError('需求依赖成环')

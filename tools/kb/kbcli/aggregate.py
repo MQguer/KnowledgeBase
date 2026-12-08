@@ -1,4 +1,5 @@
 """Explicit card aggregation; references retain their own lifecycle."""
+from . import loader
 AGGREGATE_TYPES = {'module', 'requirement'}
 MEMBER_RELATIONS = {'contains', 'involves'}
 
@@ -6,10 +7,11 @@ MEMBER_RELATIONS = {'contains', 'involves'}
 def describe(card, by_id, recursive=False):
     """Describe visible members and incoming links; shared descendants appear once."""
     members, seen = [], {card.id}
+    lookup = loader.card_lookup(by_id.values())
 
     queue = [(card, 0)]
     for current, depth in queue:
-        for rel in current.relations:
+        for rel in loader.resolve_relations(current, lookup):
             if rel.get('type') not in MEMBER_RELATIONS:
                 continue
             cid = rel.get('targetId')
@@ -24,7 +26,7 @@ def describe(card, by_id, recursive=False):
                 queue.append((target, depth + 1))
     incoming = []
     for source in by_id.values():
-        for rel in source.relations:
+        for rel in loader.resolve_relations(source, lookup):
             if rel.get('targetId') == card.id and rel.get('type') in MEMBER_RELATIONS:
                 incoming.append({'id': source.id, 'title': source.fm.get('title'),
                                  'type': source.type, 'relation': rel['type']})
@@ -32,19 +34,23 @@ def describe(card, by_id, recursive=False):
 
 
 def member_hashes(card, by_id):
-    return {r['targetId']: by_id[r['targetId']].content_hash for r in card.relations
-            if r.get('type') in MEMBER_RELATIONS and r.get('targetId') in by_id}
+    lookup = loader.card_lookup(by_id.values())
+    return {r['targetId']: lookup[r['targetId']].content_hash
+            for r in loader.resolve_relations(card, lookup)
+            if r.get('type') in MEMBER_RELATIONS and r.get('targetId') in lookup}
 
 
 def open_children(card, by_id):
-    return [r['targetId'] for r in card.relations if r.get('type') == 'contains'
-            and r.get('targetId') in by_id
-            and by_id[r['targetId']].fm.get('workStatus') != 'closed']
+    lookup = loader.card_lookup(by_id.values())
+    return [r['targetId'] for r in loader.resolve_relations(card, lookup) if r.get('type') == 'contains'
+            and r.get('targetId') in lookup
+            and lookup[r['targetId']].fm.get('workStatus') != 'closed']
 
 
 def children_first(items, by_id):
     """Process explicitly reviewed subrequirements before parents, independent of UI order."""
     grouped = {it.get('cardId'): it for it in items}
+    lookup = loader.card_lookup(by_id.values())
     ordered, seen = [], set()
     def visit(item):
         cid = item.get('cardId')
@@ -53,7 +59,7 @@ def children_first(items, by_id):
         seen.add(cid)
         card = by_id.get(cid)
         if card and card.type == 'requirement':
-            for rel in card.relations:
+            for rel in loader.resolve_relations(card, lookup):
                 if rel.get('type') == 'contains' and rel.get('targetId') in grouped:
                     visit(grouped[rel['targetId']])
         ordered.append(item)

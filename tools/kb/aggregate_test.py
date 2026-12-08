@@ -37,6 +37,32 @@ class AggregationTests(unittest.TestCase):
 
     def rel(self,typ,cid): return {'type':typ,'targetId':cid}
 
+    def test_renamed_child_stays_visible_and_blocks_parent_until_completed(self):
+        from kbcli import aggregate
+        child=self.add('child','requirement',workStatus='open')
+        parent=self.add('parent','requirement',[self.rel('contains',child)],workStatus='open')
+        renamed=child.rsplit('/',1)[0]+'/renamed-child';ops.rename(self.root,child,renamed)
+        known={c.id:c for c in loader.load_cards(self.root)[0]}
+        self.assertEqual([renamed],[m['id'] for m in aggregate.describe(known[parent],known)['members']])
+        self.assertEqual([renamed],aggregate.open_children(known[parent],known))
+        self.assertEqual([parent],[m['id'] for m in aggregate.describe(known[renamed],known)['incoming']])
+        self.assertEqual({renamed},set(aggregate.member_hashes(known[parent],known)))
+        self.assertFalse([i.message for i in self.issues() if i.severity=='error'])
+        result=self.apply(self.payload([parent]));self.assertEqual(1,result['invalid'])
+        self.assertEqual('open',self.get(parent).fm['workStatus'])
+        # Parent first in the exported file must still process the renamed child first.
+        result=self.apply(self.payload([parent,renamed]),dry=True);self.assertEqual(0,result['invalid'])
+        result=self.apply(self.payload([parent,renamed]));self.assertEqual(2,result['applied'])
+        with self.assertRaisesRegex(SystemExit,'父需求'):
+            ops.reopen(self.root,renamed,'tester','Changed scope')
+
+    def test_relations_using_aliases_still_detect_cycles(self):
+        a=self.add('module-a','module');b=self.add('module-b','module',[self.rel('contains',a)])
+        ops.rename(self.root,a,a+'-renamed')
+        card=self.get(a+'-renamed');card.fm['relations']=[self.rel('contains',b)]
+        Path(card.path).write_text(loader.dump_card(card.fm,card.body))
+        self.assertTrue(any(i.rule=='KB-REL-002' for i in self.issues()))
+
     def issues(self): return lint.run_lint(self.root,loader.load_cards(self.root)[0])
 
     def payload(self,ids):

@@ -86,19 +86,12 @@ Skill 与 npm 使用同一份工具源码，构建时通过白名单封装。默
 ## 验证
 
 ```bash
-.venv/bin/python tools/kb/preanalysis_test.py
-.venv/bin/python tools/kb/prd_test.py
-.venv/bin/python tools/kb/sustainability_test.py
-.venv/bin/python tools/kb/aggregate_test.py
-.venv/bin/python tools/kb/regression.py
-.venv/bin/python tools/kb/selftest.py
-.venv/bin/python tools/card-viewer/smoke.py
-.venv/bin/python tools/skill_test.py
-.venv/bin/python tools/npm_test.py
-.venv/bin/python tools/repository_test.py
+.venv/bin/python tools/check.py
 ```
 
-测试在临时目录生成通用合成数据，不依赖维护者的归档、业务仓库或账号。页面脚本与 npm 测试需要 Node；普通 Python 工具使用不需要。
+统一入口覆盖核心流程、工作台、重建、备份恢复及 Skill/npm 安装；也可单独运行相应的 `*_test.py`。测试在临时目录生成通用合成数据，不依赖维护者的归档、业务仓库或账号。页面脚本与 npm 测试需要 Node；普通 Python 工具使用不需要。
+
+已安装 Chrome/Chromium 时，可用 `.venv/bin/python tools/check.py --browser` 一并验证真实浏览器中的宽/窄屏下拉布局、填写恢复、导出降级与提示关闭；单独运行用 `.venv/bin/python tools/browser_test.py`。浏览器可由 `KB_TEST_BROWSER` 指定，无需启动服务或安装测试框架。此项仅供开发验证，不是使用 Skill 的前置步骤。GitHub Checks 配置 Python 3.9/3.13 回归，并在 3.13 环境执行浏览器检查。
 
 维护者的设计稿、历史记录、本地知识及旧构建产物集中放 `_local/`，整个目录由 Git 忽略。`.venv`、`.codegraph` 等运行目录保持标准位置并单独忽略，不属于源码或分发包。
 

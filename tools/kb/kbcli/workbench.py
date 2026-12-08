@@ -387,7 +387,7 @@ renderDocuments=function(selected){
   d.appendChild(el('h3',{},doc.document+' · '+doc.version));
   const analysis=doc.analysis||{findings:[],retrieval:[],affectedFindings:[]};
   d.appendChild(section('预分析线索与变化',el('div',{},el('p',{class:'hint'},analysis.affectedFindings.length?'需重新分析：'+analysis.affectedFindings.join('、'):'已保存线索未发现来源变化；仍需人工核对适用性。'),...analysis.findings.map(f=>el('div',{class:'entry'},el('strong',{},f.id+' · '+f.text),el('p',{class:'hint'},(f.stale?'需重新分析':({verified:'已证实',pending:'待验证',excluded:'已排除'}[f.verification]||f.verification))+' · 裁决：'+({accept:'接受',reject:'驳回',defer:'待定'}[f.decision?.verdict]||'尚未裁决')))))));
-  d.appendChild(section('检索覆盖与未命中',el('div',{},...analysis.retrieval.map(r=>el('div',{class:'entry'},el('strong',{},r.query),el('p',{},({found:'已找到候选',unknown:'当前范围未发现，无法判断是否实现','not-implemented':'已核查限定范围内未实现'}[r.outcome]||r.outcome)),el('pre',{},JSON.stringify({scope:r.scope,limitations:r.limitations},null,2)))))));
+  d.appendChild(section('检索覆盖与未命中',el('div',{},...analysis.retrieval.map(r=>el('div',{class:'entry'},el('strong',{},r.query),el('p',{},r.stale?'依据或检索范围已变化，需重新核对；历史结论仅供参考':({found:'已找到候选',unknown:'当前范围未发现，无法判断是否实现','not-implemented':'已核查限定范围内未实现'}[r.outcome]||r.outcome)),el('pre',{},JSON.stringify({scope:r.scope,limitations:r.limitations},null,2)))))));
   d.appendChild(section('需求条款锚点',el('div',{},...(doc.anchors||[]).map(a=>el('div',{class:'entry'},el('code',{},a.id),el('p',{},a.text))))));
   const packagePrompt='请为需求文档 '+doc.document+' 导出可追溯的需求分析包，包含当前版本、检索范围、证据与人工裁决。';
   d.appendChild(el('div',{class:'rework-prompt'},el('span',{},'交给 Agent：'+packagePrompt),el('button',{type:'button',onclick:event=>copyPrompt(packagePrompt,event.currentTarget)},'复制提示词')));

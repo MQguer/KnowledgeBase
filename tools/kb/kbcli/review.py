@@ -177,7 +177,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'patchApplied': bool((ov_meta.get('patchedBy') or {}).get(c.id)),
             'refs': c.code_refs,
             'evidence': c.evidence_items,
-            'relations': c.relations,
+            'relations': loader.resolve_relations(c, loader.card_lookup(by_id.values())),
         })
     export_dir = os.path.join(root, 'generated', 'review', 'exports')
     os.makedirs(export_dir, exist_ok=True)

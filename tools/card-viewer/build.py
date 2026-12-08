@@ -132,7 +132,7 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False):
             'confidence': derive_confidence(fm),
             'refs': fm.get('refs') or {},
             'evidence': fm.get('evidence') or {},
-            'relations': fm.get('relations') or [],
+            'relations': loader.resolve_relations(card, loader.card_lookup(visible.values())),
             'reviewFeedback': fm.get('reviewFeedback') or [],
             'aliases': fm.get('aliases') or [],
             'supersedes': fm.get('supersedes') or [],

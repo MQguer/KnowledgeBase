@@ -104,6 +104,7 @@ def overlap_scope(a,b):
 
 def similar(cards,card=None,query='',limit=10,include_restricted=False):
     cards=_visible(cards,include_restricted)
+    lookup=loader.card_lookup(cards)
     text=(card.fm.get('title','')+' '+card.fm.get('summary','')+' '+card.body) if card else query
     q=terms(text);out=[]
     refs={(r.get('repo'),r.get('kind'),r.get('ref')) for r in card.code_refs} if card else set()
@@ -114,7 +115,7 @@ def similar(cards,card=None,query='',limit=10,include_restricted=False):
         declared=False
         shared_refs=refs&{(r.get('repo'),r.get('kind'),r.get('ref')) for r in c.code_refs}
         # Check both directions explicitly; a stated conflict is a candidate even without textual similarity.
-        if card:declared=any(r.get('type')=='contradicts' and r.get('targetId')==c.id for r in card.relations) or any(r.get('type')=='contradicts' and r.get('targetId')==card.id for r in c.relations)
+        if card:declared=any(r.get('type')=='contradicts' and r.get('targetId')==c.id for r in loader.resolve_relations(card,lookup)) or any(r.get('type')=='contradicts' and r.get('targetId')==card.id for r in loader.resolve_relations(c,lookup))
         if score<0.18 and not shared_refs and not declared:continue
         reasons=[]
         if share:reasons.append('共享词项: '+', '.join(sorted(share)[:12]))
@@ -183,7 +184,8 @@ def report(root,cards,include_restricted=False):
     counts={kind:sum(f['kind']==kind for f in records) for kind in ('useful','error','miss')}
     counts['open']=sum(not f.get('resolved') for f in records)
     pending_cards,_=revisions.pending(root)
-    referenced={r.get('targetId') for c in cards for r in c.relations}
+    lookup=loader.card_lookup(cards)
+    referenced={r.get('targetId') for c in cards for r in loader.resolve_relations(c,lookup)}
     return {'cards':len(cards),'feedback':counts,'unresolvedFeedback':[f for f in records if not f.get('resolved')],
             'pendingRevisions':[c.id for c in pending_cards if c.id in known],
             'orphans':[c.id for c in cards if c.id not in referenced and not c.relations],
