@@ -105,7 +105,7 @@ nav button{min-height:32px;padding:5px 10px;font-size:13px}
 #filters-toggle{order:4;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px;font-size:13px}
 #filters-toggle[aria-expanded=true]{color:var(--brand);background:var(--chip);border-color:var(--brand)}
 #q{order:5;flex:1 0 100%;padding:8px 12px}
-.layout.scene-browse{grid-template-columns:270px minmax(0,1fr)}
+.layout.scene-browse{grid-template-columns:var(--card-nav-width) minmax(0,1fr)}
 .scene-browse>aside{display:none}
 .scene-browse.filters-open>aside{display:flex;grid-column:1/-1;gap:12px 22px;align-items:flex-start;flex-wrap:wrap;max-height:230px;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 18px}
 .scene-browse.filters-open>aside .facet{margin:0;min-width:120px;max-width:260px}
@@ -139,8 +139,8 @@ nav button{min-height:32px;padding:5px 10px;font-size:13px}
 .scene-todos>.list .card{display:block;width:100%;min-height:0;padding:13px 15px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);text-align:left}
 .scene-todos>.list .card:hover{background:var(--chip)}
 .scene-todos>.list .card.sel{background:var(--chip);box-shadow:inset 3px 0 var(--brand)}
-.scene-todos>.list .card .t{font-size:14px;line-height:1.45}
-.scene-todos>.list .todo-list-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:11px;color:var(--muted)}
+.scene-todos>.list .card .t{font-size:var(--card-nav-title-size);line-height:1.45}
+.scene-todos>.list .todo-list-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-size:var(--card-nav-meta-size);color:var(--muted)}
 .scene-todos>.list .todo-list-meta .hint{overflow-wrap:anywhere}
 .todo-detail-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 16px;font-size:12px;color:var(--muted)}
 .todo-detail-meta .todo-doc-open{padding:3px 7px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--brand);font-size:11px}
@@ -183,7 +183,7 @@ nav button{min-height:32px;padding:5px 10px;font-size:13px}
 .rework-prompt span{flex:1 1 340px;min-width:0;overflow-wrap:anywhere}
 .rework-prompt button{flex:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--chip);color:var(--brand);font-size:12px}
 .rework-prompt button:hover{border-color:var(--brand)}
-@media(max-width:1100px){.layout.scene-browse{grid-template-columns:250px minmax(0,1fr)}.scene-browse>.list{grid-column:1;max-height:none}.scene-browse>main,.scene-review>main{grid-column:auto}.scene-review>aside{grid-row:auto}.scene-review>main,.scene-maintenance>main{grid-column:1}.scene-documents>main{grid-column:2}}
+@media(max-width:1100px){.layout.scene-browse{grid-template-columns:var(--card-nav-width) minmax(0,1fr)}.scene-browse>.list{grid-column:1;max-height:none}.scene-browse>main,.scene-review>main{grid-column:auto}.scene-review>aside{grid-row:auto}.scene-review>main,.scene-maintenance>main{grid-column:1}.scene-documents>main{grid-column:2}}
 @media(max-width:700px){header{padding:10px 12px}header h1{width:auto;font-size:16px}nav{order:4;width:100%;flex-wrap:wrap}nav button{padding:6px 9px}.stats-panel{order:2;margin-left:auto}.stats-panel[open]{order:5}#filters-toggle{order:3}#q{order:6}.scene-browse.filters-open>aside{display:flex;max-height:none}.scene-browse>.list{max-height:min(36dvh,320px)}.scene-review>aside{padding:5px 12px}.scene-review>aside h3{width:100%;margin:4px 0 0}.scene-tab{padding:8px 10px}.scene-review>main{padding:12px}#review-frame{height:max(760px,85dvh)}}
 @media(max-width:700px){.scene-todos>aside{padding:10px 12px}.scene-todos .todo-actor,.scene-todos .todo-status{flex:1 1 150px;width:auto}.scene-todos .todo-search{flex:1 1 100%;max-width:none}.scene-todos .todo-actions{margin-left:0}.scene-todos>.list{max-height:min(36dvh,320px);overflow:auto}.scene-todos>main{padding:18px 14px}}
 @media(prefers-color-scheme:dark){nav button[aria-current=page]{box-shadow:none}}
@@ -317,7 +317,7 @@ function renderTodoTools(){
 function renderTodoList(){
   const list=document.getElementById('list');list.innerHTML='';const todos=DATA.cards.filter(c=>c.type==='todo'&&(state.todoFilter==='all'||c.todoStatus===state.todoFilter)&&(!state.q||(c.question+' '+c.title+' '+c.summary).toLowerCase().includes(state.q.toLowerCase())));
   list.appendChild(el('div',{class:'group-title'},'待办 '+todos.length+' 项'));
-  for(const c of todos)list.appendChild(el('button',{class:'card'+(state.sel===c.id?' sel':''),type:'button',onclick:()=>select(c.id)},el('div',{class:'t'},c.question||c.title),el('div',{class:'todo-list-meta'},badge(c.todoStatus),state.todoForm[c.id]?.action?badge('已填写，待导出'):null,el('span',{class:'hint'},c.prdRef?.document||''))));
+  list.appendChild(cardNavigation(todos,'id',c=>el('button',{class:'card'+(state.sel===c.id?' sel':''),type:'button',onclick:()=>select(c.id)},el('div',{class:'t'},c.question||c.title),el('div',{class:'meta todo-list-meta'},badge(c.todoStatus),state.todoForm[c.id]?.action?badge('已填写，待导出'):null,el('span',{class:'hint'},c.prdRef?.document||'')))));
   if(!todos.length)list.appendChild(el('div',{class:'empty'},state.todoFilter==='open'?'当前没有待处理事项。可切换状态查看处理记录。':'没有匹配的待办。'));
 }
 function renderTodos(){renderTodoTools();renderTodoList();const c=DATA.cards.find(c=>c.id===state.sel&&c.type==='todo');if(c)renderTodoDetail(c);else{const d=document.getElementById('detail');d.innerHTML='';d.appendChild(el('div',{class:'empty todo-empty'},'从左侧选择一项待办，阅读问题后填写处理结论。'));}}

@@ -30,7 +30,7 @@ def describe(card, by_id, recursive=False):
             if rel.get('targetId') == card.id and rel.get('type') in MEMBER_RELATIONS:
                 incoming.append({'id': source.id, 'title': source.fm.get('title'),
                                  'type': source.type, 'relation': rel['type']})
-    return {'members': members, 'incoming': incoming}
+    return {'members': members, 'incoming': incoming, 'tree': containment_tree(card, by_id)}
 
 
 def member_hashes(card, by_id):
@@ -68,3 +68,22 @@ def children_first(items, by_id):
     # Preserve duplicate entries so the existing apply validator can reject them.
     ordered.extend(it for n, it in enumerate(items) if any(prev.get('cardId') == it.get('cardId') for prev in items[:n]))
     return ordered
+
+
+def containment_tree(card, by_id):
+    """Presentation only: preserve each parent edge, stop cycles on the current path."""
+    lookup = loader.card_lookup(by_id.values())
+    def children(current, path):
+        result, seen = [], set()
+        for rel in loader.resolve_relations(current, lookup):
+            cid = rel.get('targetId')
+            if rel.get('type') != 'contains' or cid in seen or cid not in by_id:
+                continue
+            seen.add(cid)
+            target = by_id[cid]
+            cycle = cid in path
+            result.append({'id': cid, 'title': target.fm.get('title'), 'type': target.type,
+                           'status': target.status, 'workStatus': target.fm.get('workStatus'),
+                           'cycle': cycle, 'children': [] if cycle else children(target, path | {cid})})
+        return result
+    return children(card, {card.id})

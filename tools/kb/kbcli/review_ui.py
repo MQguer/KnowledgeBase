@@ -110,7 +110,7 @@ details{background:var(--panel)}
 @media(max-width:1000px){.layout{grid-template-columns:200px minmax(0,1fr)}aside{grid-column:1/-1;display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-bottom:1px solid var(--line)}aside .facet{margin:0}aside input,aside select{width:auto;min-width:150px}.list{max-height:none}main{padding:20px}}
 @media(max-width:700px){header{position:static;padding:12px 14px}.review-heading{display:block}.review-heading .stats{display:flex;justify-content:flex-start;margin-top:6px}.review-heading .export-state{display:inline-block;margin-top:6px}.review-toolbar input{flex:1 1 160px;width:auto}.review-toolbar button{flex:1 1 auto}.layout{display:block}aside{display:block;border-right:0;padding:14px}aside input,aside select{width:100%}.list{max-height:min(34dvh,300px);overflow:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px 14px}.reviewbox{padding:15px}.purpose-notice,.export-result{padding:10px 14px}}
 /* Keep every filter aligned on one baseline while giving the card and body the width. */
-.layout{grid-template-columns:260px minmax(0,1fr);grid-template-rows:max-content minmax(0,1fr)}
+.layout{grid-template-columns:var(--card-nav-width) minmax(0,1fr);grid-template-rows:max-content minmax(0,1fr)}
 .layout>aside{grid-column:1/-1;display:flex;align-items:flex-end;gap:8px 16px;flex-wrap:wrap;overflow:visible;padding:10px 18px;border-right:0;border-bottom:1px solid var(--line)}
 .layout>.list{grid-column:1;max-height:none}
 .layout>main{grid-column:2}
@@ -169,6 +169,28 @@ main details.review-section[open]>summary::after{transform:rotate(225deg)}
 @media(max-width:700px){.layout{display:block}.layout>aside{display:flex;padding:12px 14px}.layout>.list{max-height:min(34dvh,300px);overflow:auto}.layout>main{padding:18px 14px}aside .search-facet{max-width:none}.review-card-meta{grid-template-columns:minmax(0,1fr)}.review-form-section,.reviewbox .actions{padding:15px}.reviewbox .field-row,.reviewbox>.muted{margin-left:15px;margin-right:15px}.reviewbox .segmented{width:100%}.review-toolbar button:not(.primary){flex:0 0 auto}}
 @media(prefers-color-scheme:dark){.export-state.bad{background:#491e1e;color:#f5b5b5;border-color:#b54545}.segmented .seg:hover{background:var(--chip)}}
 ''' + ui_tokens.BADGE_CSS
+CSS += r'''
+header{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;padding:12px 18px}
+.review-heading{flex:1 1 330px;gap:6px 12px;min-width:0}
+.review-heading h1{font-size:16px;white-space:nowrap}
+.review-heading .export-state{font-size:11px;line-height:1.5}
+.review-toolbar{flex:0 1 auto;margin-left:0;gap:8px}
+.review-toolbar input{width:125px;height:32px;padding:5px 9px;font-size:12px}
+.review-toolbar button{min-height:32px;padding:5px 10px;font-size:12px}
+.review-toolbar .muted{font-size:12px}
+.review-overview,.review-more{position:relative;margin:0;padding:0;border:0;background:transparent}
+.review-overview>summary,.review-more>summary{display:flex;align-items:center;gap:7px;list-style:none;min-height:30px;padding:4px 8px;border-radius:6px;color:var(--muted);font-size:12px;cursor:pointer;white-space:nowrap}
+.review-overview>summary::-webkit-details-marker,.review-more>summary::-webkit-details-marker{display:none}
+.review-overview>summary::after,.review-more>summary::after{content:'⌄';font-size:12px}
+.review-overview>summary:hover,.review-more>summary:hover{color:var(--text);background:var(--chip)}
+.review-heading .review-overview .stats,.review-more-menu{position:absolute;top:calc(100% + 6px);z-index:35;display:flex;flex-direction:column;gap:6px;margin:0;padding:12px;min-width:180px;max-width:calc(100vw - 36px);border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:var(--shadow);font-size:12px}
+.review-heading .review-overview .stats{left:0}
+.review-more-menu{right:0;min-width:145px;padding:5px;gap:2px}
+.review-toolbar .review-more-menu button{width:100%;text-align:left;color:var(--text);padding:7px 10px}
+body.embedded header{padding:8px 16px}
+@media(max-width:700px){header{align-items:flex-start;padding:10px 12px;gap:8px}.review-heading{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;margin:0}.review-heading .export-state{margin:0}.review-toolbar{width:100%;flex-wrap:wrap;gap:6px}.review-toolbar input{flex:1 1 90px;width:90px;min-width:70px}.review-toolbar button{flex:0 0 auto}.review-toolbar .review-more{margin-left:auto}.review-heading .review-overview .stats{left:auto;right:0}.review-overview{margin-left:auto}}
+'''
+
 JS=ui_tokens.SELECT_JS + r'''
 function findingsReady(it,form){return (it.analysis?.findings||[]).every(f=>{const decision=form.findings?.[f.id]||f.decision;return !f.stale&&decision&&['accept','reject','defer'].includes(decision.verdict)&&!!decision.reason?.trim()&&!(f.blocking&&decision.verdict==='defer');});}
 function renderFindings(parent,it,form){
@@ -452,4 +474,13 @@ function saveReviewDraft(){const url=URL.createObjectURL(new Blob([JSON.stringif
 document.getElementById('reviewer').addEventListener('input',()=>{sendDraft();queueAutosave();});
 document.getElementById('save-draft').addEventListener('click',saveReviewDraft);
 document.getElementById('load-draft').addEventListener('click',()=>{const input=el('input',{type:'file',accept:'.json,application/json'});input.addEventListener('change',async()=>{try{if(input.files[0])restoreReviewDraft(JSON.parse(await input.files[0].text()));}catch(e){alert('无法恢复填写：'+e.message);}});input.click();});
+'''
+
+JS += r'''
+window.addEventListener('pointerdown',event=>{
+  for(const menu of document.querySelectorAll('header .review-more[open],header .review-overview[open]'))if(!menu.contains(event.target))menu.open=false;
+});
+window.addEventListener('keydown',event=>{
+  if(event.key==='Escape')for(const menu of document.querySelectorAll('header .review-more[open],header .review-overview[open]'))menu.open=false;
+});
 '''

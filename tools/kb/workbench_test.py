@@ -43,6 +43,32 @@ class WorkbenchTests(unittest.TestCase):
         self.assertNotIn(r['id'],[i['cardId'] for i in knowledge]);self.assertIn(r['id'],[i['cardId'] for i in requirements])
         for s in sessions:self.assertTrue((Path(s['directory'])/'manifest.json').exists())
 
+    def test_navigation_in_browse_and_both_requirement_review_stages(self):
+        ids={}
+        for stage in ('proposal','development'):
+            names=[stage+'-parent',stage+'-child',stage+'-leaf']
+            ids[stage]=['kb/engineering/workflow/'+name for name in names]
+            for i,cid in enumerate(ids[stage]):
+                fm=loader.with_defaults(dict(id=cid,type='requirement',title='navigation '+('leaf' if i==2 else names[i]),
+                    owner='tester',summary='Synthetic navigation coverage.',requirementStage=stage,workStatus='open',
+                    status='draft' if stage=='proposal' else 'active',refs={'codeRefs':[]},
+                    evidence={'items':[{'kind':'doc','ref':'fixture','status':'valid'}]},
+                    relations=[{'type':'contains','targetId':ids[stage][i+1]}] if i<2 else []))
+                Path(self.root,'packs/demo/cards/engineering/workflow',names[i]+'.md').write_text(loader.dump_card(fm,'## 需求说明\nSynthetic navigation.\n## 验收与完成总结\nPending.\n'))
+        page,data=self.build()
+        def check(path,stage):
+            result=subprocess.run(['node',str(ROOT/'tools/kb/navigation-ui-test.js'),str(path),*ids[stage]],capture_output=True,text=True)
+            self.assertEqual(0,result.returncode,result.stdout+result.stderr)
+        check(page,'proposal')
+        for key,stage in [('requirements-pre','proposal'),('requirements','development')]:
+            session=next(s for s in data['reviewSessions'] if s['key']==key)
+            check(Path(session['directory'])/'index.html',stage)
+            # Workbench embeds the same template with each stage's actual session data.
+            embedded=Path(self.tmp.name)/(key+'-embedded.html')
+            payload=dict(session['data'],embedded=True)
+            embedded.write_text(data['reviewTemplate'].replace('__DATA__',json.dumps(payload,ensure_ascii=False).replace('<','\\u003c')))
+            check(embedded,stage)
+
     def test_exported_todo_is_previewed_then_applied(self):
         self.ingest();cid=self.todo();p=self.plan('answers',self.exported(cid))
         preview=self.cmd('prd','todo','apply',p,'--dry-run');self.assertEqual(1,preview['ready']);self.assertEqual('open',self.card(cid).fm['todoStatus'])

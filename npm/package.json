@@ -1,6 +1,6 @@
 {
   "name": "@gagerain/knowledge-base-skill",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Local knowledge cards, review workflows and offline visualization as an installable AI skill",
   "license": "MIT",
   "engines": {

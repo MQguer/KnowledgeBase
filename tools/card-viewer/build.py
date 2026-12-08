@@ -359,18 +359,10 @@ function match(c){
 function renderList(){
   const list=document.getElementById('list'); list.innerHTML='';
   const cards=DATA.cards.filter(match);
-  const groups={};
-  for(const c of cards){ const k=(c.domain||'')+' / '+(c.module||''); (groups[k]=groups[k]||[]).push(c); }
-  for(const k of Object.keys(groups).sort()){
-    list.appendChild(el('div',{class:'group-title'}, k+' ('+groups[k].length+')'));
-    for(const c of groups[k].sort((a,b)=>a.title.localeCompare(b.title,'zh'))){
-      const item=el('div',{class:'card'+(state.sel===c.id?' sel':''), 'data-id':c.id, onclick:()=>select(c.id)},
-        el('div',{class:'t'}, c.title||'(无标题)'),
-        el('div',{class:'id'}, c.id),
-        el('div',{style:'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px'}, badge(c.type,'type ty-'+c.type), badge(c.status,'status st-'+c.status), c.workStatus?badge(c.workStatus==='closed'?'已完成':c.requirementStage==='proposal'?'待预评审':c.requirementStage==='development'?'开发中':c.workStatus,'work w-'+c.workStatus):null, c.todoStatus?badge('待办 '+c.todoStatus):null));
-      list.appendChild(item);
-    }
-  }
+  const sorted=[...cards].sort((a,b)=>(a.title||a.id).localeCompare(b.title||b.id,'zh'));
+  list.appendChild(cardNavigation(sorted,'id',c=>el('div',{class:'card'+(state.sel===c.id?' sel':''),'data-id':c.id,onclick:()=>select(c.id)},
+    el('div',{class:'t'},c.title||'(无标题)'),el('div',{class:'id'},c.id),
+    el('div',{class:'meta'},badge(c.type,'type ty-'+c.type),badge(c.status,'status st-'+c.status),c.workStatus?badge(c.workStatus==='closed'?'已完成':c.requirementStage==='proposal'?'待预评审':'开发中','work w-'+c.workStatus):null,c.todoStatus?badge('待办 '+c.todoStatus):null))));
   if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
 }
 function hasContent(node){
@@ -448,16 +440,13 @@ function renderDetail(){
   const items=((c.evidence||{}).items)||[];
   if(items.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','ref','status','verifiedAt'].map(h=>el('th',{},h)))),el('tbody',{},...items.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.ref||''),el('td',{},r.status||''),el('td',{},r.verifiedAt?String(r.verifiedAt):''))))); wrap.appendChild(section('证据 ('+items.length+')', t, true));}
   const agg=c.aggregation||{};
-  if(['module','requirement'].includes(c.type)){
-    const box=el('div',{}), members=agg.members||[];
-    box.appendChild(el('p',{class:'hint'},'成员保留各自状态；包含关系递归展开并去重。'));
-    if(!members.length)box.appendChild(el('p',{},'尚未关联成员'));
-    const groups=[['直接成员',members.filter(x=>x.depth===0)],['子级展开',members.filter(x=>x.depth>0)]];
-    for(const [label,rows] of groups){if(!rows.length)continue;
-      const list=el('ul',{},...rows.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' ',badge(m.type),badge(m.status),m.workStatus?badge(m.workStatus):null,' · '+m.relation)));
-      const block=fold(label+' ('+rows.length+')',list);box.appendChild(block);
-    }
-    wrap.appendChild(section(c.type==='module'?'模块成员':'需求关联与子需求',box));
+  if(['module','requirement'].includes(c.type)||(agg.tree||[]).length){
+    const box=el('div',{}), related=(agg.members||[]).filter(x=>x.depth===0&&x.relation!=='contains');
+    box.appendChild(el('p',{class:'hint'},'包含关系按父子层级展示，成员保留各自状态。'));
+    if((agg.tree||[]).length)box.appendChild(containmentTree(agg.tree,id=>select(id)));
+    if(related.length)box.appendChild(fold('涉及成员 ('+related.length+')',el('ul',{},...related.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' ',badge(m.type),badge(m.status))))));
+    if(!(agg.tree||[]).length&&!related.length)box.appendChild(el('p',{},'尚未关联成员'));
+    wrap.appendChild(section(c.type==='module'?'模块成员':c.type==='requirement'?'需求关联与子需求':'包含关系',box,true));
   }
   const incoming=agg.incoming||[];
   if(incoming.length)wrap.appendChild(section('所属模块 / 涉及需求',el('ul',{},...incoming.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' · '+m.relation)))));
@@ -488,6 +477,9 @@ renderStats(); renderFilters(); renderList(); fromHash();
 '''
 
 
+from kbcli import relation_tree
+PAGE = PAGE.replace('</style>', relation_tree.CSS+'\n</style>',1)
+PAGE = PAGE.replace('const DATA =',relation_tree.JS+'\nconst DATA =',1)
 PAGE = PAGE.replace('</style>', workbench.CSS+'\n</style>',1)
 PAGE = PAGE.replace("img-src data:","img-src data:; frame-src 'self' about:",1)
 PAGE = PAGE.replace('<title>知识基座 · 卡片视图</title>','<title>知识基座 · 离线工作台</title>')

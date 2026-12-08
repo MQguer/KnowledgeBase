@@ -168,6 +168,24 @@ class AggregationTests(unittest.TestCase):
         fm=dict(c.fm,closedAt='2026-01-01',workStatus='closed')
         self.assertEqual(loader.canonical_hash(fm,c.body),loader.canonical_hash(dict(fm,closedAt=datetime.date(2026,1,1)),c.body))
 
+    def test_containment_tree_preserves_paths_aliases_cycles_and_visibility(self):
+        from kbcli import aggregate
+        leaf=self.add('tree-leaf','concept')
+        left=self.add('tree-left','module',[self.rel('contains',leaf)])
+        right=self.add('tree-right','module',[self.rel('contains',leaf)])
+        parent=self.add('tree-parent','module',[self.rel('contains',left),self.rel('contains',right),self.rel('involves',self.leaf)])
+        ops.rename(self.root,leaf,leaf+'-renamed')
+        known={c.id:c for c in loader.load_cards(self.root)[0]}
+        tree=aggregate.describe(known[parent],known)['tree']
+        self.assertEqual([left,right],[n['id'] for n in tree])
+        self.assertEqual(leaf+'-renamed',tree[0]['children'][0]['id'])
+        self.assertEqual(tree[0]['children'],tree[1]['children'])
+        known[leaf+'-renamed'].fm['relations']=[self.rel('contains',parent)]
+        cycle=aggregate.containment_tree(known[parent],known)[0]['children'][0]['children'][0]
+        self.assertTrue(cycle['cycle']);self.assertEqual([],cycle['children'])
+        del known[leaf+'-renamed']
+        self.assertEqual([],aggregate.containment_tree(known[parent],known)[0]['children'])
+
     def test_index_and_viewer_expose_members_and_backlinks(self):
         child=self.add('child','module',[self.rel('contains',self.leaf)])
         parent=self.add('parent','module',[self.rel('contains',child),self.rel('contains',self.leaf)])

@@ -54,6 +54,7 @@ class SkillPackageTests(unittest.TestCase):
         self.assertIn('LICENSE', names)
         self.assertIn('scripts/runtime/tools/card-viewer/build.py', names)
         self.assertIn('scripts/runtime/tools/kb/kbcli/review.py', names)
+        self.assertIn('scripts/runtime/tools/kb/kbcli/relation_tree.py', names)
         for name in names:
             self.assertFalse(set(Path(name).parts) & {'packs', 'events', 'generated', 'dist', '__pycache__', '.venv'})
             self.assertNotIn('design-v1.0', name)

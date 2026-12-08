@@ -200,7 +200,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.6.0'},
+        'generator': {'name': 'kb', 'version': '0.6.2'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -560,12 +560,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #toast{position:fixed;right:16px;bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:none}
 </style></head><body>
 <header>
-  <div class="review-heading"><h1>知识基座 · 评审</h1><span id="export-state" class="export-state" role="status" aria-live="polite"></span><div class="stats" id="stats"></div></div>
+  <div class="review-heading"><h1>知识基座 · 评审</h1><span id="export-state" class="export-state" role="status" aria-live="polite"></span><details class="review-overview"><summary>概览</summary><div class="stats" id="stats"></div></details></div>
   <div class="review-toolbar">
     <label class="muted" for="reviewer">评审人</label><input id="reviewer" placeholder="姓名或账号（必填）" size="16">
     <button class="primary" id="export">导出到知识库</button>
     <button id="download">下载一份</button>
-    <button id="save-draft">保存填写</button><button id="load-draft">继续填写</button><button id="copy">复制评审摘要</button>
+    <details class="review-more"><summary>更多操作</summary><div class="review-more-menu"><button id="save-draft">保存填写</button><button id="load-draft">继续填写</button><button id="copy">复制评审摘要</button></div></details>
   </div>
 </header>
 <div class="layout">
@@ -617,15 +617,16 @@ function match(i){if(state.query&&!((i.title||'')+' '+i.cardId+' '+(i.bodyHtml||
   if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.size===1&&state.f.err.has(0)&&!has)return false;if(state.f.err.size===1&&state.f.err.has(1)&&has)return false}return true}
 function renderList(){const list=document.getElementById('list');list.innerHTML='';
   const items=DATA.items.filter(match);
-  for(const i of items){const errs=i.issues.filter(x=>x.severity==='error').length;const act=(state.form[i.cardId]&&state.form[i.cardId].action)||'';
+  const makeCard=i=>{const errs=i.issues.filter(x=>x.severity==='error').length;const act=(state.form[i.cardId]&&state.form[i.cardId].action)||'';
     const meta=el('div',{class:'meta'},
       badge(i.type,'type ty-'+i.type),
       badge(i.status,'status st-'+i.status),
       i.workStatus?badge(i.workStatus==='closed'?'已完成':i.reviewPhase==='pre'?'待预评审':'开发中','work w-'+i.workStatus):null,
       errs?badge('错误 '+errs,'err'):null,
       el('span',{class:'fill-dot'+(act?' on '+act:''),title:act?({approve:'已通过',needsChange:'需修改',reject:'已拒绝'}[act]||'已填写'):'尚未填写评审结论','aria-label':act?'已填写':'未填写'}));
-    list.appendChild(el('div',{class:'card'+(state.sel===i.cardId?' sel':''),onclick:()=>select(i.cardId)},
-      el('div',{class:'t'},i.title),el('div',{class:'id'},i.cardId),meta))}
+    return el('div',{class:'card'+(state.sel===i.cardId?' sel':''),onclick:()=>select(i.cardId)},
+      el('div',{class:'t'},i.title),el('div',{class:'id'},i.cardId),meta);};
+  list.appendChild(cardNavigation(items,'cardId',makeCard));
   if(!items.length)list.appendChild(el('p',{class:'muted',style:'padding:12px'},'无匹配项'));
 }
 function select(id){state.sel=id;renderList();renderDetail()}
@@ -644,7 +645,10 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   d.appendChild(meta);
   if(it.type==='requirement')d.appendChild(el('p',{class:'muted requirement-hint'},it.reviewPhase==='pre'?'这是需求预评审：人工通过并应用后，需求成立并进入开发；不会关闭需求。请逐项裁决预分析线索。':'这是需求提测：通过并应用后关闭需求。请确认验收结果、最终关联清单与子需求完成情况；关联卡片不会自动获批。开发前的需求不宜通过。'));
   const members=(it.aggregation||{}).members||[];
-  if(members.length)d.appendChild(reviewSection('关联成员与子需求',el('ul',{},...members.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:''))))));
+  const tree=(it.aggregation||{}).tree||[];
+  if(tree.length)d.appendChild(reviewSectionPlain('包含关系',containmentTree(tree)));
+  const related=members.filter(m=>m.relation!=='contains');
+  if(related.length)d.appendChild(reviewSection('关联成员',el('ul',{},...related.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:''))))));
   if(it.revisionBase)d.appendChild(el('p',{class:'muted'},'独立修订评审：通过后替换正式版；需修改或拒绝均保留当前正式版。'));
   if(it.closeout){const blockers=it.closeout.deliveryBlockers||[];d.appendChild(reviewSection('需求收尾与知识整理',el('p',{class:'muted'},blockers.length?'需先处理以下事项，再刷新完成评审：':'请人工确认实际验收、关联知识与交付范围。'),el('ul',{},...blockers.map(x=>el('li',{},x))),reviewFold('查看完整收尾记录',el('pre',{class:'code'},JSON.stringify(it.closeout,null,2)))));}
   if((it.quality||{}).warnings?.length)d.appendChild(reviewSection('证据验证边界',el('ul',{},...it.quality.warnings.map(x=>el('li',{},x)))));
@@ -695,7 +699,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,findings:f.findings||{},...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.6.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.6.2'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
 document.getElementById('export').addEventListener('click',submitExport);
 document.getElementById('download').addEventListener('click',download);
@@ -713,3 +717,7 @@ PAGE=PAGE.replace('initForm();renderStats();renderFilters();renderList();',revie
 PAGE=PAGE.replace('</header>','<div id="review-notice" role="alert" style="width:100%;color:var(--warn)"></div></header><div id="purpose-notice" class="purpose-notice" role="note" hidden></div><div id="export-result" class="export-result" role="status" hidden></div>',1).replace('alert(', 'reviewAlert(')
 
 PAGE=PAGE.replace('if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);','if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);if(DATA.initialCard)select(DATA.initialCard);')
+
+from . import relation_tree
+PAGE=PAGE.replace('</style>',relation_tree.CSS+'\n</style>',1)
+PAGE=PAGE.replace('const DATA=',relation_tree.JS+'\nconst DATA=',1)

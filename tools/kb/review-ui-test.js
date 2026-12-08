@@ -13,11 +13,11 @@ class Element {
 }
 const nodes = {};
 const store = {};
-const windowEvents={};
+const windowEvents={},headerMenus=[];
 const context = vm.createContext({
-  document:{createElement:()=>new Element(),createTextNode:x=>x,
+  document:{createElement:()=>new Element(),createTextNode:x=>x,querySelectorAll:()=>headerMenus.filter(menu=>menu.open),
     getElementById:id=>nodes[id]||(nodes[id]=new Element())},
-  window:{innerHeight:900,addEventListener:(name,fn)=>windowEvents[name]=fn},
+  window:{innerHeight:900,addEventListener:(name,fn)=>{const previous=windowEvents[name];windowEvents[name]=(...args)=>{if(previous)previous(...args);fn(...args);};}},
   localStorage:{getItem:k=>Object.prototype.hasOwnProperty.call(store,k)?store[k]:null,
     setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];},
     get length(){return Object.keys(store).length;},key:i=>Object.keys(store)[i]??null},
@@ -36,6 +36,41 @@ assert.match(vm.runInContext("reviewSection('空', el('ul',{}))",context).childr
 assert.match(vm.runInContext("reviewFold('空', el('pre',{},''))",context).children[1].className,/empty/,'empty review folds hide the record body');
 assert.doesNotMatch(vm.runInContext("reviewSection('有', el('ul',{},'x'))",context).children[1].className,/empty/,'review sections with content keep the body');
 const detail=nodes.detail;
+// Both views share the same native details tree, with independently expandable branches.
+const relationTree=vm.runInContext("containmentTree([{id:'p',title:'父模块',type:'module',status:'active',children:[{id:'c',title:'子模块',children:[{id:'leaf',title:'规则',children:[]}]}]}])",context);
+const branch=relationTree.children[1].children[0].children[0];
+assert.equal(branch.open,true,'first level starts expanded');
+const nested=branch.children[1].children[0].children[0];
+assert.equal(nested.open,false,'deeper levels start collapsed');
+relationTree.children[0].children[0].events.click();assert.equal(nested.open,true);
+relationTree.children[0].children[1].events.click();assert.equal(branch.open,false);assert.equal(nested.open,false);
+
+// Navigation preserves parent edges and expansion state across selection renders.
+const navItems=[{id:'p',title:'父',relations:[{type:'contains',targetId:'c'}]},{id:'c',title:'子',relations:[]}];
+context.navItems=navItems;
+const nav=vm.runInContext("cardNavigation(navItems,'id',c=>el('button',{},c.title))",context);
+assert.equal(nav.children.length,1,'children are nested, not repeated as roots');
+const navRoot=nav.children[0],navToggle=navRoot.children[0].children[0];
+assert.equal(navRoot.children[1].children.length,1);
+assert.equal(navRoot.children[1].hidden,false);
+navToggle.events.click();assert.equal(navRoot.children[1].hidden,true);
+const rerendered=vm.runInContext("cardNavigation(navItems,'id',c=>el('button',{},c.title))",context);
+assert.equal(rerendered.children[0].children[1].hidden,true,'collapse survives rerender');
+context.navItems=[navItems[1]];
+assert.equal(vm.runInContext("cardNavigation(navItems,'id',c=>el('button',{},c.title))",context).children.length,1,'filtered children remain reachable');
+context.navItems=[{id:'a',relations:[{type:'contains',targetId:'b'}]},{id:'b',relations:[{type:'contains',targetId:'a'}]}];
+assert.equal(vm.runInContext("cardNavigation(navItems,'id',c=>el('button',{},c.id))",context).children.length,1,'cycles remain reachable without infinite recursion');
+context.navItems=[{id:'a',relations:[{type:'contains',targetId:'c'}]},{id:'b',relations:[{type:'contains',targetId:'c'}]},navItems[1]];
+const shared=vm.runInContext("cardNavigation(navItems,'id',c=>el('button',{},c.title||c.id))",context);
+assert.equal(shared.children.length,2,'shared children appear under both parents');
+assert.equal(shared.children[0].children[1].children.length,1);
+assert.equal(shared.children[1].children[1].children.length,1);
+
+const menu=new Element();menu.open=true;headerMenus.push(menu);
+windowEvents.pointerdown({target:menu});assert.equal(menu.open,true,'clicking inside a header menu keeps it open');
+windowEvents.pointerdown({target:new Element()});assert.equal(menu.open,false,'clicking outside closes header menus');
+menu.open=true;windowEvents.keydown({key:'Escape'});assert.equal(menu.open,false,'Escape closes header menus');
+
 const meta=detail.children.find(x=>x.className==='review-card-meta');
 assert.equal(meta.children.length,3,'review metadata keeps its fields plus the full-width summary row');
 const summary=meta.children.at(-1);
@@ -215,3 +250,7 @@ console.log('review conclusion toggle: PASS');
   assert.equal(vm.runInContext('state.dirty',context),true,'download fallback must not clear dirty flag');
   console.log('review export graceful download fallback: PASS');
 })().catch((error) => { console.error(error); process.exit(1); });
+
+
+vm.runInContext("DATA.items[0].aggregation={tree:[{id:'nested',title:'包含子卡',type:'module',status:'active',children:[]}],members:[]};renderDetail()",context);
+assert(nodes.detail.children.some(x=>x.children?.[0]?.children?.[0]==='包含关系'),'review renders containment for ordinary card types too');

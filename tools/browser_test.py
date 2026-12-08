@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools/kb'))
 from fixtures import populate_fixture
-from kbcli import prd, review
+from kbcli import prd, review, loader
 
 PROBE = r'''
 window.addEventListener('load',async()=>{
@@ -38,6 +38,21 @@ window.addEventListener('load',async()=>{
     check(document.documentElement.scrollWidth<=innerWidth+1,'Page has no horizontal overflow');
   }
   try{
+    const navigationRoot='kb/engineering/workflow/navigation-parent';
+    if((typeof DATA.cards!=='undefined'?DATA.cards:DATA.items).some(c=>(c.id||c.cardId)===navigationRoot)){
+      select(navigationRoot);
+      const parent=document.querySelector('#list .card[title="'+navigationRoot+'"]');
+      check(Boolean(parent),'Containment parent is present in real navigation');
+      check(getComputedStyle(parent.querySelector('.t')).fontSize==='16px','Navigation titles use the shared 16px size');
+      if(innerWidth>1000)check(Math.abs(document.getElementById('list').getBoundingClientRect().width-280)<2,'Navigation uses the shared 280px desktop width');
+      const branch=parent.closest('.nav-branch'),children=branch.querySelector(':scope > .nav-children');
+      const toggle=branch.querySelector(':scope > .nav-row > .nav-toggle');
+      check(children&&!children.hidden,'The first level starts expanded');
+      check(getComputedStyle(children.firstElementChild,'::before').borderLeftStyle==='solid','Parent-child guide is rendered');
+      toggle.click();check(children.hidden,'Disclosure collapses child navigation');
+      toggle.click();check(!children.hidden,'Disclosure expands child navigation');
+      check(document.documentElement.scrollWidth<=innerWidth+1,'Navigation does not create page overflow');
+    }
     window.alert=message=>{throw Error('Unexpected browser alert: '+message);};
     HTMLAnchorElement.prototype.click=function(){check(Boolean(this.download),'Export provides a download filename');};
     if(document.getElementById('nav-todos')){
@@ -76,6 +91,10 @@ def main():
         return 1
     with tempfile.TemporaryDirectory(prefix='kb-browser-') as temp:
         base = Path(temp);root = Path(populate_fixture(base / 'knowledge'))
+        parent='kb/engineering/workflow/navigation-parent';child='kb/engineering/workflow/navigation-child'
+        for cid,relations in [(parent,[{'type':'contains','targetId':child}]),(child,[])]:
+            fm=loader.with_defaults(dict(id=cid,type='requirement',title=cid.rsplit('/',1)[-1],owner='tester',summary='Synthetic browser navigation.',requirementStage='proposal',workStatus='open',refs={'codeRefs':[]},evidence={'items':[{'kind':'doc','ref':'fixture','status':'valid'}]},relations=relations))
+            Path(root,'packs/demo/cards/engineering/workflow',cid.rsplit('/',1)[-1]+'.md').write_text(loader.dump_card(fm,'## 需求说明\nSynthetic.\n## 验收与完成总结\nPending.\n'))
         source = base / 'prd.md';source.write_text('# PRD\n\n## Wording\nConfirm the displayed wording.\n')
         prd.ingest(root,'demo',file=source,card_prefix='kb/engineering/workflow',owner='tester')
         sid = prd.show(root,'demo')['sections'][-1]['id']
@@ -83,8 +102,14 @@ def main():
         spec = importlib.util.spec_from_file_location('browser_view', ROOT / 'tools/card-viewer/build.py')
         viewer = importlib.util.module_from_spec(spec);spec.loader.exec_module(viewer)
         workbench,_ = viewer.build(str(root),str(base / 'viewer'))
-        _,review_dir,_ = review.build(str(root),'draft')
-        for name,page in [('workbench',Path(workbench)),('review',Path(review_dir) / 'index.html')]:
+        _,review_dir,_ = review.build(str(root),'draft',purpose='knowledge')
+        _,pre_dir,_ = review.build(str(root),'all',purpose='requirements-pre')
+        for cid in (parent,child):
+            card=next(c for c in loader.load_cards(root)[0] if c.id==cid)
+            card.fm.update(status='active',requirementStage='development')
+            Path(card.path).write_text(loader.dump_card(card.fm,card.body))
+        _,completion_dir,_ = review.build(str(root),'all',purpose='requirements')
+        for name,page in [('workbench',Path(workbench)),('review',Path(review_dir) / 'index.html'),('pre-review',Path(pre_dir)/'index.html'),('completion-review',Path(completion_dir)/'index.html')]:
             page.write_text(page.read_text().replace('</body>','<script>'+PROBE+'</script></body>'))
             for width in (1440,390):
                 result = subprocess.run([browser,'--headless=new','--disable-gpu',
