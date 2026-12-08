@@ -45,6 +45,18 @@ window.addEventListener('load',async()=>{
       check(Boolean(parent),'Containment parent is present in real navigation');
       check(getComputedStyle(parent.querySelector('.t')).fontSize==='16px','Navigation titles use the shared 16px size');
       if(innerWidth>1000)check(Math.abs(document.getElementById('list').getBoundingClientRect().width-280)<2,'Navigation uses the shared 280px desktop width');
+      if(DATA.items){
+        const sections=[...document.querySelectorAll('#detail > details.review-section')];
+        const field=title=>sections.find(s=>s.querySelector(':scope > summary')?.textContent===title);
+        const contained=field('包含关系'),related=field('关联成员'),quality=field('知识质量检查'),diff=field('变更对比');
+        check(Boolean(contained&&related&&quality&&diff),'Review fields use shared user-facing titles');
+        const meta1=contained.querySelector('.tree-meta'),meta2=related.querySelector('.tree-meta');
+        check(getComputedStyle(meta1).fontSize===getComputedStyle(meta2).fontSize&&getComputedStyle(meta1).color===getComputedStyle(meta2).color,'Contained and related metadata use identical visual styles');
+        check(related.textContent.includes('决策 · 草稿'),'Related card metadata is localized');
+        check(contained.textContent.includes(DATA.items[0].reviewPhase==='pre'?'待预评审':'开发中'),'Contained requirements show the correct lifecycle stage');
+        const body=quality.querySelector(':scope > .review-section-body'),comparison=diff.querySelector(':scope > .review-section-body');
+        check(getComputedStyle(body).borderLeftWidth===getComputedStyle(comparison).borderLeftWidth&&getComputedStyle(body).paddingLeft===getComputedStyle(comparison).paddingLeft,'Quality checks use the same field body and guide line as other records');
+      }
       const branch=parent.closest('.nav-branch'),children=branch.querySelector(':scope > .nav-children');
       const toggle=branch.querySelector(':scope > .nav-row > .nav-toggle');
       check(children&&!children.hidden,'The first level starts expanded');
@@ -92,7 +104,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='kb-browser-') as temp:
         base = Path(temp);root = Path(populate_fixture(base / 'knowledge'))
         parent='kb/engineering/workflow/navigation-parent';child='kb/engineering/workflow/navigation-child'
-        for cid,relations in [(parent,[{'type':'contains','targetId':child}]),(child,[])]:
+        for cid,relations in [(parent,[{'type':'contains','targetId':child},{'type':'involves','targetId':'kb/engineering/workflow/commit-actions'}]),(child,[])]:
             fm=loader.with_defaults(dict(id=cid,type='requirement',title=cid.rsplit('/',1)[-1],owner='tester',summary='Synthetic browser navigation.',requirementStage='proposal',workStatus='open',refs={'codeRefs':[]},evidence={'items':[{'kind':'doc','ref':'fixture','status':'valid'}]},relations=relations))
             Path(root,'packs/demo/cards/engineering/workflow',cid.rsplit('/',1)[-1]+'.md').write_text(loader.dump_card(fm,'## 需求说明\nSynthetic.\n## 验收与完成总结\nPending.\n'))
         source = base / 'prd.md';source.write_text('# PRD\n\n## Wording\nConfirm the displayed wording.\n')

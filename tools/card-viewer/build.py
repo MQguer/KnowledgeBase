@@ -362,7 +362,7 @@ function renderList(){
   const sorted=[...cards].sort((a,b)=>(a.title||a.id).localeCompare(b.title||b.id,'zh'));
   list.appendChild(cardNavigation(sorted,'id',c=>el('div',{class:'card'+(state.sel===c.id?' sel':''),'data-id':c.id,onclick:()=>select(c.id)},
     el('div',{class:'t'},c.title||'(无标题)'),el('div',{class:'id'},c.id),
-    el('div',{class:'meta'},badge(c.type,'type ty-'+c.type),badge(c.status,'status st-'+c.status),c.workStatus?badge(c.workStatus==='closed'?'已完成':c.requirementStage==='proposal'?'待预评审':'开发中','work w-'+c.workStatus):null,c.todoStatus?badge('待办 '+c.todoStatus):null))));
+    el('div',{class:'meta'},badge(c.type,'type ty-'+c.type),badge(c.status,'status st-'+c.status),c.workStatus?badge(cardProgressLabel(c),'work w-'+c.workStatus):null,c.todoStatus?badge('待办 '+c.todoStatus):null))));
   if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
 }
 function hasContent(node){
@@ -417,7 +417,7 @@ function renderDetail(){
   d.innerHTML=''; const wrap=el('div',{class:'detail'});
   wrap.appendChild(el('div',{class:'detail-head',id:'detail-head'},el('h2',{},c.title||'(无标题)')));
   wrap.appendChild(el('div',{class:'sub'}, c.id+'　'+c.path));
-  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence), c.workStatus?badge(c.workStatus==='closed'?'已完成':c.requirementStage==='proposal'?'待预评审':c.requirementStage==='development'?'开发中':'需求 '+c.workStatus):null));
+  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence), c.workStatus?badge(cardProgressLabel(c)):null));
   wrap.appendChild(el('p',{class:'card-summary'},el('strong',{},'摘要'),el('span',{},c.summary||'—')));
   const meta=el('dl',{class:'card-meta'});
   const sc=c.scope||{};
@@ -444,14 +444,14 @@ function renderDetail(){
     const box=el('div',{}), related=(agg.members||[]).filter(x=>x.depth===0&&x.relation!=='contains');
     box.appendChild(el('p',{class:'hint'},'包含关系按父子层级展示，成员保留各自状态。'));
     if((agg.tree||[]).length)box.appendChild(containmentTree(agg.tree,id=>select(id)));
-    if(related.length)box.appendChild(fold('涉及成员 ('+related.length+')',el('ul',{},...related.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' ',badge(m.type),badge(m.status))))));
+    if(related.length)box.appendChild(fold('涉及成员 ('+related.length+')',relatedCards(related,id=>select(id))));
     if(!(agg.tree||[]).length&&!related.length)box.appendChild(el('p',{},'尚未关联成员'));
-    wrap.appendChild(section(c.type==='module'?'模块成员':c.type==='requirement'?'需求关联与子需求':'包含关系',box,true));
+    wrap.appendChild(section(c.type==='module'?'模块成员':c.type==='requirement'?'需求关联与子需求':'包含关系',box));
   }
   const incoming=agg.incoming||[];
-  if(incoming.length)wrap.appendChild(section('所属模块 / 涉及需求',el('ul',{},...incoming.map(m=>el('li',{},el('a',{onclick:()=>select(m.id)},m.title||m.id),' · '+m.relation)))));
+  if(incoming.length)wrap.appendChild(section('所属模块 / 涉及需求',relatedCards(incoming.map(m=>({...m,annotation:m.relation==='contains'?'包含本卡':'涉及本卡'})),id=>select(id))));
   const rels=c.relations||[];
-  if(rels.length){ const ul=el('ul',{}); for(const r of rels){ const a=el('a',{onclick:()=>select(r.targetId)}, r.targetId); ul.appendChild(el('li',{}, r.type+' → ', a, r.note?el('span',{class:'hint'},'（'+r.note+'）'):null)); } wrap.appendChild(section('关系', ul)); }
+  if(rels.length)wrap.appendChild(section('关系',relatedCards(rels.map(r=>({...DATA.cards.find(item=>item.id===r.targetId),id:r.targetId,annotation:[relationValueLabel(r.type),r.note].filter(Boolean).join(' · ')})),id=>select(id))));
   if((c.reviewFeedback||[]).length){ const ul=el('ul',{class:'timeline'}); for(const f of c.reviewFeedback){ ul.appendChild(el('li',{}, el('div',{}, f.action||''), el('div',{class:'when'}, (f.at||'')+' · '+(f.by||'')), el('div',{}, f.comment||''))); } wrap.appendChild(section('评审意见', ul, true)); }
   const evs=(c.history||{}).events||[]; const gits=(c.history||{}).git||[];
   const tl=el('ul',{class:'timeline'});

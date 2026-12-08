@@ -147,6 +147,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'module': c.fm.get('module'),
             'status': c.status,
             'workStatus': c.fm.get('workStatus'),
+            'requirementStage': c.fm.get('requirementStage'),
             'reviewPhase':phase,
             'analysis':analysis,
             'deliveryHash': prd.digest(delivery.record(root, c.id)) if c.type == 'requirement' else None,
@@ -200,7 +201,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.6.2'},
+        'generator': {'name': 'kb', 'version': '0.6.3'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -601,7 +602,7 @@ function reviewSectionPlain(title,...nodes){const empty=!nodes.some(hasContent);
 function reviewFold(title,...nodes){const empty=!nodes.some(hasContent);return el('details',{class:'review-section review-fold'},el('summary',{},title),el('div',{class:'review-section-body'+(empty?' empty':'')},...nodes))}
 function initForm(){for(const it of DATA.items){state.form[it.cardId]={action:null,disposition:null,checks:{...it.checks},comment:'',findings:{}}}}
 function renderStats(){const m=DATA.meta,s=document.getElementById('stats');s.innerHTML='';
-  for(const [k,v] of [['待评审',m.cards],['已填写',Object.values(state.form).filter(f=>f.action).length],['Lint 错误',m.lint.errors],['Lint 警告',m.lint.warnings],['生成',m.generatedAt.replace('T',' ')]]) s.appendChild(el('span',{},k+' ',el('b',{},String(v))));
+  for(const [k,v] of [['待评审',m.cards],['已填写',Object.values(state.form).filter(f=>f.action).length],['检查错误',m.lint.errors],['检查提醒',m.lint.warnings],['生成',m.generatedAt.replace('T',' ')]]) s.appendChild(el('span',{},k+' ',el('b',{},String(v))));
 }
 function renderFilters(){const f=document.getElementById('filters');f.innerHTML='';
   const mk=(title,vals,set)=>{const box=el('div',{class:'facet'},el('h3',{},title));const cs=el('div',{class:'chips'});
@@ -611,7 +612,7 @@ function renderFilters(){const f=document.getElementById('filters');f.innerHTML=
   f.appendChild(el('div',{class:'facet select-facet'},el('h3',{},'填写进度'),choicePicker([['all','全部进度'],['pending','未填写'],['filled','已填写']],state.progress||'all',value=>{state.progress=value;renderList();},'评审填写进度')));
   const search=el('input',{placeholder:'搜索标题、正文或标识',value:state.query||'', 'aria-label':'搜索评审卡片'});search.addEventListener('input',()=>{state.query=search.value;renderList();});f.appendChild(el('div',{class:'facet search-facet'},el('h3',{},'搜索'),search));
   const er=el('div',{class:'chips'});['有错误','无错误'].forEach((lab,idx)=>{const on=state.f.err.has(idx);er.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?state.f.err.delete(idx):state.f.err.add(idx);renderFilters();renderList()}},lab))});
-  f.appendChild(el('div',{class:'facet'},el('h3',{},'Lint'),er));
+  f.appendChild(el('div',{class:'facet'},el('h3',{},'质量检查'),er));
 }
 function match(i){if(state.query&&!((i.title||'')+' '+i.cardId+' '+(i.bodyHtml||'')).toLowerCase().includes(state.query.toLowerCase()))return false;if(state.progress==='pending'&&state.form[i.cardId]?.action)return false;if(state.progress==='filled'&&!state.form[i.cardId]?.action)return false;if(state.f.type.size&&!state.f.type.has(i.type))return false;if(state.f.status.size&&!state.f.status.has(i.status))return false;
   if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.size===1&&state.f.err.has(0)&&!has)return false;if(state.f.err.size===1&&state.f.err.has(1)&&has)return false}return true}
@@ -621,7 +622,7 @@ function renderList(){const list=document.getElementById('list');list.innerHTML=
     const meta=el('div',{class:'meta'},
       badge(i.type,'type ty-'+i.type),
       badge(i.status,'status st-'+i.status),
-      i.workStatus?badge(i.workStatus==='closed'?'已完成':i.reviewPhase==='pre'?'待预评审':'开发中','work w-'+i.workStatus):null,
+      i.workStatus?badge(cardProgressLabel(i),'work w-'+i.workStatus):null,
       errs?badge('错误 '+errs,'err'):null,
       el('span',{class:'fill-dot'+(act?' on '+act:''),title:act?({approve:'已通过',needsChange:'需修改',reject:'已拒绝'}[act]||'已填写'):'尚未填写评审结论','aria-label':act?'已填写':'未填写'}));
     return el('div',{class:'card'+(state.sel===i.cardId?' sel':''),onclick:()=>select(i.cardId)},
@@ -634,7 +635,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   if(!it){d.innerHTML='<p class="muted">从左侧选择一张卡片</p>';return}
   const form=state.form[it.cardId];d.innerHTML='';
   d.appendChild(el('h2',{},it.title));d.appendChild(el('div',{class:'sub'},it.cardId+'　'+it.path));
-  d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision),it.workStatus?badge(it.workStatus):null));
+  d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision),it.workStatus?badge(cardProgressLabel(it)):null));
   const meta=el('dl',{class:'review-card-meta'});
   const fields=[['域 / 模块',[it.domain,it.module].filter(Boolean).join(' / ')],['负责人',it.owner]];
   if((it.scope?.products||[]).length)fields.splice(1,0,['产品',it.scope.products.join('、')]);
@@ -646,15 +647,15 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   if(it.type==='requirement')d.appendChild(el('p',{class:'muted requirement-hint'},it.reviewPhase==='pre'?'这是需求预评审：人工通过并应用后，需求成立并进入开发；不会关闭需求。请逐项裁决预分析线索。':'这是需求提测：通过并应用后关闭需求。请确认验收结果、最终关联清单与子需求完成情况；关联卡片不会自动获批。开发前的需求不宜通过。'));
   const members=(it.aggregation||{}).members||[];
   const tree=(it.aggregation||{}).tree||[];
-  if(tree.length)d.appendChild(reviewSectionPlain('包含关系',containmentTree(tree)));
+  if(tree.length)d.appendChild(reviewSection('包含关系',containmentTree(tree)));
   const related=members.filter(m=>m.relation!=='contains');
-  if(related.length)d.appendChild(reviewSection('关联成员',el('ul',{},...related.map(m=>el('li',{},m.title+' · '+m.type+' · '+m.status+(m.workStatus?' · '+m.workStatus:''))))));
+  if(related.length)d.appendChild(reviewSection('关联成员',relatedCards(related)));
   if(it.revisionBase)d.appendChild(el('p',{class:'muted'},'独立修订评审：通过后替换正式版；需修改或拒绝均保留当前正式版。'));
   if(it.closeout){const blockers=it.closeout.deliveryBlockers||[];d.appendChild(reviewSection('需求收尾与知识整理',el('p',{class:'muted'},blockers.length?'需先处理以下事项，再刷新完成评审：':'请人工确认实际验收、关联知识与交付范围。'),el('ul',{},...blockers.map(x=>el('li',{},x))),reviewFold('查看完整收尾记录',el('pre',{class:'code'},JSON.stringify(it.closeout,null,2)))));}
   if((it.quality||{}).warnings?.length)d.appendChild(reviewSection('证据验证边界',el('ul',{},...it.quality.warnings.map(x=>el('li',{},x)))));
   if(it.acl==='restricted')d.appendChild(el('p',{style:'color:var(--bad)'},'受限内容：仅在本地评审，请勿分发页面'));
-  if(it.issues.length){const t=el('table',{},el('thead',{},el('tr',{},el('th',{},'级别'),el('th',{},'规则'),el('th',{},'说明'))),el('tbody',{},...it.issues.map(x=>el('tr',{},el('td',{},x.severity),el('td',{},x.rule),el('td',{},x.message)))));
-    d.appendChild(reviewSectionPlain('Lint 结果',t))} else d.appendChild(reviewSectionPlain('Lint 结果',el('p',{class:'muted'},'无问题')));
+  if(it.issues.length){const t=el('table',{},el('thead',{},el('tr',{},el('th',{},'级别'),el('th',{},'规则'),el('th',{},'说明'))),el('tbody',{},...it.issues.map(x=>el('tr',{},el('td',{},({error:'错误',warning:'提醒',info:'提示'}[x.severity]||x.severity)),el('td',{},x.rule),el('td',{},x.message)))));
+    d.appendChild(reviewSection('知识质量检查',el('p',{class:'muted'},'检查卡片结构、引用和适用范围等规范。'),t))} else d.appendChild(reviewSection('知识质量检查',el('p',{class:'muted'},'检查卡片结构、引用和适用范围等规范。'),el('p',{},'未发现问题')));
   d.appendChild(reviewSectionPlain('正文',el('div',{html:it.bodyHtml})));
   d.appendChild(reviewSection('变更对比',el('pre',{class:'diff'},it.diff.text)));
   if(it.reviewFeedback?.length)d.appendChild(reviewSection('历次评审记录与意见',el('ul',{},...it.reviewFeedback.map(f=>el('li',{},f.by+' · '+f.at+' · '+({approve:'通过',needsChange:'需修改',reject:'不通过'}[f.action]||f.action)+(f.disposition?' · '+(f.disposition==='retain'?'保留':'删除'):'')+' · '+(f.comment||''))))));
@@ -699,7 +700,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,findings:f.findings||{},...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.6.2'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.6.3'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
 document.getElementById('export').addEventListener('click',submitExport);
 document.getElementById('download').addEventListener('click',download);

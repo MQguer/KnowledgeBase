@@ -13,7 +13,7 @@ CSS = r'''
 .card-tree details[open]>summary::before{transform:rotate(90deg)}
 .card-tree summary:hover{background:color-mix(in srgb,var(--brand) 6%,transparent)}
 .card-tree .tree-leaf::before{content:'';position:absolute;left:10px;top:15px;width:4px;height:4px;border-radius:50%;background:var(--muted);opacity:.5}
-.card-tree .tree-meta{font-size:11px;font-weight:400;color:var(--muted);margin:0}
+.card-tree .tree-meta{font-size:var(--card-nav-meta-size);font-weight:400;color:var(--muted);margin:0}
 .card-tree .tree-actions{display:flex;justify-content:flex-end;gap:4px;margin:0 0 4px}
 .card-tree .tree-actions button{min-height:26px;padding:2px 7px;border:0;background:transparent;font-size:11px;color:var(--muted)}
 .card-tree .tree-actions button:hover{background:var(--chip);color:var(--brand)}
@@ -24,13 +24,25 @@ main .review-section-body .card-tree ul{padding-left:0}
 main .review-section-body .card-tree ul ul{padding-left:17px}
 '''
 JS = r'''
+function cardValueLabel(value){return ({module:'模块',requirement:'需求',concept:'概念',rule:'规则',interface:'接口',flow:'流程',pitfall:'问题经验',decision:'决策',todo:'待办',draft:'草稿',active:'正式',stale:'待复核',deprecated:'已弃用',archived:'已归档',open:'进行中',closed:'已完成'}[value]||value);}
+function relationValueLabel(value){return ({contains:'包含',involves:'涉及',related:'相关',dependsOn:'依赖',refines:'细化',contradicts:'冲突',supersedes:'替代'}[value]||value);}
+function cardProgressLabel(card){
+  if(!card.workStatus)return '';
+  if(card.workStatus==='closed')return '已完成';
+  if(card.type==='requirement'){
+    if(card.requirementStage==='proposal'||card.reviewPhase==='pre')return '待预评审';
+    if(card.requirementStage==='development'||card.reviewPhase==='completion')return '开发中';
+  }
+  return cardValueLabel(card.workStatus);
+}
+function cardMetadata(card){return [cardValueLabel(card.type),cardValueLabel(card.status),cardProgressLabel(card),card.annotation,card.cycle?'循环引用，已停止展开':''].filter(Boolean).join(' · ');}
+function relatedCards(rows,navigate){return containmentTree(rows.map(row=>({...row,children:[]})),navigate);}
 function containmentTree(nodes, navigate){
-  const labelText=value=>({module:'模块',requirement:'需求',concept:'概念',rule:'规则',interface:'接口',flow:'流程',pitfall:'问题经验',decision:'决策',todo:'待办',draft:'草稿',active:'正式',stale:'待复核',deprecated:'已弃用',archived:'已归档',open:'进行中',closed:'已完成'}[value]||value);
   const branches=[], box=el('div',{class:'card-tree'});
   function label(node){
     const title=node.title||node.id;
     return [navigate?el('button',{type:'button',class:'tree-link',onclick:e=>{e.stopPropagation();navigate(node.id)}},title):el('span',{},title),
-      el('span',{class:'tree-meta'},[node.type,node.status,node.workStatus].filter(Boolean).map(labelText).concat(node.cycle?['循环引用，已停止展开']:[]).join(' · '))];
+      el('span',{class:'tree-meta'},cardMetadata(node))];
   }
   function list(rows,depth){return el('ul',{},...rows.map(node=>{
     const li=el('li',{}), children=node.children||[];

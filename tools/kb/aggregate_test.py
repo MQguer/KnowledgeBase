@@ -168,6 +168,19 @@ class AggregationTests(unittest.TestCase):
         fm=dict(c.fm,closedAt='2026-01-01',workStatus='closed')
         self.assertEqual(loader.canonical_hash(fm,c.body),loader.canonical_hash(dict(fm,closedAt=datetime.date(2026,1,1)),c.body))
 
+    def test_related_and_contained_cards_keep_their_own_lifecycle_metadata(self):
+        from kbcli import aggregate
+        child=self.add('development-child','requirement',workStatus='open',requirementStage='development')
+        parent=self.add('proposal-parent','requirement',[self.rel('contains',child)],workStatus='open',requirementStage='proposal')
+        module=self.add('linked-module','module',[self.rel('involves',child)])
+        known={c.id:c for c in loader.load_cards(self.root)[0]}
+        description=aggregate.describe(known[parent],known)
+        self.assertEqual('development',description['members'][0]['requirementStage'])
+        self.assertEqual('development',description['tree'][0]['requirementStage'])
+        incoming=aggregate.describe(known[child],known)['incoming']
+        self.assertEqual('proposal',next(row for row in incoming if row['id']==parent)['requirementStage'])
+        self.assertEqual('module',next(row for row in incoming if row['id']==module)['type'])
+
     def test_containment_tree_preserves_paths_aliases_cycles_and_visibility(self):
         from kbcli import aggregate
         leaf=self.add('tree-leaf','concept')

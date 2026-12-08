@@ -210,7 +210,7 @@ function renderFindings(parent,it,form){
   }
   parent.appendChild(reviewSection('需求预分析与人工裁决',contents));
 }
-function humanLabel(value){return ({rule:'规则',interface:'接口',flow:'流程',concept:'概念',pitfall:'问题经验',decision:'决策',module:'模块',requirement:'需求',draft:'草稿',active:'正式',stale:'待复核',open:'进行中',closed:'已完成'})[value]||value;}
+function humanLabel(value){return cardValueLabel(value);}
 
 const EMBEDDED=!!(typeof DATA!=='undefined'&&DATA.embedded);
 if(EMBEDDED&&document.body)document.body.classList.add('embedded');

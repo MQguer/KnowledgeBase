@@ -4,6 +4,13 @@ AGGREGATE_TYPES = {'module', 'requirement'}
 MEMBER_RELATIONS = {'contains', 'involves'}
 
 
+def card_summary(card):
+    """Shared presentation data; lifecycle fields belong to the referenced card."""
+    return {'id':card.id, 'title':card.fm.get('title'), 'type':card.type,
+            'status':card.status, 'workStatus':card.fm.get('workStatus'),
+            'requirementStage':card.fm.get('requirementStage')}
+
+
 def describe(card, by_id, recursive=False):
     """Describe visible members and incoming links; shared descendants appear once."""
     members, seen = [], {card.id}
@@ -19,17 +26,14 @@ def describe(card, by_id, recursive=False):
             if cid in seen or target is None:
                 continue
             seen.add(cid)
-            members.append({'id': cid, 'title': target.fm.get('title'), 'type': target.type,
-                            'status': target.status, 'workStatus': target.fm.get('workStatus'),
-                            'relation': rel['type'], 'depth': depth})
+            members.append(dict(card_summary(target), relation=rel['type'], depth=depth))
             if recursive and rel['type'] == 'contains' and target.type in AGGREGATE_TYPES:
                 queue.append((target, depth + 1))
     incoming = []
     for source in by_id.values():
         for rel in loader.resolve_relations(source, lookup):
             if rel.get('targetId') == card.id and rel.get('type') in MEMBER_RELATIONS:
-                incoming.append({'id': source.id, 'title': source.fm.get('title'),
-                                 'type': source.type, 'relation': rel['type']})
+                incoming.append(dict(card_summary(source), relation=rel['type']))
     return {'members': members, 'incoming': incoming, 'tree': containment_tree(card, by_id)}
 
 
@@ -82,8 +86,7 @@ def containment_tree(card, by_id):
             seen.add(cid)
             target = by_id[cid]
             cycle = cid in path
-            result.append({'id': cid, 'title': target.fm.get('title'), 'type': target.type,
-                           'status': target.status, 'workStatus': target.fm.get('workStatus'),
-                           'cycle': cycle, 'children': [] if cycle else children(target, path | {cid})})
+            result.append(dict(card_summary(target), cycle=cycle,
+                               children=[] if cycle else children(target, path | {cid})))
         return result
     return children(card, {card.id})

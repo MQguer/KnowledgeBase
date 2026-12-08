@@ -3,6 +3,8 @@ const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const source = fs.readFileSync(process.argv[2], 'utf8').match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 class Element {
   constructor() { this.children=[]; this.checked=false; this.disabled=false; this.value='owner'; this.style={}; this.textContent=''; this.className=''; }
+  set innerHTML(value) { this.children=[];this.html=value; }
+  get innerHTML() { return this.html||''; }
   setAttribute(k,v) { if(k==='checked'||k==='disabled') this[k]=true; else this[k]=v; }
   appendChild(x) { this.children.push(x); }
   contains(x) { return this===x||this.children.some(c=>c&&typeof c.contains==='function'&&c.contains(x)); }
@@ -31,7 +33,7 @@ const data={meta:{sessionId:'test',cards:2,lint:{errors:0,warnings:0},generatedA
 nodes['kb-data']=new Element();nodes['kb-data'].textContent=JSON.stringify(data);
 vm.runInContext(source.replace('initForm();renderStats();renderFilters();renderList();',''),context);
 vm.runInContext('initForm()',context);
-vm.runInContext("Object.assign(DATA.items[0],{title:'示例',path:'cards/one.md',type:'rule',status:'draft',revision:1,domain:'perf',module:'assess',owner:'owner',summary:'简要说明',bodyHtml:'<p>正文</p>',diff:{text:'无差异'},sourceState:{unresolved:[{ref:'Unknown#test'}]}});state.sel='one';renderDetail()",context);
+vm.runInContext("Object.assign(DATA.items[0],{title:'示例',path:'cards/one.md',type:'rule',status:'draft',revision:1,domain:'perf',module:'assess',owner:'owner',summary:'简要说明',bodyHtml:'<p>正文</p>',diff:{text:'无差异'},sourceState:{unresolved:[{ref:'Unknown#test'}]},aggregation:{tree:[{id:'contained',title:'包含需求',type:'requirement',status:'draft',workStatus:'open',requirementStage:'proposal',children:[]}],members:[{id:'linked',title:'关联模块',type:'module',status:'active',relation:'involves'}]}});state.sel='one';renderDetail()",context);
 assert.match(vm.runInContext("reviewSection('空', el('ul',{}))",context).children[1].className,/empty/,'empty review sections hide the record body');
 assert.match(vm.runInContext("reviewFold('空', el('pre',{},''))",context).children[1].className,/empty/,'empty review folds hide the record body');
 assert.doesNotMatch(vm.runInContext("reviewSection('有', el('ul',{},'x'))",context).children[1].className,/empty/,'review sections with content keep the body');
@@ -71,6 +73,14 @@ windowEvents.pointerdown({target:menu});assert.equal(menu.open,true,'clicking in
 windowEvents.pointerdown({target:new Element()});assert.equal(menu.open,false,'clicking outside closes header menus');
 menu.open=true;windowEvents.keydown({key:'Escape'});assert.equal(menu.open,false,'Escape closes header menus');
 
+const relationLabel=vm.runInContext("relatedCards([{id:'linked',title:'关联规则',type:'rule',status:'active'},{id:'pre',title:'关联需求',type:'requirement',status:'draft',workStatus:'open',requirementStage:'proposal'}])",context);
+const renderedText=n=>typeof n==='string'?n:[n.textContent||'',...(n.children||[]).map(renderedText)].join(' ');
+assert(renderedText(relationLabel).includes('规则 · 正式'),'related members translate both type and status');
+assert(renderedText(relationLabel).includes('需求 · 草稿 · 待预评审'),'related requirements show their actual lifecycle stage');
+const containedLabel=vm.runInContext("containmentTree([{id:'pre',title:'包含需求',type:'requirement',status:'draft',workStatus:'open',requirementStage:'proposal',children:[]}])",context);
+assert.equal(relationLabel.className,containedLabel.className,'related and contained cards share the same presentation');
+assert(renderedText(containedLabel).includes('需求 · 草稿 · 待预评审'));
+
 const meta=detail.children.find(x=>x.className==='review-card-meta');
 assert.equal(meta.children.length,3,'review metadata keeps its fields plus the full-width summary row');
 const summary=meta.children.at(-1);
@@ -91,9 +101,20 @@ assert.equal(detail.children.at(-1).className,'reviewbox','the review conclusion
 const bodySection=detail.children.find(x=>x.className==='review-section'&&x.children[0].children[0]==='正文');
 assert.equal(bodySection.open,'open','review card fields start expanded and can be collapsed');
 assert.equal(bodySection.children[1].className,'review-section-body plain','long-form body keeps a flat layout without the record rule');
-const lintSection=detail.children.find(x=>x.className==='review-section'&&x.children[0].children[0]==='Lint 结果');
-assert.equal(lintSection.children[1].className,'review-section-body plain','tables stay flush instead of getting the record rule');
+const containedSection=detail.children.find(x=>x.children?.[0]?.children?.[0]==='包含关系');
+const relatedSection=detail.children.find(x=>x.children?.[0]?.children?.[0]==='关联成员');
+assert.equal(containedSection.children[1].className,relatedSection.children[1].className,'contained and related fields have identical body styles');
+assert.equal(containedSection.children[1].children[0].className,relatedSection.children[1].children[0].className,'both fields render shared card rows');
+assert(renderedText(relatedSection).includes('模块 · 正式'));
+const lintSection=detail.children.find(x=>x.className==='review-section'&&x.children[0].children[0]==='知识质量检查');
+assert(lintSection,'quality checks use the user-facing field name');
+assert.equal(lintSection.children[1].className,'review-section-body','quality checks use the standard field body even with no issues');
 assert.equal(detail.children.find(x=>x.className==='reviewbox').children.filter(x=>x.className==='review-form-section').length,3,'review form keeps its three aligned sections');
+vm.runInContext("DATA.items[0].issues=[{severity:'error',rule:'KB-TEST',message:'补充来源'}];renderDetail()",context);
+const qualityWithIssues=detail.children.find(x=>x.children?.[0]?.children?.[0]==='知识质量检查');
+assert.equal(qualityWithIssues.children[1].className,lintSection.children[1].className,'quality checks keep the same field style with and without issues');
+assert(renderedText(qualityWithIssues).includes('错误'));assert(renderedText(qualityWithIssues).includes('补充来源'));
+vm.runInContext("DATA.items[0].issues=[];renderDetail()",context);
 let chosen='';context.onChoice=value=>{chosen=value;};
 const picker=vm.runInContext("choicePicker([['all','全部'],['filled','已填写']],'all',onChoice,'填写进度')",context);
 picker.children[0].events.click();
