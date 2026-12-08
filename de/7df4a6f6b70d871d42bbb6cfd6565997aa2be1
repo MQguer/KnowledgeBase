@@ -1,0 +1,85 @@
+tools/bundle.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 9-10,18-22,27
+tools/kb/kbcli/aggregate.py
+  s_5ed1053d7b9299::t_4efa255a817330 38
+  s_5ed1053d7b9299::t_4d3765a65522b2 2,10,14,29,37,39-40,44-47,53,62
+.github/workflows/checks.yml
+  s_5ed1053d7b9299::t_7a0b28ff23197f 1-22
+tools/kb/kbcli/prd.py
+  s_5ed1053d7b9299::t_f38a423d3d6f19 199,205-227
+  s_5ed1053d7b9299::t_74e432eafba426 15,110-112,152-153,157,188,192,195
+CHANGELOG.md
+  s_5ed1053d7b9299::t_66d9aa3cf40237 4-6,8-11
+  s_5ed1053d7b9299::t_bc2f5d9fd219b0 7
+  s_5ed1053d7b9299::t_e3b3baa0ed9c99 3
+tools/browser_test.py
+  s_5ed1053d7b9299::t_e6efd31166a624 41,46
+  s_5ed1053d7b9299::t_fabc0d0f31b527 97-98,101
+  s_5ed1053d7b9299::t_a1d04d9851d5ee 90-91
+  s_5ed1053d7b9299::t_7a0b28ff23197f 1-40,42-45,47-89,92,94-96,99-100,102-106
+  s_5ed1053d7b9299::t_f5e57761b1bb7a 93
+tools/kb/kbcli/delivery.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 106
+skills/knowledge-base/references/usage.md
+  s_5ed1053d7b9299::t_66d9aa3cf40237 66,68
+tools/kb/kbcli/index.py
+  s_5ed1053d7b9299::t_d27082f01b8a8f 171,173
+tools/check.py
+  s_5ed1053d7b9299::t_7a0b28ff23197f 1-36
+tools/kb/kbcli/loader.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 117-131
+tools/kb/kbcli/preanalysis.py
+  s_5ed1053d7b9299::t_cc5addfbf2a105 15,23,25,74-77,100-101,113-118,124,126,133-139,155-156,159-163,240-241
+tools/kb/prd_test.py
+  s_5ed1053d7b9299::t_b378071b378c71 9,99-116
+  s_5ed1053d7b9299::t_4332e170394d80 117
+tools/kb/kbcli/workbench.py
+  s_5ed1053d7b9299::t_cc5addfbf2a105 390
+tools/kb/kbcli/ops.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 262,264
+tools/repository_test.py
+  s_5ed1053d7b9299::t_b378071b378c71 59-79
+npm/package.json
+  s_5ed1053d7b9299::t_e3b3baa0ed9c99 3
+docs/index.html
+  s_5ed1053d7b9299::t_e3b3baa0ed9c99 42
+tools/card-viewer/build.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 135
+SKILL-USAGE.md
+  s_5ed1053d7b9299::t_66d9aa3cf40237 333
+README.md
+  s_5ed1053d7b9299::t_66d9aa3cf40237 89,92-94
+tools/kb/kbcli/lint.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 119,124,151
+skills/knowledge-base/references/aggregation.md
+  s_5ed1053d7b9299::t_66d9aa3cf40237 55-56
+tools/kb/preanalysis_test.py
+  s_5ed1053d7b9299::t_b378071b378c71 114-140
+  s_5ed1053d7b9299::t_d27082f01b8a8f 141-154
+tools/kb/aggregate_test.py
+  s_5ed1053d7b9299::t_b378071b378c71 40-65
+skills/knowledge-base/references/preanalysis.md
+  s_5ed1053d7b9299::t_66d9aa3cf40237 27-28
+tools/kb/kbcli/review.py
+  s_5ed1053d7b9299::t_4d3765a65522b2 180
+tools/kb/kbcli/knowledge.py
+  s_5ed1053d7b9299::t_d27082f01b8a8f 107,118,187-188
+tools/kb/kbcli/prd_plan.py
+  s_5ed1053d7b9299::t_d27082f01b8a8f 103,106,149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de7df4a6f6b70d871d42bbb6cfd6565997aa2be1",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
