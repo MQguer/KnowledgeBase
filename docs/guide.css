@@ -35,7 +35,7 @@ header { border-bottom: 1px solid var(--line) }
 .links,.resource-links { flex-wrap: wrap; gap: 4px 20px; font-size: 14px }
 .links a { color: #464650; text-decoration: none; padding-block: 6px }
 .links a:hover,.resource-links a:hover { text-decoration: underline }
-.hero { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px,6vw,94px); align-items: center; padding-block: clamp(32px,5vw,70px) }
+.hero { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: clamp(24px,3.5vw,52px); align-items: center; padding-block: clamp(32px,5vw,70px) }
 .hero>* { min-width: 0 }
 h1 { font: 670 clamp(38px,4.5vw,64px)/1.22 "Songti SC","STSong","Noto Serif CJK SC",serif; letter-spacing: -.045em }
 h1 em { font-style: normal; color: var(--accent) }
@@ -47,7 +47,7 @@ h1 em { font-style: normal; color: var(--accent) }
 .text-link,.resource-links a { font-size: 14px; font-weight: 550; text-decoration: none }
 h2 { font-size: clamp(23px,2.5vw,32px); letter-spacing: -.03em; line-height: 1.4 }
 h3 { font-size: 19px; line-height: 1.5 }
-.commands { color: #f7f6ff; background: #252638; border-radius: var(--radius); overflow: hidden; box-shadow: 0 10px 26px #23243c0e }
+.commands { container-type: inline-size; color: #f7f6ff; background: #252638; border-radius: var(--radius); overflow: hidden; box-shadow: 0 10px 26px #23243c0e }
 .terminal-head { padding: 15px 22px; border-bottom: 1px solid #444455 }
 .terminal-head h2 { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 650 }
 .terminal-head h2 span { color: #c9bcff; font: 700 20px var(--mono) }
@@ -63,7 +63,11 @@ h3 { font-size: 19px; line-height: 1.5 }
 .copy { display: inline-flex; align-items: center; gap: 7px; align-self: start; justify-self: start; min-height: 36px; padding: 5px 10px; border: 1px solid #d2ccdf; border-radius: 7px; background: transparent; color: var(--accent); font-size: 13px; font-weight: 600 }
 .copy::before { content: ''; width: 8px; height: 9px; margin-inline: 2px; border: 1px solid currentColor; border-radius: 2px; box-shadow: -2px -2px 0 -1px var(--card), -2px -2px currentColor }
 .copy:hover { background: var(--tint) }
+.command .flag { white-space: nowrap }
 .command .copy { color: #dbd2ff; border-color: #59566d; --card: #1e1f2f }
+@container (min-width: 648px) {
+  .command { grid-template-columns: minmax(0,1fr) auto; align-items: center }
+}
 .command .copy:hover { background: #38374d }
 .copy[data-copied]::before { width: 9px; height: 5px; transform: rotate(-45deg); border-width: 0 0 2px 2px; border-radius: 0; box-shadow: none }
 .block { padding-block: clamp(28px,3.8vw,48px); border-top: 1px solid var(--line) }

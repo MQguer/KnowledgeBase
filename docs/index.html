@@ -28,8 +28,8 @@
       <legend class="sr-only">选择安装方式</legend>
       <input class="mode" type="radio" name="mode" id="mode-new" checked><label for="mode-new">首次安装</label>
       <input class="mode" type="radio" name="mode" id="mode-update"><label for="mode-update">更新已有 Skill</label>
-      <div class="command new"><code id="install-new">npx @gagerain/knowledge-base-skill@latest install</code><button class="copy" data-copy="install-new">复制安装命令</button></div>
-      <div class="command update"><code id="install-update">npx @gagerain/knowledge-base-skill@latest install --update</code><button class="copy" data-copy="install-update">复制升级命令</button></div>
+      <div class="command new"><code id="install-new">npx @gagerain/knowledge-base-skill@latest install</code><button class="copy" data-copy="install-new" aria-label="复制安装命令">复制</button></div>
+      <div class="command update"><code id="install-update">npx @gagerain/knowledge-base-skill@latest install <span class="flag">--update</span></code><button class="copy" data-copy="install-update" aria-label="复制升级命令">复制</button></div>
     </fieldset>
     <p class="requirements">适用于 Codex · Node.js 18+ · Python 3.9+（含 venv 和 pip）。首次安装需联网。</p>
   </section>
