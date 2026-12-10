@@ -1,0 +1,21 @@
+docs/index.html
+  s_5ed1053d7b9299::t_0558d2e873137a 70-79
+docs/guide.css
+  s_5ed1053d7b9299::t_0558d2e873137a 93,95-98,112-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0a89c5484e44e87f27ebe921baff642a0cd91c0e",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
