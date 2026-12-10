@@ -2,70 +2,161 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="知识基座 Skill 一页式指南：通过 npm 安装，用对话沉淀和检索知识、分析需求、预评审与交付提测，并使用无需服务的离线工作台。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="知识基座 Skill 的安装与使用指南。安装或升级后，在 Codex 中管理本地知识库、分析需求、评审卡片和打开离线工作台。">
 <meta name="kb-version" content="0.7.0">
-<meta name="theme-color" content="#f5f3ed">
+<meta name="theme-color" content="#f7f8fa">
 <title>知识基座 Skill · 安装与使用</title>
 <style>
-:root{--paper:#f5f3ed;--surface:#fffefa;--ink:#202e29;--muted:#69716a;--green:#23644c;--line:#dcded4;--soft:#e7ede2;--orange:#b66e3b;--radius:18px}
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}a{color:inherit;text-underline-offset:4px}button{font:inherit;cursor:pointer}button,a{-webkit-tap-highlight-color:transparent}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:5px}button:disabled{cursor:default}::selection{background:#d4e2cd}.wrap{width:min(1080px,calc(100% - 48px));margin:auto}.skip{position:absolute;top:-80px;left:20px;background:var(--surface);padding:10px;z-index:20}.skip:focus{top:10px}
-header{border-bottom:1px solid var(--line);background:rgba(245,243,237,.96);position:sticky;top:0;z-index:10}.nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-weight:720;letter-spacing:.04em}.mark{width:32px;height:32px;background:var(--green);color:var(--surface);border-radius:9px;display:grid;place-items:center;font-size:19px}.brand small{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:500;display:block;line-height:1.1}.links{display:flex;align-items:center;gap:25px;font-size:13px}.links a{text-decoration:none}.links a:hover{color:var(--green)}.external{font-weight:600}.external span{font-size:12px;color:var(--muted)}
-.hero{padding:70px 0 68px;display:grid;grid-template-columns:1.25fr .75fr;gap:70px;align-items:center}.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--green);text-transform:uppercase;display:flex;align-items:center;gap:9px}.dot{width:6px;height:6px;border-radius:50%;background:var(--green)}h1{font-size:clamp(34px,4.6vw,53px);line-height:1.3;letter-spacing:-.045em;margin:20px 0 22px;font-weight:740}h1 span{display:block}.lead{font-size:16px;line-height:1.9;max-width:520px;color:var(--muted);margin:0}.actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-top:29px}.button{background:var(--green);color:white;border:1px solid var(--green);padding:11px 20px;border-radius:9px;display:inline-flex;gap:22px;align-items:center;text-decoration:none;font-size:14px;font-weight:600}.button:hover{background:#194d39}.text-link{font-size:13px;color:var(--green)}.principles{display:flex;gap:20px;margin-top:25px;font-size:12px;color:var(--muted)}.principles span::before{content:'✓';color:var(--green);margin-right:6px}
-.example{isolation:isolate;position:relative;padding:20px 0 0 6px}.example::before{content:'';position:absolute;inset:8px 12px -9px 18px;border:1px solid #c8d1c1;border-radius:var(--radius);transform:rotate(4deg);background:#ecefe5;z-index:-1}.notebook{background:var(--surface);border:1px solid #cfd5c8;border-radius:var(--radius);padding:25px;box-shadow:0 14px 32px #1e362009}.note-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);letter-spacing:.08em;border-bottom:1px solid var(--line);padding-bottom:14px}.tag{background:var(--soft);padding:3px 8px;border-radius:5px;font-size:10px;color:var(--green);letter-spacing:.02em}.note-title{font-size:20px;line-height:1.55;margin:21px 0 14px;font-weight:600}.note-text{color:var(--muted);font-size:13px}.note-row{border-top:1px solid var(--line);display:flex;gap:10px;padding:13px 0;font-size:12px;align-items:center}.note-row b{font-weight:500}.note-row .num{color:var(--orange);font:12px ui-monospace,monospace}.note-row small{margin-left:auto;color:var(--muted)}.example-caption{font-size:11px;color:var(--muted);margin-top:16px;text-align:center;letter-spacing:.04em}
-section{scroll-margin-top:90px}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:18px;margin-bottom:22px}.section-title{display:flex;gap:15px;align-items:baseline}.index{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--orange)}h2{font-size:25px;letter-spacing:-.04em;margin:0;line-height:1.4}.section-head p{font-size:13px;color:var(--muted);margin:0}.install{border-top:1px solid var(--line);padding-top:36px}.install-box{display:grid;grid-template-columns:minmax(0,1fr) 300px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface)}.install-main{min-width:0;padding:24px 28px}.switch{display:flex;gap:8px;margin-bottom:18px}.switch button{border:0;border-radius:6px;padding:5px 11px;background:transparent;color:var(--muted);font-size:12px}.switch button[aria-pressed=true]{color:var(--green);background:var(--soft);font-weight:600}.code-line{display:flex;gap:16px;align-items:center;justify-content:space-between;background:#edf0e8;border-radius:9px;padding:15px 16px;min-width:0}.code-line pre{margin:0;min-width:0;overflow-x:auto;font-size:12px;color:#244632;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}.copy{border:1px solid #cad4c3;border-radius:6px;padding:5px 10px;font-size:11px;white-space:nowrap;background:var(--surface);color:var(--green)}.copy:hover{border-color:var(--green)}.help{font-size:12px;color:var(--muted);margin:14px 0 0}.install-aside{background:#eef0e8;border-left:1px solid var(--line);padding:26px}.install-aside h3{font-size:13px;margin:0 0 11px}.install-aside ul{padding:0;list-style:none;margin:0;color:var(--muted);font-size:12px}.install-aside li+li{margin-top:6px}.install-aside p{font-size:11px;color:var(--muted);margin:15px 0 0}.status{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);border-radius:8px;padding:9px 16px;font-size:12px;z-index:20;box-shadow:0 4px 20px #0002}.status:empty{display:none}
-.start{padding-top:55px}.start-grid{display:grid;grid-template-columns:.75fr 1.25fr;gap:36px;align-items:start}.steps{padding:0;list-style:none;margin:0}.steps li{display:flex;gap:14px;align-items:flex-start;margin:0 0 20px;font-size:13px}.steps b{display:block;font-size:14px;font-weight:600}.steps p{margin:3px 0 0;color:var(--muted);font-size:12px}.step-num{flex:0 0 25px;height:25px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;font:11px ui-monospace,monospace;margin-top:2px;color:var(--green)}.prompt{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}.prompt-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);color:var(--muted);font-size:11px}.prompt pre{margin:0;padding:22px;font:13px/2 ui-monospace,SFMono-Regular,"PingFang SC","Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere}.prompt-foot{padding:0 22px 20px;color:var(--muted);font-size:11px}
-.use{padding-top:49px}.use-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.use-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:21px;display:flex;flex-direction:column;gap:13px}.use-card h3{font-size:15px;margin:0;font-weight:650;display:flex;gap:9px;align-items:center}.use-card h3 span{font-size:11px;color:var(--orange);font-weight:400}.use-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.85;flex:1}.use-card pre{white-space:pre-wrap;font:12px/1.85 inherit;margin:0;color:#46544a}.use-card .copy{align-self:flex-start;margin-top:auto}.use-foot{color:var(--muted);font-size:12px;margin-top:17px;display:flex;align-items:center;gap:9px}.use-foot::before{content:'';height:1px;width:24px;background:var(--orange)}
-.faq{padding:48px 0 56px;display:grid;grid-template-columns:.7fr 1.3fr;gap:50px}.faq h2{font-size:22px}.faq-intro{color:var(--muted);font-size:12px;max-width:210px}details{border-bottom:1px solid var(--line);padding:15px 0}details:first-child{border-top:1px solid var(--line)}summary{cursor:pointer;list-style:none;font-size:13px;display:flex;justify-content:space-between;gap:15px}summary::-webkit-details-marker{display:none}summary::after{content:'+';color:var(--green);font-size:17px;line-height:1.4}details[open] summary::after{content:'−'}details p{font-size:12px;color:var(--muted);margin:10px 24px 0 0;line-height:1.9}footer{border-top:1px solid var(--line);padding:25px 0 32px;color:var(--muted);font-size:11px}.footer-row{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}.footer-links{display:flex;gap:20px}.footer-links a{text-decoration:none}
-@media(max-width:860px){.hero{gap:30px;padding:50px 0}.install-box{grid-template-columns:minmax(0,1fr) 240px}.use-grid{grid-template-columns:repeat(2,1fr)}.links{gap:17px}.hero h1{font-size:40px}.notebook{padding:19px}}
-@media(max-width:620px){.wrap{width:calc(100% - 36px)}.nav{min-height:68px;gap:12px}.brand{font-size:14px}.links{gap:15px;font-size:12px}.links .optional{display:none}.hero{grid-template-columns:1fr;padding:37px 0 38px;gap:25px}.hero h1{font-size:37px}.hero .lead{font-size:14px}.example{display:none}.actions{gap:19px}.principles{gap:14px;font-size:11px}.section-head{display:block}.section-head p{margin:9px 0 0 29px}h2{font-size:22px}.install{padding-top:27px}.install-box{grid-template-columns:1fr}.install-main{min-width:0;padding:18px}.install-aside{border-left:0;border-top:1px solid var(--line);padding:17px 18px}.install-aside ul{display:flex;gap:14px;flex-wrap:wrap}.install-aside li+li{margin-top:0}.install-aside p{margin-top:9px}.code-line{gap:9px;padding:13px 10px}.code-line pre{font-size:10px}.start{padding-top:37px}.start-grid{grid-template-columns:1fr;gap:9px}.steps li{margin-bottom:15px}.prompt pre{padding:17px;font-size:12px}.use{padding-top:36px}.use-grid{grid-template-columns:1fr}.use-card{padding:18px}.faq{grid-template-columns:1fr;gap:10px;padding:38px 0}.faq-intro{max-width:none}.footer-row{gap:12px}.footer-links{gap:15px}.status{width:max-content;max-width:calc(100% - 30px);text-align:center}}
-@media(max-width:380px){.brand small{display:none}.links{gap:10px}.hero h1{font-size:33px}}
+:root{color-scheme:light;--ink:#202934;--muted:#506072;--accent:#364db0;--tint:#edf0fc;--line:#dce0e7;--paper:#f7f8fa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:2rem}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-underline-offset:.25em}
+a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #536bdd;outline-offset:3px}
+button{font:inherit;cursor:pointer}
+.shell{width:min(1120px,calc(100% - 48px));margin-inline:auto}
+.skip{position:absolute;left:1rem;top:-5rem;background:white;padding:.5rem;z-index:1}
+.skip:focus{top:.5rem}
+header,footer{background:white}
+header{border-bottom:1px solid var(--line)}
+.nav,.brand,.links,.footer,.label-row,.commands,.resource-links{display:flex;align-items:center;flex-wrap:wrap}
+.nav,.footer,.label-row{justify-content:space-between;gap:12px}
+.nav{padding-block:17px}
+.brand{gap:10px;color:var(--ink);text-decoration:none;font-weight:720}
+.mark{display:grid;place-items:center;width:29px;height:29px;border-radius:8px;background:var(--ink);color:white;font-size:16px}
+.links,.resource-links{gap:8px 20px;font-size:14px}
+.links a{color:var(--muted);text-decoration:none}
+.links a:hover{color:var(--accent);text-decoration:underline}
+.hero{display:grid;grid-template-columns:1fr 1.12fr;gap:clamp(24px,5vw,76px);align-items:center;padding:clamp(28px,5vw,68px) 0}
+.hero>*{min-width:0}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(36px,4.4vw,55px);line-height:1.18;letter-spacing:-.05em}
+h2{font-size:clamp(22px,2.8vw,30px);line-height:1.35;letter-spacing:-.02em}
+h3{font-size:17px;line-height:1.5}
+.intro>p{color:var(--muted);max-width:31em;margin:16px 0 20px}
+.commands{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.5vw,28px);flex-direction:column;align-items:stretch;gap:14px}
+.commands h2{font-size:21px}
+.release{color:var(--accent);text-decoration:none;font:600 13px/1.4 ui-monospace,monospace}
+.command+.command{padding-top:12px;border-top:1px solid var(--line)}
+.label-row{margin-bottom:6px;font-size:14px}
+code,pre{font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,"PingFang SC",monospace}
+code{overflow-wrap:anywhere}
+.command code{display:block;color:#283344;background:#f3f5f9;border-radius:6px;padding:8px 11px;white-space:pre-wrap}
+small,.description,.commands>p,.hint,details p,.footer{color:var(--muted);font-size:14px}
+.copy{border:1px solid #cbd2e2;background:white;color:var(--accent);font-size:13px;font-weight:600;border-radius:6px;padding:5px 10px;line-height:1.6}
+.copy:hover{background:var(--tint);border-color:#9caad6}
+section.block{border-top:1px solid var(--line);padding-block:clamp(26px,4vw,46px)}
+.description{margin-top:6px}
+.start-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.prompt{border:1px solid var(--line);background:white;border-radius:12px;padding:clamp(16px,2vw,23px);display:flex;flex-direction:column;gap:10px}
+.prompt pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#303e51;background:#f3f5f9;padding:12px 14px;border-radius:7px;flex:1}
+.prompt .label-row{margin:0}
+.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px;margin-top:14px}
+details{border-bottom:1px solid var(--line);align-self:start}
+summary{cursor:pointer;padding:14px 3px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';font-size:19px;color:var(--accent);font-weight:450}
+details[open]>summary::after{content:'−'}
+details .content{padding:0 3px 16px}
+details .copy{margin-top:10px}
+.faq{margin-top:16px}
+footer{border-top:1px solid var(--line)}
+.footer{padding-block:22px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);border-radius:7px;color:white;background:var(--ink);padding:7px 14px;font-size:14px}
+.toast:empty{display:none}
+@media(max-width:760px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;gap:22px}.start-grid,.tasks{grid-template-columns:minmax(0,1fr)}.links{gap:8px 12px}.intro>p{max-width:42em}}
+@media(max-width:470px){.nav{align-items:flex-start;gap:8px;padding-block:12px}.links{width:100%}.prompt .label-row{align-items:flex-start}.footer{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-<header><div class="wrap nav"><a class="brand" href="#main" aria-label="知识基座首页"><span class="mark" aria-hidden="true">知</span><span>知识基座<small>KNOWLEDGE BASE SKILL</small></span></a><nav class="links" aria-label="页面导航"><a href="#install">安装</a><a href="#start">开始使用</a><a class="optional" href="#use">常见用法</a><a class="external" href="https://github.com/MQguer/KnowledgeBase">GitHub <span aria-hidden="true">↗</span></a></nav></div></header>
-<main id="main" class="wrap">
-<div class="hero"><div><div class="eyebrow"><span class="dot"></span> 给 Agent 的知识工具，给你的长期积累</div><h1><span>把确认过的知识，</span><span>留给下一次工作。</span></h1><p class="lead">把经验整理成有依据的知识卡片。下次处理需求、开发或排查问题时，让 Agent 先查已有结论，再继续工作。</p><div class="actions"><a class="button" href="#install">安装 Skill <span aria-hidden="true">↓</span></a><a class="text-link" href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md">阅读完整指南 ↗</a></div><div class="principles"><span>知识保存在本地</span><span>日常用对话操作</span><span>工作台无需服务</span></div></div><div class="example" aria-label="典型使用过程示意"><div class="notebook"><div class="note-top"><span>一份经验，不止用一次</span><span class="tag">知识卡片</span></div><p class="note-title">“把这次确认的结论，<br>整理成可复用的知识。”</p><p class="note-text">保留来源、适用条件和修改记录。<br>让下一次判断，有迹可循。</p><div class="note-row"><span class="num">01</span><b>先找已有知识</b><small>避免重复</small></div><div class="note-row"><span class="num">02</span><b>整理结论与依据</b><small>先存草稿</small></div><div class="note-row"><span class="num">03</span><b>评审后持续使用</b><small>保留历史</small></div></div><div class="example-caption">沉淀 → 查找 → 应用 → 更新</div></div></div>
-<section id="install" class="install" aria-labelledby="install-title"><div class="section-head"><div class="section-title"><span class="index">01</span><h2 id="install-title">一条命令，安装到 Codex。</h2></div><p>在终端运行；也可以请 Agent 帮你安装。</p></div><div class="install-box"><div class="install-main"><div class="switch" role="group" aria-label="选择安装方式"><button type="button" data-install="new" aria-pressed="true">首次安装</button><button type="button" data-install="update" aria-pressed="false">更新已安装</button></div><div class="code-line"><pre><code id="install-command">npx @gagerain/knowledge-base-skill install</code></pre><button class="copy" type="button" data-copy="install-command">复制命令</button></div><p class="help" id="install-help">安装完成后，在 Codex 对话中使用 <strong>$knowledge-base</strong>。</p></div><aside class="install-aside" aria-label="安装前准备"><h3>安装前准备</h3><ul><li>Node.js 18+</li><li>Python 3.9+（含 venv / pip）</li><li>Codex</li></ul><p>首次安装需要联网准备依赖；知识目录由你选择，与工具分开保存。</p></aside></div></section>
-<section id="start" class="start" aria-labelledby="start-title"><div class="section-head"><div class="section-title"><span class="index">02</span><h2 id="start-title">接下来，用对话就好。</h2></div><p>不需要记住工具命令。</p></div><div class="start-grid"><ol class="steps"><li><span class="step-num">1</span><div><b>选择一个知识目录</b><p>新项目可使用当前项目的 .kb；已有知识库就继续使用原目录。</p></div></li><li><span class="step-num">2</span><div><b>说明你这次想做什么</b><p>查找结论、整理经验、梳理需求，或打开可视化工作台。</p></div></li><li><span class="step-num">3</span><div><b>查看结果，确认需要你决定的事</b><p>知识先作为草稿；不明确的问题单独澄清，评审由你确认。</p></div></li></ol><div class="prompt"><div class="prompt-head"><span>复制到 Codex，开始你的第一个知识库</span><button class="copy" type="button" data-copy="first-prompt">复制示例</button></div><pre id="first-prompt">使用 $knowledge-base。
-请在当前项目的 .kb 建立一个空知识库，
-后续用于沉淀这个项目的知识。
-先检查它是否可以正常使用，告诉我下一步怎么开始。</pre><div class="prompt-foot">已有知识库？把第二句换成“知识目录：[填写你的知识目录]”，然后说明本次任务。</div></div></div></section>
-<section id="use" class="use" aria-labelledby="use-title"><div class="section-head"><div class="section-title"><span class="index">03</span><h2 id="use-title">从一件具体的事开始。</h2></div><p>复制后填写知识目录，直接粘贴到 Codex 对话。</p></div><div class="use-grid">
-<article class="use-card"><h3><span>01 /</span> 查找已有结论</h3><p id="prompt-search">查找与[问题]有关的已有知识，说明来源、适用条件和还需要核实的部分。</p><button type="button" class="copy" data-copy="prompt-search">复制提示词</button></article>
-<article class="use-card"><h3><span>02 /</span> 把经验留下来</h3><p id="prompt-save">把这次已确认的结论整理成知识卡片。先查重，说明依据和适用范围，保留为草稿。</p><button type="button" class="copy" data-copy="prompt-save">复制提示词</button></article>
-<article class="use-card"><h3><span>03 /</span> 梳理一份需求</h3><p id="prompt-prd">读取并清洗[需求文档]，先选本次负责的章节，与已有知识及当前实现对照，再拆成可分配、可验收的需求，准备需求预评审。记录检索范围，必须由我确认的问题单独列为待办。</p><button type="button" class="copy" data-copy="prompt-prd">复制提示词</button></article>
-<article class="use-card"><h3><span>04 /</span> 评审与按意见修订</h3><p id="prompt-review">为这些草稿准备评审。对我选择保留的卡片，按评审意见批量复核和重建，保留历史，再交给我审核。</p><button type="button" class="copy" data-copy="prompt-review">复制提示词</button></article>
-<article class="use-card"><h3><span>05 /</span> 打开离线工作台</h3><p id="prompt-view">打开工作台的维护概览，让我按人名或需求找到下一项待处理工作。</p><button type="button" class="copy" data-copy="prompt-view">复制提示词</button></article>
-<article class="use-card"><h3><span>06 /</span> 备份与换机器</h3><p id="prompt-backup">备份这个知识库，保留卡片、处理历史、分析材料、原始附件、未完成修订和待应用评审，恢复后继续处理，告诉我如何在另一台机器使用。</p><button type="button" class="copy" data-copy="prompt-backup">复制提示词</button></article>
-</div><p class="use-foot"><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md#五分钟走完第一次使用">五分钟练习：写下约定、评审，再换个问法找到它 ↗</a></p><p class="use-foot">需求通常经过：材料整理与现状对照 → 预评审 → 开发 → 知识更新 → 提测关闭。预评审确认需求成立，提测不代表已执行外部测试。</p><p class="use-foot">需求变化时可只重分析受影响条款；需要分享时可请 Agent 导出分析包，供同事离线阅读。<a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md#5-需求分析与预评审">查看需求流程 ↗</a></p><p class="use-foot">已有代码变更时，可以直接问：“这个分支改到了哪些卡片的来源？列出需要复核的结论。”</p></section>
-<section class="faq" aria-labelledby="faq-title"><div><div class="section-title"><span class="index">?</span><h2 id="faq-title">开始前，再了解几件事。</h2></div><p class="faq-intro">工具保持轻量，知识长期保存。<br>详细说明随时可以回到完整指南查阅。</p></div><div><details><summary>知识保存在哪里？</summary><p>保存在你指定的本地知识目录中，以 Markdown 卡片及相关记录组织。工具与数据分离，更新 Skill 不需要搬动知识；这个网页只提供使用说明，不展示你的业务资料。</p></details><details><summary>工作台需要启动服务吗？</summary><p>不需要。Agent 会生成一个离线 HTML 页面，用本机浏览器打开即可，包含知识浏览、评审、待办处理和需求文档等场景。卡片导航按包含关系逐级展开，需求预评审与提测共用同一套导航和表单。</p></details><details><summary>在页面填写后，知识就更新了吗？</summary><p>页面是离线快照。评审或待办填写完成后，导出结果并交给 Agent，要求应用。Agent 核对内容变化后保存结果，再刷新页面。没填完也可以保存填写，稍后继续。</p></details><details><summary>如何更新，已有知识怎么办？</summary><p>切换上方“更新已安装”并运行命令。然后告诉 Agent：“我更新了知识基座 Skill，请升级这个知识目录并刷新工作台。”原卡片和事件保留，旧 Schema 会先备份。</p></details></div></section>
-</main><footer><div class="wrap footer-row"><span>知识基座 Skill · 安装与使用指南</span><div class="footer-links"><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md">完整指南 ↗</a><a href="https://www.npmjs.com/package/@gagerain/knowledge-base-skill">npm ↗</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/LICENSE">MIT 许可 ↗</a><a href="https://github.com/MQguer/KnowledgeBase">GitHub ↗</a></div></div></footer><div class="status" id="copy-status" role="status" aria-live="polite"></div>
+<header><div class="shell nav">
+  <a class="brand" href="#main"><span class="mark" aria-hidden="true">知</span>知识基座 Skill</a>
+  <nav class="links" aria-label="页面导航"><a href="#install">安装与更新</a><a href="#start">开始使用</a><a href="#use">常见用法</a><a href="https://github.com/MQguer/KnowledgeBase">GitHub ↗</a></nav>
+</div></header>
+<main class="shell" id="main">
+<div class="hero">
+  <div class="intro">
+    <h1>用 Codex 管理<br>本地知识库</h1>
+    <p>把团队决定、代码行为和排查经验整理成有来源的卡片。下次直接提问，查看结论和依据；需要确认时，在离线工作台里评审。</p>
+    <div class="resource-links"><a href="#start">体验第一次使用 ↓</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md">完整使用指南 ↗</a></div>
+  </div>
+  <section class="commands" id="install" aria-labelledby="install-title">
+    <div class="label-row"><h2 id="install-title">在终端安装或更新</h2><a class="release" href="https://github.com/MQguer/KnowledgeBase/releases/latest">版本记录 ↗</a></div>
+    <div class="command"><div class="label-row"><strong>首次安装</strong><button class="copy" data-copy="install-new">复制安装命令</button></div><code id="install-new">npx @gagerain/knowledge-base-skill@latest install</code></div>
+    <div class="command"><div class="label-row"><strong>已有 Skill</strong><button class="copy" data-copy="install-update">复制升级命令</button></div><code id="install-update">npx @gagerain/knowledge-base-skill@latest install --update</code></div>
+    <p>准备 Codex、Node.js 18+ 和 Python 3.9+（含 venv 和 pip）。首次安装需要联网。更新后，继续使用原来的知识目录。</p>
+  </section>
+</div>
+<section class="block" id="start" aria-labelledby="start-title">
+  <h2 id="start-title">安装后，在 Codex 里发一句话</h2>
+  <p class="description">按自己的情况复制一段。已有知识库时，把方括号替换为实际目录。</p>
+  <div class="start-grid">
+    <article class="prompt">
+      <div class="label-row"><h3>第一次体验</h3><button class="copy" data-copy="first-prompt">复制提示词</button></div>
+      <pre id="first-prompt">使用 $knowledge-base。
+在当前项目的 .kb 建立练习知识库。请记录这项团队决策和我的确认意见：演练项目的导出文件名用「项目名-日期」。整理成决策草稿，打开评审页。</pre>
+      <p class="hint">通过评审后，导出并把页面复制的提示词交给 Codex，再问「演练项目导出的文件怎么命名？」查看来源卡。</p>
+    </article>
+    <article class="prompt">
+      <div class="label-row"><h3>继续使用已有知识库</h3><button class="copy" data-copy="existing-prompt">复制提示词</button></div>
+      <pre id="existing-prompt">使用 $knowledge-base。
+知识目录是 [已有知识库路径]。请用已安装的新版 Skill 重新生成离线工作台，打开「维护概览」，让我查看「继续工作」中的待处理事项。</pre>
+      <p class="hint">可按人员、需求或卡片筛选；切换到「知识浏览」可直接搜索。工作台保存在本机，双击即可再次打开。</p>
+    </article>
+  </div>
+</section>
+<section class="block" id="use" aria-labelledby="use-title">
+  <h2 id="use-title">常见用法</h2><p class="description">展开任务即可复制提示词。复制内容包含 Skill 名称和知识目录占位符。</p>
+  <div class="tasks">
+    <details><summary>查找已有知识</summary><div class="content"><p id="ask-search">查找能回答「[具体问题]」的知识，给出来源卡和适用条件。只有相关草稿时，告诉我哪些结论还需要确认。</p><button class="copy" data-copy="ask-search">复制提示词</button></div></details>
+    <details><summary>保存经验并评审</summary><div class="content"><p id="ask-save">把[这次确认的经验]和依据整理成草稿，先检查是否已有相关卡片，再准备评审。按我的意见修订保留的卡片，供再次审核。</p><button class="copy" data-copy="ask-save">复制提示词</button></div></details>
+    <details><summary>按章节分析需求文档</summary><div class="content"><p id="ask-prd">清洗[需求文档]，先处理[本次负责的章节]。对照已有卡片和实际实现，将需要我澄清的问题列为待办，把可开工的部分拆成需求并准备预评审。</p><button class="copy" data-copy="ask-prd">复制提示词</button></div></details>
+    <details><summary>根据代码变更复核知识</summary><div class="content"><p id="ask-impact">比较[业务仓库的分支或两个提交]，列出改动文件涉及的卡片和需要核对的结论，再根据实际实现提出修订。</p><button class="copy" data-copy="ask-impact">复制提示词</button></div></details>
+    <details><summary>交付需求并更新知识</summary><div class="content"><p id="ask-delivery">对照[需求卡]核对验收项和本次实现，整理受影响的知识卡及变更依据，准备需求提测评审。</p><button class="copy" data-copy="ask-delivery">复制提示词</button></div></details>
+    <details><summary>备份并交接给同事</summary><div class="content"><p id="ask-backup">备份这个知识库，带上评审基线、待应用结果和未完成修订。列出需单独带走的下载文件，说明如何在新机器恢复并继续工作。</p><button class="copy" data-copy="ask-backup">复制提示词</button></div></details>
+  </div>
+</section>
+<section class="block" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title">工作台里的修改怎样保存？</h2>
+  <p class="description">填写评审或待办后，选择「导出到知识库」或下载结果，把提示词或结果文件交给 Codex 应用。刷新工作台即可查看更新；中途离开可先「保存填写」。</p>
+  <div class="faq resource-links"><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md#5-需求分析与预评审">需求分析与预评审 ↗</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md#10-备份与迁移">备份与迁移 ↗</a></div>
+</section>
+</main>
+<footer><div class="shell footer"><span>知识基座 Skill</span><div class="resource-links"><a href="https://www.npmjs.com/package/@gagerain/knowledge-base-skill">npm 安装包</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md">使用指南</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/LICENSE">MIT 许可</a></div></div></footer>
+<div class="toast" id="copy-status" role="status" aria-live="polite"></div>
 <script>
-const installCommand=document.getElementById('install-command');
-const installHelp=document.getElementById('install-help');
-const installButtons=[...document.querySelectorAll('[data-install]')];
-installButtons.forEach(button=>button.addEventListener('click',()=>{
- const update=button.dataset.install==='update';
- installCommand.textContent='npx @gagerain/knowledge-base-skill install'+(update?' --update':'');
- installHelp.textContent=update?'更新完成后，请 Agent 升级已有知识目录并刷新工作台。':'安装完成后，在 Codex 对话中使用 $knowledge-base。';
- installButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-}));
-let noticeTimer;
-async function copyText(text){
- try{await navigator.clipboard.writeText(text);return true;}catch(error){}
- const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.appendChild(field);field.select();
- try{return document.execCommand('copy');}catch(error){return false;}finally{field.remove();}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.style.cssText = 'position:fixed;left:-9999px';
+    const previous = document.activeElement;
+    document.body.appendChild(field);
+    field.select();
+    try { return document.execCommand('copy'); }
+    catch { return false; }
+    finally { field.remove(); previous?.focus({preventScroll:true}); }
+  }
 }
-document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener('click',async()=>{
- const content=document.getElementById(button.dataset.copy).textContent.trim();
- const text=button.closest('.use-card')?'使用 $knowledge-base。\n知识目录：[填写你的知识目录]。\n'+content:content;
- const status=document.getElementById('copy-status');
- const copied=await copyText(text);status.textContent=copied?'已复制，可粘贴到终端或 Codex 对话。':'复制失败，请选中文字手动复制。';
- clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>status.textContent='',3200);
-}));
+let noticeTimer;
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const body = document.getElementById(button.dataset.copy).textContent.trim();
+    const prefix = button.closest('.tasks') ? '使用 $knowledge-base。\n知识目录：[填写你的知识目录]。\n' : '';
+    const ok = await copyText(prefix + body);
+    const status = document.getElementById('copy-status');
+    status.textContent = ok ? '已复制' : '请选中文字，手动复制。';
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { status.textContent = ''; }, 2400);
+  });
+}
 </script>
 </body>
 </html>
