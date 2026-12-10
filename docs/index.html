@@ -5,124 +5,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="知识基座 Skill 的安装与使用指南。安装或升级后，在 Codex 中管理本地知识库、分析需求、评审卡片和打开离线工作台。">
 <meta name="kb-version" content="0.7.0">
-<meta name="theme-color" content="#f7f8fa">
+<meta name="theme-color" content="#f7f6f2">
 <title>知识基座 Skill · 安装与使用</title>
-<style>
-:root{color-scheme:light;--ink:#202934;--muted:#506072;--accent:#364db0;--tint:#edf0fc;--line:#dce0e7;--paper:#f7f8fa}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:2rem}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-a{color:var(--accent);text-underline-offset:.25em}
-a:hover{text-decoration:underline}
-a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #536bdd;outline-offset:3px}
-button{font:inherit;cursor:pointer}
-.shell{width:min(1120px,calc(100% - 48px));margin-inline:auto}
-.skip{position:absolute;left:1rem;top:-5rem;background:white;padding:.5rem;z-index:1}
-.skip:focus{top:.5rem}
-header,footer{background:white}
-header{border-bottom:1px solid var(--line)}
-.nav,.brand,.links,.footer,.label-row,.commands,.resource-links{display:flex;align-items:center;flex-wrap:wrap}
-.nav,.footer,.label-row{justify-content:space-between;gap:12px}
-.nav{padding-block:17px}
-.brand{gap:10px;color:var(--ink);text-decoration:none;font-weight:720}
-.mark{display:grid;place-items:center;width:29px;height:29px;border-radius:8px;background:var(--ink);color:white;font-size:16px}
-.links,.resource-links{gap:8px 20px;font-size:14px}
-.links a{color:var(--muted);text-decoration:none}
-.links a:hover{color:var(--accent);text-decoration:underline}
-.hero{display:grid;grid-template-columns:1fr 1.12fr;gap:clamp(24px,5vw,76px);align-items:center;padding:clamp(28px,5vw,68px) 0}
-.hero>*{min-width:0}
-h1,h2,h3,p,pre{margin:0}
-h1{font-size:clamp(36px,4.4vw,55px);line-height:1.18;letter-spacing:-.05em}
-h2{font-size:clamp(22px,2.8vw,30px);line-height:1.35;letter-spacing:-.02em}
-h3{font-size:17px;line-height:1.5}
-.intro>p{color:var(--muted);max-width:31em;margin:16px 0 20px}
-.commands{background:white;border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.5vw,28px);flex-direction:column;align-items:stretch;gap:14px}
-.commands h2{font-size:21px}
-.release{color:var(--accent);text-decoration:none;font:600 13px/1.4 ui-monospace,monospace}
-.command+.command{padding-top:12px;border-top:1px solid var(--line)}
-.label-row{margin-bottom:6px;font-size:14px}
-code,pre{font:14px/1.65 ui-monospace,SFMono-Regular,Consolas,"PingFang SC",monospace}
-code{overflow-wrap:anywhere}
-.command code{display:block;color:#283344;background:#f3f5f9;border-radius:6px;padding:8px 11px;white-space:pre-wrap}
-small,.description,.commands>p,.hint,details p,.footer{color:var(--muted);font-size:14px}
-.copy{border:1px solid #cbd2e2;background:white;color:var(--accent);font-size:13px;font-weight:600;border-radius:6px;padding:5px 10px;line-height:1.6}
-.copy:hover{background:var(--tint);border-color:#9caad6}
-section.block{border-top:1px solid var(--line);padding-block:clamp(26px,4vw,46px)}
-.description{margin-top:6px}
-.start-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
-.prompt{border:1px solid var(--line);background:white;border-radius:12px;padding:clamp(16px,2vw,23px);display:flex;flex-direction:column;gap:10px}
-.prompt pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#303e51;background:#f3f5f9;padding:12px 14px;border-radius:7px;flex:1}
-.prompt .label-row{margin:0}
-.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px;margin-top:14px}
-details{border-bottom:1px solid var(--line);align-self:start}
-summary{cursor:pointer;padding:14px 3px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
-summary::-webkit-details-marker{display:none}
-summary::after{content:'+';font-size:19px;color:var(--accent);font-weight:450}
-details[open]>summary::after{content:'−'}
-details .content{padding:0 3px 16px}
-details .copy{margin-top:10px}
-.faq{margin-top:16px}
-footer{border-top:1px solid var(--line)}
-.footer{padding-block:22px}
-.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);border-radius:7px;color:white;background:var(--ink);padding:7px 14px;font-size:14px}
-.toast:empty{display:none}
-@media(max-width:760px){.shell{width:calc(100% - 32px)}.hero{grid-template-columns:1fr;gap:22px}.start-grid,.tasks{grid-template-columns:minmax(0,1fr)}.links{gap:8px 12px}.intro>p{max-width:42em}}
-@media(max-width:470px){.nav{align-items:flex-start;gap:8px;padding-block:12px}.links{width:100%}.prompt .label-row{align-items:flex-start}.footer{align-items:flex-start;flex-direction:column}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+<link rel="stylesheet" href="guide.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
 <header><div class="shell nav">
-  <a class="brand" href="#main"><span class="mark" aria-hidden="true">知</span>知识基座 Skill</a>
+  <a class="brand" href="#main"><span class="mark" aria-hidden="true"></span>知识基座 <small>Skill</small></a>
   <nav class="links" aria-label="页面导航"><a href="#install">安装与更新</a><a href="#start">开始使用</a><a href="#use">常见用法</a><a href="https://github.com/MQguer/KnowledgeBase">GitHub ↗</a></nav>
 </div></header>
 <main class="shell" id="main">
 <div class="hero">
   <div class="intro">
-    <h1>用 Codex 管理<br>本地知识库</h1>
-    <p>把团队决定、代码行为和排查经验整理成有来源的卡片。下次直接提问，查看结论和依据；需要确认时，在离线工作台里评审。</p>
-    <div class="resource-links"><a href="#start">体验第一次使用 ↓</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md">完整使用指南 ↗</a></div>
+    <h1>把团队经验整理成<br><em>知识卡片</em></h1>
+    <p>用 Codex 记录决策、代码行为和排查经验。下次用自己的话提问，就能找到相关结论、适用条件和原始依据。</p>
+    <div class="hero-actions"><a class="primary" href="#start">开始使用 <span aria-hidden="true">↓</span></a><a class="text-link" href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md">阅读完整指南 ↗</a></div>
   </div>
   <section class="commands" id="install" aria-labelledby="install-title">
-    <div class="label-row"><h2 id="install-title">在终端安装或更新</h2><a class="release" href="https://github.com/MQguer/KnowledgeBase/releases/latest">版本记录 ↗</a></div>
-    <div class="command"><div class="label-row"><strong>首次安装</strong><button class="copy" data-copy="install-new">复制安装命令</button></div><code id="install-new">npx @gagerain/knowledge-base-skill@latest install</code></div>
-    <div class="command"><div class="label-row"><strong>已有 Skill</strong><button class="copy" data-copy="install-update">复制升级命令</button></div><code id="install-update">npx @gagerain/knowledge-base-skill@latest install --update</code></div>
-    <p>准备 Codex、Node.js 18+ 和 Python 3.9+（含 venv 和 pip）。首次安装需要联网。更新后，继续使用原来的知识目录。</p>
+    <div class="terminal-head"><h2 id="install-title"><span aria-hidden="true">›_</span> 终端安装</h2><a class="release" href="https://github.com/MQguer/KnowledgeBase/releases/latest">版本记录 ↗</a></div>
+    <fieldset class="installer">
+      <legend class="sr-only">选择安装方式</legend>
+      <input class="mode" type="radio" name="mode" id="mode-new" checked><label for="mode-new">首次安装</label>
+      <input class="mode" type="radio" name="mode" id="mode-update"><label for="mode-update">更新已有 Skill</label>
+      <div class="command new"><code id="install-new">npx @gagerain/knowledge-base-skill@latest install</code><button class="copy" data-copy="install-new">复制安装命令</button></div>
+      <div class="command update"><code id="install-update">npx @gagerain/knowledge-base-skill@latest install --update</code><button class="copy" data-copy="install-update">复制升级命令</button></div>
+    </fieldset>
+    <p class="requirements">适用于 Codex · Node.js 18+ · Python 3.9+（含 venv 和 pip）。首次安装需联网。</p>
   </section>
 </div>
-<section class="block" id="start" aria-labelledby="start-title">
-  <h2 id="start-title">安装后，在 Codex 里发一句话</h2>
-  <p class="description">按自己的情况复制一段。已有知识库时，把方括号替换为实际目录。</p>
+<section class="block start" id="start" aria-labelledby="start-title">
+  <h2 id="start-title">在 Codex 中开始使用</h2>
+  <p class="description">选择自己的使用场景，把对应提示词发给 Codex。</p>
   <div class="start-grid">
-    <article class="prompt">
-      <div class="label-row"><h3>第一次体验</h3><button class="copy" data-copy="first-prompt">复制提示词</button></div>
+    <article class="prompt" id="new-library">
+      <h3>建一个练习知识库</h3>
       <pre id="first-prompt">使用 $knowledge-base。
-在当前项目的 .kb 建立练习知识库。请记录这项团队决策和我的确认意见：演练项目的导出文件名用「项目名-日期」。整理成决策草稿，打开评审页。</pre>
-      <p class="hint">通过评审后，导出并把页面复制的提示词交给 Codex，再问「演练项目导出的文件怎么命名？」查看来源卡。</p>
+在当前项目的 .kb 建立练习知识库。团队已确认导出文件按「项目名-日期」命名。请整理成决策草稿，打开评审页。</pre>
+      <p class="hint">评审并应用后，试着问「导出文件怎么命名？」</p>
+      <button class="copy" data-copy="first-prompt">复制新建提示词</button>
     </article>
-    <article class="prompt">
-      <div class="label-row"><h3>继续使用已有知识库</h3><button class="copy" data-copy="existing-prompt">复制提示词</button></div>
+    <article class="prompt" id="existing-library">
+      <h3>打开已有工作台</h3>
       <pre id="existing-prompt">使用 $knowledge-base。
-知识目录是 [已有知识库路径]。请用已安装的新版 Skill 重新生成离线工作台，打开「维护概览」，让我查看「继续工作」中的待处理事项。</pre>
-      <p class="hint">可按人员、需求或卡片筛选；切换到「知识浏览」可直接搜索。工作台保存在本机，双击即可再次打开。</p>
+知识目录是 [已有知识库路径]。请重新生成离线工作台，打开「维护概览」里的「继续工作」，列出待处理事项。</pre>
+      <p class="hint">升级后沿用原知识目录。将方括号换成实际路径，生成后可双击页面离线使用。</p>
+      <button class="copy" data-copy="existing-prompt">复制工作台提示词</button>
     </article>
   </div>
 </section>
-<section class="block" id="use" aria-labelledby="use-title">
-  <h2 id="use-title">常见用法</h2><p class="description">展开任务即可复制提示词。复制内容包含 Skill 名称和知识目录占位符。</p>
-  <div class="tasks">
+<section class="block scenarios" id="use" aria-labelledby="use-title">
+  <div class="section-intro"><h2 id="use-title">按任务选用提示词</h2><p class="description">展开后复制，填入自己的知识目录和问题。</p></div>
+  <div class="tasks"><div>
     <details><summary>查找已有知识</summary><div class="content"><p id="ask-search">查找能回答「[具体问题]」的知识，给出来源卡和适用条件。只有相关草稿时，告诉我哪些结论还需要确认。</p><button class="copy" data-copy="ask-search">复制提示词</button></div></details>
     <details><summary>保存经验并评审</summary><div class="content"><p id="ask-save">把[这次确认的经验]和依据整理成草稿，先检查是否已有相关卡片，再准备评审。按我的意见修订保留的卡片，供再次审核。</p><button class="copy" data-copy="ask-save">复制提示词</button></div></details>
     <details><summary>按章节分析需求文档</summary><div class="content"><p id="ask-prd">清洗[需求文档]，先处理[本次负责的章节]。对照已有卡片和实际实现，将需要我澄清的问题列为待办，把可开工的部分拆成需求并准备预评审。</p><button class="copy" data-copy="ask-prd">复制提示词</button></div></details>
+  </div><div>
     <details><summary>根据代码变更复核知识</summary><div class="content"><p id="ask-impact">比较[业务仓库的分支或两个提交]，列出改动文件涉及的卡片和需要核对的结论，再根据实际实现提出修订。</p><button class="copy" data-copy="ask-impact">复制提示词</button></div></details>
     <details><summary>交付需求并更新知识</summary><div class="content"><p id="ask-delivery">对照[需求卡]核对验收项和本次实现，整理受影响的知识卡及变更依据，准备需求提测评审。</p><button class="copy" data-copy="ask-delivery">复制提示词</button></div></details>
     <details><summary>备份并交接给同事</summary><div class="content"><p id="ask-backup">备份这个知识库，带上评审基线、待应用结果和未完成修订。列出需单独带走的下载文件，说明如何在新机器恢复并继续工作。</p><button class="copy" data-copy="ask-backup">复制提示词</button></div></details>
-  </div>
+  </div></div>
 </section>
 <section class="block" id="faq" aria-labelledby="faq-title">
-  <h2 id="faq-title">工作台里的修改怎样保存？</h2>
-  <p class="description">填写评审或待办后，选择「导出到知识库」或下载结果，把提示词或结果文件交给 Codex 应用。刷新工作台即可查看更新；中途离开可先「保存填写」。</p>
+  <h2 id="faq-title">如何保存评审结果？</h2>
+  <p class="description">在工作台填写评审或待办，导出结果并将提示词或文件交给 Codex 应用。重新生成工作台即可看到新状态。中途离开，可先选择「保存填写」。</p>
   <div class="faq resource-links"><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md#5-需求分析与预评审">需求分析与预评审 ↗</a><a href="https://github.com/MQguer/KnowledgeBase/blob/main/SKILL-USAGE.md#10-备份与迁移">备份与迁移 ↗</a></div>
 </section>
 </main>
@@ -152,9 +98,13 @@ for (const button of document.querySelectorAll('[data-copy]')) {
     const prefix = button.closest('.tasks') ? '使用 $knowledge-base。\n知识目录：[填写你的知识目录]。\n' : '';
     const ok = await copyText(prefix + body);
     const status = document.getElementById('copy-status');
+    if (ok) {
+      document.querySelector('.copy[data-copied]')?.removeAttribute('data-copied');
+      button.setAttribute('data-copied', '');
+    }
     status.textContent = ok ? '已复制' : '请选中文字，手动复制。';
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { status.textContent = ''; }, 2400);
+    noticeTimer = setTimeout(() => { status.textContent = ''; button.removeAttribute('data-copied'); }, 2400);
   });
 }
 </script>
