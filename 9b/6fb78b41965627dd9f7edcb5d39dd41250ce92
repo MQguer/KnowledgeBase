@@ -1,0 +1,19 @@
+docs/index.html
+  s_5ed1053d7b9299::t_379db024e77476 5-6,8,11-70,76-130,132-147,149-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9b6fb78b41965627dd9f7edcb5d39dd41250ce92",
+  "prompts": {},
+  "sessions": {
+    "s_5ed1053d7b9299": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2308b-c106-7f30-bfb3-e3a20aba1ae8",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
