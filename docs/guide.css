@@ -19,7 +19,7 @@ a:hover { text-decoration: underline }
 button { font: inherit; cursor: pointer }
 :where(a,button,summary):focus-visible { outline: 3px solid #8976df; outline-offset: 3px }
 ::selection { background: #dbd5f5; color: #242034 }
-.shell { max-width: 1160px; width: calc(100% - clamp(36px,9vw,128px)); margin-inline: auto }
+.shell { max-width: 1240px; width: calc(100% - clamp(36px,9vw,128px)); margin-inline: auto }
 .sr-only,.mode { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .skip { position: absolute; left: 1rem; top: -5rem; background: white; padding: .5rem; z-index: 2 }
 .skip:focus { top: .5rem }
@@ -35,11 +35,12 @@ header { border-bottom: 1px solid var(--line) }
 .links,.resource-links { flex-wrap: wrap; gap: 4px 20px; font-size: 14px }
 .links a { color: #464650; text-decoration: none; padding-block: 6px }
 .links a:hover,.resource-links a:hover { text-decoration: underline }
-.hero { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); gap: clamp(24px,3.5vw,52px); align-items: center; padding-block: clamp(32px,5vw,70px) }
+.hero { display: grid; grid-template-columns: minmax(0,1fr) min(59%,658px); gap: clamp(24px,3.5vw,52px); align-items: center; padding-block: clamp(32px,5vw,70px) }
 .hero>* { min-width: 0 }
-h1 { font: 670 clamp(38px,4.5vw,64px)/1.22 "Songti SC","STSong","Noto Serif CJK SC",serif; letter-spacing: -.045em }
+.intro { container-type: inline-size }
+h1 { font: 670 clamp(2rem,12cqi,4rem)/1.22 "Songti SC","STSong","Noto Serif CJK SC",serif; letter-spacing: -.045em }
 h1 em { font-style: normal; color: var(--accent) }
-.intro>p { color: var(--muted); max-width: 32em; margin-block: 14px 21px }
+.intro>p { text-wrap: balance; color: var(--muted); max-width: 32em; margin-block: 14px 21px }
 .hero-actions { flex-wrap: wrap; gap: 8px 20px }
 .primary { color: white; background: var(--accent); border-radius: 8px; padding: 9px 16px; font-weight: 600; text-decoration: none }
 .primary:hover { background: #40358b; text-decoration: none }
@@ -97,13 +98,16 @@ footer { border-top: 1px solid var(--line) }
 .footer { flex-wrap: wrap; padding-block: 20px }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); border-radius: 8px; color: white; background: var(--ink); padding: 7px 14px; font-size: 14px }
 .toast:empty { display: none }
+@media(max-width:900px){
+  .hero { grid-template-columns: 1fr }
+}
 @media(max-width:800px){
   .hero { gap: 24px }
   .scenarios { display: block }
   .tasks { margin-top: 12px }
 }
 @media(max-width:680px){
-  .hero,.start-grid,.tasks { grid-template-columns: 1fr }
+  .start-grid,.tasks { grid-template-columns: 1fr }
   .hero { padding-block: 24px; gap: 20px }
   .links { gap: 2px 12px }
   .intro>p { margin-block: 10px 14px }
