@@ -90,10 +90,12 @@ details[open]>summary::after { transform: rotate(225deg); margin-bottom: -4px }
 summary:hover, details[open]>summary { color: var(--accent) }
 details .content { padding: 0 1px 15px }
 details .copy { margin-top: 9px }
-#faq { border: 1px solid #dcd6e9; border-radius: var(--radius); background: var(--tint); padding: clamp(18px,2.6vw,32px); margin-bottom: 36px }
+#faq { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); align-items: center; gap: clamp(18px,4vw,56px); border: 1px solid #dcd6e9; border-radius: var(--radius); background: var(--tint); padding: clamp(18px,2.6vw,32px); margin-bottom: 36px }
 #faq h2 { font-size: 20px }
-#faq .description { max-width: 78ch }
-.faq { margin-top: 13px }
+#faq strong { color: var(--ink) }
+.guide-links { display: grid; border-inline-start: 1px solid #d6d0e3; padding-inline-start: clamp(18px,3vw,40px) }
+.guide-links a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 6px; font-size: 14px; font-weight: 550; text-decoration: none }
+.guide-links a:hover { text-decoration: underline }
 footer { border-top: 1px solid var(--line) }
 .footer { flex-wrap: wrap; padding-block: 20px }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); border-radius: 8px; color: white; background: var(--ink); padding: 7px 14px; font-size: 14px }
@@ -107,6 +109,8 @@ footer { border-top: 1px solid var(--line) }
   .tasks { margin-top: 12px }
 }
 @media(max-width:680px){
+  #faq { grid-template-columns: 1fr }
+  .guide-links { border-inline-start: 0; border-top: 1px solid #d6d0e3; padding: 8px 0 0 }
   .start-grid,.tasks { grid-template-columns: 1fr }
   .hero { padding-block: 24px; gap: 20px }
   .links { gap: 2px 12px }
