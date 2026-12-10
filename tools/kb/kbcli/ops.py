@@ -89,7 +89,7 @@ def rename(root, card_id, new_id):
     if card.id == new_id:
         return {'cardId': card.id, 'note': 'id 未变化'}
     cards, _ = loader.load_cards(root)
-    if any(c.id == new_id for c in cards):
+    if new_id in loader.card_lookup(cards):
         raise SystemExit('目标 id 已存在: %s' % new_id)
     new_slug = new_id.split('/')[-1]
     if new_id.rsplit('/', 1)[0] != card.id.rsplit('/', 1)[0]:

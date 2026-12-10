@@ -10,19 +10,24 @@ def path(root,cid,project=None):
     prefix=hashlib.sha256(project.encode()).hexdigest()[:12]+'__' if project else ''
     return Path(root)/'review-work'/(prefix+cid.replace('/','__')+'.json')
 
-def get(root,cid,project=None):return prd.read(path(root,cid,project))
+def get(root,cid,project=None,aliases=()):
+    for candidate in (cid,*aliases):
+        record=prd.read(path(root,candidate,project))
+        if record:
+            return dict(record,cardId=cid)
+    return None
 
 
 def feedback(root,card,entry,state):
-    data=get(root,card.id,card.project) or {'cardId':card.id,'project':card.project,'history':copy.deepcopy(card.fm.get('reviewFeedback',[]))}
+    data=get(root,card.id,card.project,card.fm.get('aliases',[])) or {'cardId':card.id,'project':card.project,'history':copy.deepcopy(card.fm.get('reviewFeedback',[]))}
     data['history'].append(copy.deepcopy(entry));data.update(status=state,lastReview=entry)
     prd.write(path(root,card.id,card.project),data)
 
 
 def queue(root,include_restricted=False):
     known=prd.cards(root);pending={c.id:c for c in revisions.pending(root)[0]};items=[]
-    records=[prd.read(file) for file in sorted((Path(root)/'review-work').glob('*.json'))]
-    records=[r for r in records if not r.get('project')]
+    records=[get(root,c.id,aliases=c.fm.get('aliases',[])) for c in known.values()]
+    records=[r for r in records if r]
     recorded={r['cardId'] for r in records}
     # Older retained needsChange feedback remains usable without a migration write.
     for cid,c in dict(known,**pending).items():
@@ -67,7 +72,7 @@ def rebuild(root,plan,by,dry_run=False,include_restricted=False):
             Path(candidate.path).write_text(loader.dump_card(candidate.fm,candidate.body),encoding='utf-8')
             events.append_event(root,events.make_event(root,known[source.id],'revision-rebuilt',known[source.id].status,known[source.id].status,by,row['response'],'rework',before_hash=source.content_hash,after_hash=candidate.content_hash))
         else:card_write.stage(root,candidate,by,row['response'],update=True)
-        data=get(root,source.id) or {'cardId':source.id,'project':None,'history':copy.deepcopy(source.fm.get('reviewFeedback',[]))};data.update(status='staged',response=row['response'],rebuiltAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),rebuiltBy=by)
+        data=get(root,source.id,aliases=source.fm.get('aliases',[])) or {'cardId':source.id,'project':None,'history':copy.deepcopy(source.fm.get('reviewFeedback',[]))};data.update(status='staged',response=row['response'],rebuiltAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),rebuiltBy=by)
         data.setdefault('rebuildHistory',[]).append({'response':row['response'],'at':data['rebuiltAt'],'by':by,'contentHash':candidate.content_hash})
         prd.write(path(root,source.id),data)
     return result

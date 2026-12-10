@@ -37,7 +37,7 @@ if KB_TOOLS not in sys.path:
     sys.path.insert(0, KB_TOOLS)
 from kbcli.loader import read_text, parse_card, derive_confidence, load_cards
 from kbcli import knowledge, sources, revisions, loader, prd, delivery, todo_review, workbench, review, rework, preanalysis, anchors
-from kbcli.aggregate import describe
+from kbcli.aggregate import describe, relation_index
 from kbcli.events import read_events as load_events
 from kbcli.markdown import render_md
 from kbcli.overlay import resolve_cards
@@ -47,24 +47,7 @@ def esc(s):
     return html.escape('' if s is None else str(s), quote=True)
 
 
-_GIT_ROOT = None
-
-
-def git_root(root):
-    global _GIT_ROOT
-    if _GIT_ROOT is not None:
-        return _GIT_ROOT or None
-    try:
-        r = subprocess.run(['git', '-C', root, 'rev-parse', '--show-toplevel'],
-                           capture_output=True, text=True, timeout=5)
-        _GIT_ROOT = r.stdout.strip() if r.returncode == 0 else ''
-    except Exception:
-        _GIT_ROOT = ''
-    return _GIT_ROOT or None
-
-
-def load_git_history(root, path, limit=50):
-    gr = git_root(root)
+def load_git_history(gr, path, limit=50):
     if not gr:
         return []
     rel = os.path.relpath(path, gr)
@@ -84,20 +67,25 @@ def load_git_history(root, path, limit=50):
     return out
 
 
-def scan(root, project=None, legacy_patches=False, include_restricted=False):
+def scan(root, project=None, legacy_patches=False, include_restricted=False, snapshot=None):
     cards = []
-    loaded, errors = load_cards(root)
-    resolved, meta = resolve_cards(root, loaded, project=project, legacy_patches=legacy_patches)
-    errors.extend(meta['issues'])
+    if snapshot is None:
+        loaded, errors = load_cards(root)
+        resolved, meta = resolve_cards(root, loaded, project=project, legacy_patches=legacy_patches)
+    else:
+        resolved, meta, errors = snapshot
+    errors = errors + meta['issues']
     visible = {c.id: c for c in resolved if include_restricted or c.fm.get('acl') != 'restricted'}
+    relations = relation_index(visible)
     pending_cards = {c.id: c for c in revisions.pending(root)[0] if c.id in visible and visible[c.id].project is None and (include_restricted or c.fm.get('acl') != 'restricted')}
     health_items = sources.scan(root, list(visible.values()), loader.repo_mapping(root))['items']
+    gr = review.git_root(root)
     for card in resolved:
         fm, body, path, rel, cid = card.fm, card.body, card.path, card.rel, card.id
         if fm.get('acl') == 'restricted' and not include_restricted:
             continue
         events = load_events(root, cid, card.project)
-        git = load_git_history(root, path)
+        git = load_git_history(gr, path)
         mtime = dt.datetime.fromtimestamp(os.stat(path).st_mtime).astimezone().isoformat(timespec='seconds')
         cards.append({
             'id': cid,
@@ -115,7 +103,7 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False):
             'todoStatus': fm.get('todoStatus'), 'assignee': fm.get('assignee'), 'prdRef': fm.get('prdRef'),
             'delivery': delivery.visible_record(root,card.id,visible) if fm.get('prdRef') and card.type=='requirement' else None,
             'closedAt': str(fm.get('closedAt') or ''),
-            'aggregation': describe(card, visible, recursive=True),
+            'aggregation': describe(card, visible, recursive=True, index=relations),
             'quality': knowledge.evidence_quality(card),
             'health': [x for x in health_items if x['cardId'] == cid],
             'pendingRevision': {'path': pending_cards[cid].rel, 'revision': pending_cards[cid].fm['revision'], 'bodyHtml': render_md(pending_cards[cid].body)} if cid in pending_cards else None,
@@ -132,7 +120,7 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False):
             'confidence': derive_confidence(fm),
             'refs': fm.get('refs') or {},
             'evidence': fm.get('evidence') or {},
-            'relations': loader.resolve_relations(card, loader.card_lookup(visible.values())),
+            'relations': loader.resolve_relations(card, relations[0]),
             'reviewFeedback': fm.get('reviewFeedback') or [],
             'aliases': fm.get('aliases') or [],
             'supersedes': fm.get('supersedes') or [],
@@ -146,6 +134,7 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False):
             'deletedAt': str(fm.get('deletedAt') or ''),
             'bodyHtml': render_md(body),
             'bodyText': body or '',
+            'searchTerms': knowledge.search_names(card),
             'path': rel,
             'mtime': mtime,
             'history': {'events': events, 'git': git},
@@ -162,7 +151,10 @@ def counts(cards, key):
 
 
 def build(root, out_dir, project=None, legacy_patches=False, include_restricted=False, scene="browse"):
-    cards, errors = scan(root, project, legacy_patches, include_restricted)
+    all_cards, parse_errors = load_cards(root)
+    resolved, meta = resolve_cards(root,all_cards,project,legacy_patches)
+    snapshot = resolved,meta,parse_errors
+    cards, errors = scan(root, project, legacy_patches, include_restricted, snapshot)
     rules_count = 0
     rules_path = os.path.join(root, 'core', 'lint', 'rules.yaml')
     if os.path.exists(rules_path):
@@ -181,7 +173,6 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
     domain_counts = counts(cards, 'domain')
     confidence_counts = counts(cards, 'confidence')
     documents=[]
-    all_cards=load_cards(root)[0]
     hidden={c.id for c in all_cards if c.fm.get('acl')=='restricted'} if not include_restricted else set()
     for document in sorted((Path(root)/'documents').glob('*/state.json')):
         doc=document.parent.name
@@ -197,11 +188,16 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
             manifest=prd.read(version/'manifest.json')
             manifest['cleaned']=(version/'clean.md').read_text(encoding='utf-8')
             manifest['diff']=(version/'diff.patch').read_text(encoding='utf-8')
+            mapping=prd.version_mapping(document.parent,version.name) or {}
+            titles={s['id']:s['title'] for s in prd.read(version/'sections.json',[])}
+            manifest['mapping']=[{'title':titles.get(r['section'],r['section']),
+                                  'disposition':r['disposition'],'note':r['note']}
+                                 for r in mapping.get('items',[]) if not hidden.intersection(r.get('cards',[]))]
             current['history'].append(manifest)
         documents.append(current)
     data = {
         'documents':documents,
-        'reviewSessions':workbench.review_sessions(root,resolve_cards(root,all_cards,project,legacy_patches)[0],project,legacy_patches,include_restricted),
+        'reviewSessions':workbench.review_sessions(root,resolved,project,legacy_patches,include_restricted,snapshot),
         'reviewTemplate':review.PAGE,
         'reworkQueue':rework.queue(root,include_restricted)['items'],
         'meta': {
@@ -217,10 +213,11 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
             'counts': {'type': type_counts, 'status': status_counts,
                        'domain': domain_counts, 'confidence': confidence_counts,
                        'workStatus': counts([c for c in cards if c['type'] == 'requirement'], 'workStatus')},
-            'git': bool(git_root(root)),
+            'git': bool(review.git_root(root)),
         },
         'cards': cards,
-        'report': knowledge.report(root, [c for c in resolve_cards(root, load_cards(root)[0], project, legacy_patches)[0] if include_restricted or c.fm.get('acl') != 'restricted'], True),
+        'pendingExports':workbench.pending_exports(root,cards),
+        'report': knowledge.report(root, [c for c in resolved if include_restricted or c.fm.get('acl') != 'restricted'], True),
     }
     os.makedirs(data['meta']['todoExportHint'], exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
@@ -353,7 +350,7 @@ function match(c){
   if(state.statuses.size && !state.statuses.has(c.status)) return false;
   if(state.workStatuses.size && !state.workStatuses.has(c.workStatus)) return false;
   if(state.confidences.size && !state.confidences.has(c.confidence)) return false;
-  if(state.q){ const q=state.q.toLowerCase(); const hay=(c.title+' '+c.id+' '+(c.summary||'')+' '+(c.bodyText||'')).toLowerCase(); if(!hay.includes(q)) return false; }
+  if(state.q&&!searchableText(state.q,[c.title,c.id,c.searchTerms,c.summary,c.bodyText]))return false;
   return true;
 }
 function renderList(){
@@ -384,7 +381,7 @@ function metaItem(k,v){return el('div',{class:'card-meta-item'},el('dt',{},k),el
 function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
 function renderMaintenance(){
   state.sel=null;renderList();const d=document.getElementById('detail');d.innerHTML='';
-  const r=DATA.report||{};d.appendChild(el('h2',{},'维护与使用概览'));
+  const r=DATA.report||{};d.appendChild(el('h2',{},'维护与使用概览'));d.appendChild(resumeWork());
   d.appendChild(section('反馈统计',el('pre',{},JSON.stringify(r.feedback||{},null,2))));
   d.appendChild(section('待处理反馈 / 知识缺口',el('ul',{},...(r.unresolvedFeedback||[]).map(x=>el('li',{},x.kind+' · '+(x.query||x.note)+' · '+(x.task||'未关联任务')+' · '+x.id)))));
   for(const [label,ids] of [['待审修订',r.pendingRevisions||[]],['孤立知识候选',r.orphans||[]]])

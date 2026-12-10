@@ -68,6 +68,14 @@ window.addEventListener('load',async()=>{
     window.alert=message=>{throw Error('Unexpected browser alert: '+message);};
     HTMLAnchorElement.prototype.click=function(){check(Boolean(this.download),'Export provides a download filename');};
     if(document.getElementById('nav-todos')){
+      setScene('maintenance');
+      const filter=document.querySelector('input[aria-label="筛选继续工作"]');
+      check(Boolean(filter),'Maintenance offers a handover filter');
+      filter.value='nothing-matches-this-name';filter.dispatchEvent(new Event('input'));
+      check(!document.querySelector('.resume-row'),'Handover filter excludes unrelated work');
+      filter.value='待澄清';filter.dispatchEvent(new Event('input'));
+      document.querySelector('.resume-row button').click();
+      check(state.scene==='todos'&&Boolean(state.sel),'Handover opens the selected todo');
       setScene('todos');const todo=DATA.cards.find(c=>c.type==='todo');select(todo.id);
       dropdowns();
       document.getElementById('todo-actor').value='tester';state.actor='tester';Object.assign(state.todoForm[todo.id],{action:'resolve',answer:'User confirmed the wording'});todoChanged();

@@ -70,7 +70,7 @@ compare 只给检索候选，不代表已匹配或已实现。读相关卡片全
 ]}
 ```
 
-每个未阻塞章节恰好一个结论；纯标题等无业务内容可 skip 并说明原因。disposition 为 reuse/create/revise/planned/no-evidence/skip。reuse/create/revise 必须有 implementationEvidence；这仍是 Agent 的结论，由后续引用校验/人工评审确认，工具不会替人证明语义真实性。
+同一章节一条结论。可以先提交本批章节，工具保留仍有效的对照并返回 coverage。未处理章节留空，拆分时核对本次所用章节、待办与所引用知识的当前依据。disposition 为 reuse/create/revise/planned/no-evidence/skip。reuse/create/revise 必须有 implementationEvidence；这仍是 Agent 的结论，由后续引用校验/人工评审确认，工具不会替人证明语义真实性。
 
 需补卡时 outputs 提供与 `draft` 相同的完整基础卡 JSON，执行 map `--apply`；create 创建草稿，revise 为正式卡建立独立修订稿，旧正式版仍可用。可先用现有沉淀能力建卡，再在映射 cards 引用。含变更的映射先校验整批，不创建需求卡；对照记录保存在 documents/<id>/analyses。不要以未来目标给现状知识创建“已实现”证据。
 
@@ -92,7 +92,7 @@ python3 "$ENTRY" --root "$KB" prd split checkout --file /path/to/split.json --ap
 
 无 apply 只校验并预览；相同计划重跑不重复建卡。assignee 可后补，owner 是知识负责人，两者不混用。contains 表示需求父子，dependsOn 为需求依赖，involves 为当前知识/模块引用。
 
-PRD 更新不会静默改写已有需求。show 给出 changedSections；对受影响的未关闭需求显式 action=update 并携带当前 baseHash，保留历史事件；正式需求走独立修订。取消用 action=cancel、baseHash 和 reason，归档并保持 workStatus=open，不能假装完成。修改父子关系时把父项纳入同一计划。已关闭需求保留当时版本，新增后续需求；确需重开时走原有人工重开流程。已分配需求的范围变化应在对话中说明。
+PRD 更新不会静默改写已有需求。show 给出 changedSections；对受影响的未关闭需求显式 action=update 并携带当前 baseHash，保留历史事件；正式需求走独立修订。取消用 action=cancel、baseHash 和 reason，归档并保持 workStatus=open，不能假装完成。更新行只需 id、action、baseHash 和要修改的字段。省略的分工、正文及引用沿用原值；assignee 为 null 表示取消分配，dependsOn 或 involves 为 [] 表示清空。用子项的 parent 指定父项，null 表示移出；将受影响的新旧父项纳入同一计划。预览 changes 可查看增减关联及改派。历史版本按版读取当时的对照。已关闭需求保留当时版本，新增后续需求；确需重开时走原有人工重开流程。已分配需求的范围变化应在对话中说明。
 
 ## 5. 先预评审，再开发与提测
 

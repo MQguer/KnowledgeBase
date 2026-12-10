@@ -320,12 +320,15 @@ def run_lint(root, cards, symbols=None, check_index=False, project=None, legacy_
     if any(i.severity == 'error' for i in out):
         return out
     alias_owner = _check_alias(cards, out)
+    vocabularies = {}
     known = {c.id for c in cards} | set(alias_owner)
     for c in cards:
         if c.type in (c.fm.get('facets') or []):
             out.append(Issue('KB-STR-004', 'error', c.id, 'facets 含 type 自身'))
         pack = c.rel.split(os.sep)[1] if c.rel.startswith('packs' + os.sep) else None
-        _check_vocab(c, loader.load_vocab(root, pack), out)
+        if pack not in vocabularies:
+            vocabularies[pack] = loader.load_vocab(root, pack)
+        _check_vocab(c, vocabularies[pack], out)
         _check_body(c, out)
         _check_refs(c, symbols, out)
         _check_evidence(c, out)

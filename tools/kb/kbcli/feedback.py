@@ -62,7 +62,18 @@ def resolve(root, fid, note, cards=(), by='unknown'):
 
 
 def visible_items(root,cards):
-    known={c.id for c in cards}
-    return [x for x in items(root) if set(x.get('cards',[]))<=known
-            and set(x.get('resolutionCards',[]))<=known
-            and (not x.get('module') or x['module'] in known)]
+    lookup = loader.card_lookup(cards)
+    visible = []
+    for item in items(root):
+        refs = item.get('cards', []) + item.get('resolutionCards', [])
+        if item.get('module'):
+            refs.append(item['module'])
+        if any(ref not in lookup for ref in refs):
+            continue
+        for key in ('cards', 'resolutionCards'):
+            if key in item:
+                item[key] = list(dict.fromkeys(lookup[ref].id for ref in item[key]))
+        if item.get('module'):
+            item['module'] = lookup[item['module']].id
+        visible.append(item)
+    return visible

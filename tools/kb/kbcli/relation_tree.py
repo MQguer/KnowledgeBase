@@ -24,6 +24,18 @@ main .review-section-body .card-tree ul{padding-left:0}
 main .review-section-body .card-tree ul ul{padding-left:17px}
 '''
 JS = r'''
+function searchableText(query,fields){
+  const q=query.trim().toLowerCase(), text=fields.filter(Boolean).join(' ').toLowerCase();
+  if(!q||text.includes(q))return true;
+  if(!/\s/.test(q)&&/[\/#]/.test(q))return false;
+  const terms=new Set(q.match(/[a-z0-9]+/g)||[]);
+  for(const phrase of q.match(/[\u4e00-\u9fff]+/g)||[]){
+    if(phrase.length===1)terms.add(phrase);
+    for(let i=0;i<phrase.length-1;i++)terms.add(phrase.slice(i,i+2));
+  }
+  const hits=[...terms].filter(t=>text.includes(t));
+  return hits.length>0 && (terms.size<5 || hits.length>1 || fields.slice(0,4).some(f=>String(f||'').toLowerCase().includes(hits[0])));
+}
 function cardValueLabel(value){return ({module:'模块',requirement:'需求',concept:'概念',rule:'规则',interface:'接口',flow:'流程',pitfall:'问题经验',decision:'决策',todo:'待办',draft:'草稿',active:'正式',stale:'待复核',deprecated:'已弃用',archived:'已归档',open:'进行中',closed:'已完成'}[value]||value);}
 function relationValueLabel(value){return ({contains:'包含',involves:'涉及',related:'相关',dependsOn:'依赖',refines:'细化',contradicts:'冲突',supersedes:'替代'}[value]||value);}
 function cardProgressLabel(card){

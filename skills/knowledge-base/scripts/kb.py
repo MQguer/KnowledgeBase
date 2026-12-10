@@ -127,10 +127,10 @@ def search(root, args):
     cards, errors = loader.load_cards(str(root))
     cards, meta = overlay.resolve_cards(str(root), cards, opts.project, opts.legacy_patches)
     result = []
+    keywords = knowledge.terms(opts.query)
+    draft_count = 0
     for c in cards:
         fm = c.fm
-        if opts.status != 'all' and c.status not in opts.status.split(','):
-            continue
         if opts.type and c.type != opts.type:
             continue
         if opts.work_status and fm.get('workStatus') != opts.work_status:
@@ -140,10 +140,11 @@ def search(root, args):
         products = (fm.get('scope') or {}).get('products') or []
         if opts.product and products and 'all' not in products and opts.product not in products:
             continue
-        fields = [fm.get('title', ''), c.id, fm.get('summary', ''), c.body, knowledge.vocabulary(c)]
-        score = sum(weight * sum(token in field.casefold() for token in tokens)
-                    for field, weight in zip(fields, (4, 3, 2, 1, 2)))
+        score, _ = knowledge.match_query(c, opts.query, keywords)
         if not score:
+            continue
+        if opts.status != 'all' and c.status not in opts.status.split(','):
+            draft_count += c.status == 'draft'
             continue
         item = {k: fm.get(k) for k in ('id', 'title', 'type', 'status', 'summary', 'scope', 'validUntil', 'lastReviewedAt', 'reviewIntervalDays', 'workStatus', 'closedAt', 'todoStatus', 'assignee', 'prdRef')}
         item.update(confidence=loader.derive_confidence(fm), path=str(Path(c.path).resolve()), score=score,revision=fm['revision'],contentHash=c.content_hash,requirementStage=fm.get('requirementStage'),warnings=knowledge._warnings(c))
@@ -152,6 +153,8 @@ def search(root, args):
         result.append(item)
     result.sort(key=lambda x: (-x['score'], x['id']))
     retrieval={'query':opts.query,'scope':{'statuses':opts.status,'type':opts.type,'product':opts.product,'project':opts.project,'workStatus':opts.work_status,'restrictedIncluded':opts.include_restricted},'outcome':'found' if result else 'unknown','keywords':tokens,'candidateCount':len(result),'truncated':len(result)>opts.limit,'matches':[{'cardId':i['id'],'revision':i['revision'],'contentHash':i['contentHash']} for i in result[:opts.limit]],'limitations':['仅检索知识卡片；未命中不等于系统未实现']}
+    if not result and draft_count and opts.status == 'active,stale':
+        retrieval['draftHint'] = knowledge.draft_hint(draft_count)
     if errors or meta['issues']:retrieval['limitations'].append('存在解析或覆盖问题，检索范围不完整；请核对输出中的错误')
     print(json.dumps({'items': result[:opts.limit], 'parseErrors': errors, 'overlayIssues': meta['issues'],'retrievalRecord':retrieval},
                      ensure_ascii=False, indent=2, default=str))

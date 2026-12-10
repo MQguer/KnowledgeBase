@@ -5,7 +5,7 @@
 - 只检查新卡：lint --no-symbols，结构/关系/证据/状态等本地检查。
 - 需要解析真实代码：lint，或传 --repo-root /path/to/repos、多个 --repo name=path。
 - 更新缓存：index --no-symbols；检查缓存与卡片是否一致用 lint --index。
-- 分析未提交代码变化：audit --changed，逐映射仓库检查，不是完整调用链。
+- 代码影响分析用 audit --changed（工作区）、audit --range main...HEAD（分支差异）或 audit --file src/Example.java（文件可重复）。用 --repo alias=/path/to/repo 限定目标仓库，--json 返回命中卡片、文件、引用与卡片摘要。核对后可通过 revise 起草修订。
 
 仓库路径用知识目录内 repos.local.yaml：
 
@@ -26,7 +26,7 @@ repos:
 5. 用户提供人工结果并要求应用时，`review apply <json> --dry-run`；也可以 `review apply --latest --dry-run` 让工具按 `generated/review/exports`、各会话 `exports/`、`--from <目录>`、`~/Downloads` 顺序定位最新导出（只接受能对上既有会话 manifest 的真实评审结果，排除填写草稿、自动草稿、未填写模板及非对象 JSON）。无冲突后在该授权内执行 apply。仅生成页面的请求不授权激活。
 6. 成功后 view，或按需要 index；返回实际成功/冲突/失败条目。
 
-apply 对照会话、revision、内容 hash、完整文件指纹并重新执行本地校验。重复应用会冲突，不能改基线绕过。保持会话目录至应用完成；迁移后未应用会话需重新生成。
+apply 对照会话、revision、内容 hash、完整文件指纹并重新执行本地校验。重复应用会冲突，不能改基线绕过。完整备份随包保存会话基线，恢复后可继续应用原结果。
 
 approve：draft/stale → active，active 可复审；不通过时新表单明确选择保留或删除，详见下文。旧版未带处置字段的 reject 仍为 draft 归档、active/stale 只记录反馈。deprecated/archived 不能直接评审激活。
 

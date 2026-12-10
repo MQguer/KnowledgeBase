@@ -11,10 +11,20 @@ def card_summary(card):
             'requirementStage':card.fm.get('requirementStage')}
 
 
-def describe(card, by_id, recursive=False):
+def relation_index(by_id):
+    lookup = loader.card_lookup(by_id.values())
+    incoming = {}
+    for source in by_id.values():
+        for rel in loader.resolve_relations(source, lookup):
+            if rel['type'] in MEMBER_RELATIONS:
+                incoming.setdefault(rel['targetId'], []).append(dict(card_summary(source), relation=rel['type']))
+    return lookup,incoming
+
+
+def describe(card, by_id, recursive=False, index=None):
     """Describe visible members and incoming links; shared descendants appear once."""
     members, seen = [], {card.id}
-    lookup = loader.card_lookup(by_id.values())
+    lookup, incoming = index if index is not None else relation_index(by_id)
 
     queue = [(card, 0)]
     for current, depth in queue:
@@ -29,12 +39,7 @@ def describe(card, by_id, recursive=False):
             members.append(dict(card_summary(target), relation=rel['type'], depth=depth))
             if recursive and rel['type'] == 'contains' and target.type in AGGREGATE_TYPES:
                 queue.append((target, depth + 1))
-    incoming = []
-    for source in by_id.values():
-        for rel in loader.resolve_relations(source, lookup):
-            if rel.get('targetId') == card.id and rel.get('type') in MEMBER_RELATIONS:
-                incoming.append(dict(card_summary(source), relation=rel['type']))
-    return {'members': members, 'incoming': incoming, 'tree': containment_tree(card, by_id)}
+    return {'members': members, 'incoming': incoming.get(card.id, []), 'tree': containment_tree(card, by_id, lookup)}
 
 
 def member_hashes(card, by_id):
@@ -74,9 +79,9 @@ def children_first(items, by_id):
     return ordered
 
 
-def containment_tree(card, by_id):
+def containment_tree(card, by_id, lookup=None):
     """Presentation only: preserve each parent edge, stop cycles on the current path."""
-    lookup = loader.card_lookup(by_id.values())
+    if lookup is None:lookup = loader.card_lookup(by_id.values())
     def children(current, path):
         result, seen = [], set()
         for rel in loader.resolve_relations(current, lookup):

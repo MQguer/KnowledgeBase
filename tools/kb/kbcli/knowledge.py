@@ -19,6 +19,29 @@ def vocabulary(card):
     return ' '.join(str(x) for key in ('terms','similarConcepts','triggerKeywords','aliases') for x in card.fm.get(key,[]))
 
 
+def search_names(card):
+    return ' '.join([vocabulary(card)] + [r.get('ref','') for r in card.code_refs])
+
+
+def match_query(card, query, keywords):
+    title = ' '.join([card.fm.get('title',''), card.id, search_names(card)])
+    fields = (title, card.fm.get('summary',''), card.body)
+    matched = set()
+    score = 0
+    phrase = query.strip().casefold()
+    identifier = not re.search(r'\s', phrase) and any(mark in phrase for mark in ('/', '#'))
+    for field, weight in zip(fields, (4, 2, 1)):
+        if identifier and phrase not in field.casefold():
+            continue
+        hits = keywords & terms(field)
+        matched.update(hits)
+        score += weight * (len(hits) + (len(keywords)+1 if phrase in field.casefold() else 0))
+    # A lone incidental word in the body is weak evidence for a long question.
+    if len(keywords) >= 5 and len(matched) == 1 and score == 1:
+        return 0, []
+    return score, sorted(matched)
+
+
 def evidence_quality(card):
     warnings=[];executed=[];accepted=[]
     for e in card.evidence_items:
@@ -65,16 +88,19 @@ def context(root,cards,query,module=None,requirement=None,product=None,period=No
             raise SystemExit('范围卡片不存在或不可见')
         else:allowed={c.id for c in cards if c.fm.get('module')==anchor}
     q=terms(query)
-    if not q or limit<1 or max_chars<1:raise SystemExit('请提供实际任务关键词和正数 limit')
-    items=[]
+    if not query.strip() or limit<1 or max_chars<1:raise SystemExit('请提供实际任务关键词和正数 limit')
+    items=[];draft_count=0
     for c in cards:
         if allowed is not None and c.id not in allowed:continue
-        if status!='all' and c.status not in status.split(','):continue
         if not _scope(c,product,period,environment):continue
-        title=terms(c.fm.get('title','')+' '+c.id+' '+vocabulary(c));summary=terms(c.fm.get('summary',''));body=terms(c.body)
-        score=4*len(q&title)+2*len(q&summary)+len(q&body)
+        excluded = status!='all' and c.status not in status.split(',')
+        if excluded and not (status=='active,stale' and c.status=='draft'):continue
+        score, matched_keywords = match_query(c, query, q)
         if score==0:continue
-        items.append({'id':c.id,'title':c.fm.get('title'),'type':c.type,'status':c.status,'score':score,'matchedKeywords':sorted(q&(title|summary|body)),
+        if excluded:
+            draft_count+=1
+            continue
+        items.append({'id':c.id,'title':c.fm.get('title'),'type':c.type,'status':c.status,'score':score,'matchedKeywords':matched_keywords,
             'summary':c.fm.get('summary'),'body':c.body,'scope':c.fm.get('scope'),'refs':c.code_refs,
             'evidence':c.evidence_items,'warnings':_warnings(c),'citation':{'cardId':c.id,'path':c.rel,'revision':c.fm['revision'],'contentHash':c.content_hash}})
     items.sort(key=lambda x:(-x['score'],x['id']))
@@ -91,8 +117,13 @@ def context(root,cards,query,module=None,requirement=None,product=None,period=No
     gaps=[] if selected else ['未找到符合状态与适用范围的知识；请核对源码/资料，确认后再补充草稿']
     if selected and q-matched:gaps.append('以下任务关键词未被现有卡片覆盖，仅作为核查线索: '+', '.join(sorted(q-matched)))
     record={'query':query,'scope':{'module':module,'requirement':requirement,'product':product,'periodType':period,'environment':environment,'statuses':status,'visibleCards':len(cards),'restrictedIncluded':include_restricted},'outcome':'found' if selected else 'unknown','keywords':sorted(q),'matches':[x['citation'] for x in selected],'candidateCount':len(items),'truncated':len(items)>limit,'limitations':['本地词项检索；未命中不等于系统未实现，命中不等于可复用']}
+    if not items and draft_count:
+        record['draftHint'] = draft_hint(draft_count)
     return {'query':query,'items':selected,'groups':groups,'warnings':warnings,'gaps':gaps,'retrievalRecord':record,
             'truncated':len(items)>limit,'retrieval':'本地词项与中文双字匹配；相关性候选不代表完整影响面或适用结论'}
+
+def draft_hint(count):
+    return f'有 {count} 张相关草稿可核对；可用 --status draft 查看'
 
 
 def overlap_scope(a,b):

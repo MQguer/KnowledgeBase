@@ -40,16 +40,25 @@ def _write_snapshot(root, card_id, text, project=None):
         f.write(text)
 
 
-def _card_diff(root, card_id, rel, project=None):
-    cur = loader.read_text(os.path.join(root, rel))
-    # 1) Git 历史
+def git_root(root):
     try:
-        r = subprocess.run(['git', '-C', root, 'show', 'HEAD:./' + rel], capture_output=True, text=True, timeout=8)
-        if r.returncode == 0:
-            text = '\n'.join(_simple_diff(r.stdout.splitlines(), cur.splitlines()))
-            return {'mode': 'git', 'text': text or '（无文本差异）'}
-    except Exception:
-        pass
+        result = subprocess.run(['git','-C',root,'rev-parse','--show-toplevel'],
+                                capture_output=True,text=True,timeout=5)
+        return result.stdout.strip() if result.returncode == 0 else None
+    except (OSError,subprocess.TimeoutExpired):
+        return None
+
+
+def _card_diff(root, card_id, rel, project, has_git):
+    cur = loader.read_text(os.path.join(root, rel))
+    if has_git:
+        try:
+            r = subprocess.run(['git', '-C', root, 'show', 'HEAD:./' + rel], capture_output=True, text=True, timeout=8)
+            if r.returncode == 0:
+                text = '\n'.join(_simple_diff(r.stdout.splitlines(), cur.splitlines()))
+                return {'mode': 'git', 'text': text or '（无文本差异）'}
+        except (OSError,subprocess.TimeoutExpired):
+            pass
     # 2) 上次评审快照
     snap = _snapshot_path(root, card_id, project)
     if os.path.exists(snap):
@@ -111,17 +120,20 @@ def _select(cards, scope, root, changed=None, repos=None):
     raise SystemExit('未知 scope: %s（draft/stale/active/all/changed/card:<id>）' % scope)
 
 
-def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None, legacy_patches=False, include_restricted=False, purpose=None):
+def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None, legacy_patches=False, include_restricted=False, purpose=None, snapshot=None, issues=None):
     from . import delivery, prd
-    cards, errors = loader.load_cards(root)
-    resolved, ov_meta = kb_overlay.resolve_cards(root, cards, project, legacy_patches)
+    if snapshot is None:
+        cards, errors = loader.load_cards(root)
+        resolved, ov_meta = kb_overlay.resolve_cards(root, cards, project, legacy_patches)
+    else:
+        resolved, ov_meta, errors = snapshot
     revision_cards, revision_errors = revisions.pending(root) if scope == 'revisions' else ([], [])
     if revision_cards and project:
         raise SystemExit('修订稿当前针对基础卡；项目覆盖请维护对应覆盖卡')
-    errors.extend(revision_errors)
+    errors = errors + revision_errors
     revision_by_id = {c.id: c for c in revision_cards}
     review_cards = [revision_by_id.get(c.id, c) for c in resolved]
-    issues = kb_lint.run_lint(root, review_cards, symbols=symbols, check_index=use_index and not revision_cards, project=project, legacy_patches=legacy_patches)
+    if issues is None:issues = kb_lint.run_lint(root, review_cards, symbols=symbols, check_index=use_index and not revision_cards, project=project, legacy_patches=legacy_patches)
     by_card = {}
     for i in issues:
         by_card.setdefault(i.card, []).append(i.as_dict())
@@ -136,6 +148,10 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     os.makedirs(base, exist_ok=True)
     items = []
     by_id = {c.id: c for c in review_cards}
+    visible = {k:v for k,v in by_id.items() if include_restricted or v.fm.get('acl')!='restricted'}
+    relations = aggregate.relation_index(visible)
+    all_refs = loader.card_lookup(by_id.values())
+    has_git = bool(git_root(root))
     for c in selected:
         phase='pre' if c.type=='requirement' and c.fm.get('requirementStage')=='proposal' else 'completion'
         analysis=preanalysis.for_requirement(root,c) if c.type=='requirement' and phase=='pre' else None
@@ -151,14 +167,14 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'reviewPhase':phase,
             'analysis':analysis,
             'deliveryHash': prd.digest(delivery.record(root, c.id)) if c.type == 'requirement' else None,
-            'aggregation': aggregate.describe(c, {k: v for k, v in by_id.items() if include_restricted or v.fm.get('acl') != 'restricted'}),
+            'aggregation': aggregate.describe(c,visible,index=relations),
             'memberHashes': aggregate.member_hashes(c, by_id) if c.type == 'requirement' else {},
             'revisionBase': revisions.baseline(root, c.id) if c.id in revision_by_id else None,
             'sourceState': sources.snapshot(c, symbols),
             'quality': knowledge.evidence_quality(c),
             'closeout': knowledge.closeout(root, list(by_id.values()), c.id, include_restricted, symbols.repos if symbols else None) if c.type == 'requirement' and phase!='pre' else None,
             'reviewFeedback': c.fm.get('reviewFeedback',[]),
-            'rework': rework.get(root,c.id,c.project),
+            'rework': rework.get(root,c.id,c.project,c.fm.get('aliases',[])),
             'owner': c.fm.get('owner'),
             'summary': c.fm.get('summary'),
             'aliases': c.fm.get('aliases') or [],
@@ -170,15 +186,16 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'sourceHash': loader.source_hash(c.path),
             'acl': c.fm.get('acl'),
             'bodyHtml': render_md(c.body),
+            'searchTerms': knowledge.search_names(c),
             'issues': by_card.get(c.id, []),
             'checks': dict(_checks_for([i for i in issues if i.card == c.id]), **(({'intent':False,'findings':False} if phase=='pre' else {'acceptance': False, 'membership': False}) if c.type == 'requirement' else {})),
-            'diff': {'mode': 'live', 'text': '\n'.join(_simple_diff(loader.read_text(os.path.join(root, revisions.baseline(root, c.id)['path'])).splitlines(), loader.read_text(c.path).splitlines()))} if c.id in revision_by_id else _card_diff(root, c.id, c.rel, c.project),
+            'diff': {'mode': 'live', 'text': '\n'.join(_simple_diff(loader.read_text(os.path.join(root, revisions.baseline(root, c.id)['path'])).splitlines(), loader.read_text(c.path).splitlines()))} if c.id in revision_by_id else _card_diff(root, c.id, c.rel, c.project, has_git),
             'overrides': (ov_meta.get('overrides') or {}).get(c.id),
             'patchedBy': (ov_meta.get('patchedBy') or {}).get(c.id, []),
             'patchApplied': bool((ov_meta.get('patchedBy') or {}).get(c.id)),
             'refs': c.code_refs,
             'evidence': c.evidence_items,
-            'relations': loader.resolve_relations(c, loader.card_lookup(by_id.values())),
+            'relations': loader.resolve_relations(c, all_refs),
         })
     export_dir = os.path.join(root, 'generated', 'review', 'exports')
     os.makedirs(export_dir, exist_ok=True)
@@ -201,7 +218,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.6.3'},
+        'generator': {'name': 'kb', 'version': '0.7.0'},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -323,6 +340,7 @@ def apply(root, review_path, dry_run=False):
         for a in (c.fm.get('aliases') or []):
             aliases[a] = c.id
     report = {'applied': 0, 'conflict': 0, 'invalid': 0, 'unauthorized': 0, 'notFound': 0, 'details': []}
+    source_repos = None
     touched, seen = False, set()
     initial_hashes = {c.id: c.content_hash for c in cards}
     for item in aggregate.children_first(data.get('items') or [], by_id):
@@ -374,7 +392,11 @@ def apply(root, review_path, dry_run=False):
             report['details'].append({'cardId': cid, 'result': 'invalid', 'reason': '当前状态或旧 patch 预览不支持评审回写'})
             continue
         if action == 'approve' and baseline.get('sourceState', {}).get('files'):
-            changed_sources, unavailable = sources.compare(baseline['sourceState'], manifest.get('sourceRepos', {}), root)
+            if source_repos is None:
+                saved = {name:path for name,path in manifest.get('sourceRepos',{}).items() if os.path.isdir(path)}
+                current = loader.repo_mapping(root)
+                source_repos = {**saved, **current} if (Path(root)/'repos.local.yaml').is_file() else {**current, **saved}
+            changed_sources, unavailable = sources.compare(baseline['sourceState'], source_repos, root)
             if changed_sources or unavailable:
                 report['conflict'] += 1
                 report['details'].append({'cardId': cid, 'result': 'conflict', 'reason': '来源文件已变化或无法核对，请重新生成评审'})
@@ -614,7 +636,7 @@ function renderFilters(){const f=document.getElementById('filters');f.innerHTML=
   const er=el('div',{class:'chips'});['有错误','无错误'].forEach((lab,idx)=>{const on=state.f.err.has(idx);er.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?state.f.err.delete(idx):state.f.err.add(idx);renderFilters();renderList()}},lab))});
   f.appendChild(el('div',{class:'facet'},el('h3',{},'质量检查'),er));
 }
-function match(i){if(state.query&&!((i.title||'')+' '+i.cardId+' '+(i.bodyHtml||'')).toLowerCase().includes(state.query.toLowerCase()))return false;if(state.progress==='pending'&&state.form[i.cardId]?.action)return false;if(state.progress==='filled'&&!state.form[i.cardId]?.action)return false;if(state.f.type.size&&!state.f.type.has(i.type))return false;if(state.f.status.size&&!state.f.status.has(i.status))return false;
+function match(i){if(state.query&&!searchableText(state.query,[i.title,i.cardId,i.summary,i.searchTerms,(i.bodyHtml||'').replace(/<[^>]*>/g,' ')]))return false;if(state.progress==='pending'&&state.form[i.cardId]?.action)return false;if(state.progress==='filled'&&!state.form[i.cardId]?.action)return false;if(state.f.type.size&&!state.f.type.has(i.type))return false;if(state.f.status.size&&!state.f.status.has(i.status))return false;
   if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.size===1&&state.f.err.has(0)&&!has)return false;if(state.f.err.size===1&&state.f.err.has(1)&&has)return false}return true}
 function renderList(){const list=document.getElementById('list');list.innerHTML='';
   const items=DATA.items.filter(match);
@@ -700,7 +722,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,findings:f.findings||{},...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.6.3'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.7.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
 document.getElementById('export').addEventListener('click',submitExport);
 document.getElementById('download').addEventListener('click',download);

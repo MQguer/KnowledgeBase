@@ -47,15 +47,17 @@ def run(root,args,symbols_factory=None):
         result=knowledge.closeout(root,available,args.card_id,True,loader.repo_mapping(root,args.repo_root,args.repo))
     elif args.cmd=='feedback':
         if args.feedback_cmd=='add':
-            for cid in args.card:find(available,cid)
-            if args.module:find(available,args.module)
-            result=feedback.add(root,args.kind,args.note,args.card,args.query,args.task,args.module,args.by)
+            lookup=loader.card_lookup(available)
+            if any(cid not in lookup for cid in args.card+([args.module] if args.module else [])):
+                raise SystemExit('反馈关联卡片不存在或不可见')
+            result=feedback.add(root,args.kind,args.note,[lookup[cid].id for cid in args.card],args.query,args.task,
+                                lookup[args.module].id if args.module else '',args.by)
         elif args.feedback_cmd=='resolve':
-            allowed={c.id for c in available}
+            allowed=loader.card_lookup(available)
             entry=next((x for x in feedback.visible_items(root,available) if x['id']==args.feedback_id),None)
             if entry is None:raise SystemExit('反馈不存在或不可见')
-            if set(args.card)-allowed:raise SystemExit('成果卡片不存在或不可见')
-            result=feedback.resolve(root,args.feedback_id,args.note,args.card,args.by)
+            if set(args.card)-allowed.keys():raise SystemExit('成果卡片不存在或不可见')
+            result=feedback.resolve(root,args.feedback_id,args.note,[allowed[cid].id for cid in args.card],args.by)
         else:result={'items':[x for x in feedback.visible_items(root,available) if not args.open or not x.get('resolved')]}
     elif args.cmd=='health':
         if args.health_cmd=='scan':

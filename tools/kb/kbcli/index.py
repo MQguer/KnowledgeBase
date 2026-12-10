@@ -159,16 +159,17 @@ def _build_queue(cards):
 def _build_metrics(cards, reverse, root=None, symbols=None):
     usage = _usage_events(root) if root else []
     cutoff = datetime.datetime.now().astimezone() - datetime.timedelta(days=30)
+    lookup = loader.card_lookup(cards)
     uses = {}
     for e in usage:
         try:
             at = datetime.datetime.fromisoformat(str(e.get('at')).replace('Z', '+00:00'))
-            if at >= cutoff:
-                uses[e['cardId']] = uses.get(e['cardId'], 0) + (2 if e.get('kind') == 'cite' else 1)
+            if at >= cutoff and e['cardId'] in lookup:
+                cid = lookup[e['cardId']].id
+                uses[cid] = uses.get(cid, 0) + (2 if e.get('kind') == 'cite' else 1)
         except (ValueError, TypeError, KeyError):
             continue
     inbound = {}
-    lookup = loader.card_lookup(cards)
     for c in cards:
         for target in {r.get('targetId') for r in loader.resolve_relations(c,lookup)}:
             inbound[target] = inbound.get(target, 0) + 1
@@ -225,14 +226,25 @@ def _snapshot_path(root, card_id):
     return os.path.join(root, 'generated', 'snapshots', card_id.replace('/', '__') + '.md')
 
 
-def audit_changed(root, cards, changed_files=None, repos=None):
+def changed_paths(repo, revision_range=None):
+    if revision_range is None:
+        return _git_changed(repo)
+    result = subprocess.run(['git','-C',repo,'diff','--name-only','--no-renames','-z',
+                             '--end-of-options',revision_range,'--'], capture_output=True)
+    if result.returncode:
+        raise ValueError(f'无法读取 {repo} 的提交范围 {revision_range}，请核对分支或提交')
+    return [os.fsdecode(p) for p in result.stdout.split(b'\0') if p]
+
+
+def audit_changed(root, cards, changed_files=None, repos=None, changes_by_repo=None):
     if repos:
         from .symbols import SymbolIndex
         symbols = SymbolIndex(repos).build()
-        changes = {name: _git_changed(path) for name, path in repos.items()}
+        changes = changes_by_repo if changes_by_repo is not None else {name: _git_changed(path) for name, path in repos.items()}
         hits = []
         for c in cards:
             matched = set()
+            refs = set()
             for ref in c.code_refs:
                 for name in ([ref.get('repo')] if ref.get('repo') else repos):
                     if name not in repos:
@@ -242,8 +254,10 @@ def audit_changed(root, cards, changed_files=None, repos=None):
                         deleted_java = ref.get('kind') in ('class', 'method') and os.path.basename(f) == str(ref.get('ref', '')).split('#')[0] + '.java'
                         if f in paths or deleted_java:
                             matched.add(name + ':' + f)
+                            refs.add(name + ':' + ref.get('ref',''))
             if matched:
-                hits.append({'cardId': c.id, 'files': sorted(matched)})
+                hits.append({'cardId': c.id, 'title':c.fm.get('title'), 'files':sorted(matched),
+                             'refs':sorted(refs),'conclusion':c.fm.get('summary','')})
         return hits
     files = changed_files
     if files is None:
@@ -264,6 +278,7 @@ def audit_changed(root, cards, changed_files=None, repos=None):
     hits = []
     for c in cards:
         matched = []
+        refs = set()
         for r in c.code_refs:
             ref = (r or {}).get('ref') or ''
             token = ref.split('#')[0]
@@ -273,6 +288,8 @@ def audit_changed(root, cards, changed_files=None, repos=None):
                 base = os.path.basename(f)
                 if token and (token in base or token in f):
                     matched.append(f)
+                    refs.add(ref)
         if matched:
-            hits.append({'cardId': c.id, 'files': sorted(set(matched))})
+            hits.append({'cardId': c.id, 'title': c.fm.get('title'), 'files': sorted(set(matched)),
+                         'refs':sorted(refs), 'match':'filename', 'conclusion':c.fm.get('summary','')})
     return hits

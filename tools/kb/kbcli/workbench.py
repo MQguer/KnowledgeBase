@@ -1,9 +1,44 @@
 """A serverless workbench around existing cards, review sessions and human answers."""
+import json
+from pathlib import Path
+
 from . import review, ui_tokens
 
 
-def review_sessions(root,cards,project=None,legacy_patches=False,include_restricted=False):
+def pending_exports(root, cards):
+    """Find saved decisions still awaiting application in the library's export folders."""
+    directory = Path(root)
+    visible = {c['id']:c for c in cards}
+    pending = []
+    for pattern in ('generated/review/exports/*.json','generated/review/*/exports/*.json',
+                    'generated/todo/exports/*.json','review_result/*.json'):
+        for path in sorted(directory.glob(pattern)):
+            try:
+                data = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError,ValueError):
+                continue
+            if not isinstance(data,dict) or not isinstance(data.get('items'),list):
+                continue
+            rows = data['items']
+            if not rows or any(not isinstance(r,dict) or r.get('cardId') not in visible for r in rows):
+                continue
+            session = data.get('sessionId')
+            if data.get('kind')=='todo-decisions':
+                ids = [r['cardId'] for r in rows if visible[r['cardId']]['todoStatus']=='open'
+                       and r.get('action') in ('resolve','cancel')]
+            elif isinstance(session,str) and all(r.get('action') in ('approve','needsChange','reject') for r in rows):
+                ids = [r['cardId'] for r in rows if not any(e.get('source')=='review:'+session
+                       for e in visible[r['cardId']]['history']['events'])]
+            else:
+                continue
+            if ids:
+                pending.append({'path':path.relative_to(directory).as_posix(),'cards':ids})
+    return pending
+
+
+def review_sessions(root,cards,project=None,legacy_patches=False,include_restricted=False,snapshot=None):
     sessions=[]
+    shared_lint = None
     specs=[('draft','知识草稿','draft','knowledge'),('revisions','修订评审','revisions',None),
            ('stale','知识复核','all','knowledge-review'),('requirements-pre','需求预评审','all','requirements-pre'),('requirements','需求提测','all','requirements')]
     for key,title,scope,purpose in specs:
@@ -18,7 +53,9 @@ def review_sessions(root,cards,project=None,legacy_patches=False,include_restric
                    and (purpose!='knowledge-review' or c.type!='requirement' and c.status in ('active','stale'))
                    and (purpose!='requirements-pre' or c.type=='requirement' and c.status=='draft' and c.fm.get('requirementStage')=='proposal' and c.fm.get('workStatus')!='closed')
                    and (purpose!='requirements' or c.type=='requirement' and c.fm.get('requirementStage')!='proposal' and c.fm.get('workStatus')!='closed' and c.status in ('draft','active','stale')) for c in available):continue
-        _,directory,data=review.build(root,scope,project=project,legacy_patches=legacy_patches,include_restricted=include_restricted,purpose=purpose)
+        if scope!='revisions' and shared_lint is None:
+            shared_lint = review.kb_lint.run_lint(root,cards,project=project,legacy_patches=legacy_patches)
+        _,directory,data=review.build(root,scope,project=project,legacy_patches=legacy_patches,include_restricted=include_restricted,purpose=purpose,snapshot=snapshot,issues=shared_lint if scope!='revisions' else None)
         visible={c.id for c in cards if include_restricted or c.fm.get('acl')!='restricted'}
         data['lintAll']=[x for x in data['lintAll'] if x['card'] in visible]
         sessions.append({'key':key,'title':title,'directory':directory,'data':data})
@@ -56,6 +93,7 @@ main{padding:28px clamp(20px,3vw,48px)}
 .detail{max-width:960px;margin:0 auto}
 .detail h2,.scene-intro h2{font-size:23px}
 .detail-head{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 16px;margin-bottom:5px}
+.resume-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:5px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.resume-row button{margin-inline-start:auto}
 .detail-head h2{flex:1 1 340px;margin:0}
 .detail-review-action{flex:none;min-height:34px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--brand);font-size:13px;font-weight:600}
 .detail-review-action:hover{background:var(--chip);border-color:var(--brand)}
@@ -218,7 +256,7 @@ function setScene(scene,render=true){
 const browseMatch=match;
 match=function(c){return (state.scene!=='browse'||c.type!=='todo')&&(!c.deletedAt||state.statuses.has('archived'))&&browseMatch(c);};
 renderList=function(){if(state.scene==='todos')renderTodoList();else if(state.scene==='documents')renderDocumentsList();else if(state.scene==='browse')browseList();};
-renderDetail=function(){const c=DATA.cards.find(x=>x.id===state.sel);if(c?.type==='todo')renderTodoDetail(c);else{browseDetail();if(c&&(DATA.reviewSessions||[]).some(s=>s.data.items.some(i=>i.cardId===c.id)))document.getElementById('detail-head').appendChild(el('button',{class:'detail-review-action',type:'button',onclick:()=>reviewCard(c.id)},c.type==='requirement'?'评审需求完成':'评审此卡'));}};
+renderDetail=function(){const c=DATA.cards.find(x=>x.id===state.sel);if(c?.type==='todo')renderTodoDetail(c);else{browseDetail();if(c&&(DATA.reviewSessions||[]).some(s=>s.data.items.some(i=>i.cardId===c.id)))document.getElementById('detail-head').appendChild(el('button',{class:'detail-review-action',type:'button',onclick:()=>reviewCard(c.id)},c.type==='requirement'?(c.requirementStage==='proposal'?'需求预评审':'评审需求完成'):'评审此卡'));}};
 select=function(id){const c=DATA.cards.find(x=>x.id===id);if(!c)return;const scene=c.type==='todo'?'todos':'browse';if(state.scene!==scene)setScene(scene,false);if(scene==='todos')renderTodoTools();else browseFilters();oldSelect(id);};
 function downloadObject(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function importObject(accept){const input=el('input',{type:'file',accept:'.json,application/json'});input.addEventListener('change',async()=>{try{const file=input.files[0];if(file)accept(JSON.parse(await file.text()));}catch(e){alert('无法读取填写文件：'+e.message);}});input.click();}
@@ -315,7 +353,7 @@ function renderTodoTools(){
   todoExportStatus();renderTodoExportResult();
 }
 function renderTodoList(){
-  const list=document.getElementById('list');list.innerHTML='';const todos=DATA.cards.filter(c=>c.type==='todo'&&(state.todoFilter==='all'||c.todoStatus===state.todoFilter)&&(!state.q||(c.question+' '+c.title+' '+c.summary).toLowerCase().includes(state.q.toLowerCase())));
+  const list=document.getElementById('list');list.innerHTML='';const todos=DATA.cards.filter(c=>c.type==='todo'&&(state.todoFilter==='all'||c.todoStatus===state.todoFilter)&&(!state.q||searchableText(state.q,[c.question,c.title,c.id,c.searchTerms,c.summary])));
   list.appendChild(el('div',{class:'group-title'},'待办 '+todos.length+' 项'));
   list.appendChild(cardNavigation(todos,'id',c=>el('button',{class:'card'+(state.sel===c.id?' sel':''),type:'button',onclick:()=>select(c.id)},el('div',{class:'t'},c.question||c.title),el('div',{class:'meta todo-list-meta'},badge(c.todoStatus),state.todoForm[c.id]?.action?badge('已填写，待导出'):null,el('span',{class:'hint'},c.prdRef?.document||'')))));
   if(!todos.length)list.appendChild(el('div',{class:'empty'},state.todoFilter==='open'?'当前没有待处理事项。可切换状态查看处理记录。':'没有匹配的待办。'));
@@ -395,14 +433,58 @@ renderDocuments=function(selected){
   if(doc.corrections?.length)d.appendChild(section('长期修正',el('ul',{},...doc.corrections.map(r=>el('li',{},'“'+r.old+'” → “'+r.new+'” · '+({applied:'本版已应用','already-correct':'原文已正确','not-matched':'本版未找到原文，规则保留',disabled:'已停用'}[r.status]||r.status)+' · '+r.reason)))));
   d.appendChild(section('待用户处理',el('div',{},...(doc.todos||[]).map(t=>el('div',{class:'entry'},el('a',{onclick:()=>select(t.cardId)},t.question),' · '+label(t.status))),!(doc.todos||[]).length?el('p',{class:'hint'},'没有关联待办。'):null)));
   const disposition={reuse:'复用已有知识',create:'补充基础知识',revise:'修订现有知识',planned:'待开发目标','no-evidence':'缺少现状依据',skip:'本次不涉及'};
-  d.appendChild(section('现状知识对照 · '+(doc.mappingCurrent?'本版已记录':'本版待核对'),el('div',{},...((doc.mapping||{}).items||[]).map(r=>el('div',{class:'entry'},el('b',{},disposition[r.disposition]||r.disposition),' · '+((doc.sections||[]).find(s=>s.id===r.section)?.title||r.section),el('p',{},r.note||''),...(r.cards||[]).map(cid=>el('a',{onclick:()=>select(cid)},(DATA.cards.find(c=>c.id===cid)?.title||cid)+' ')))))));
+  d.appendChild(section('现状知识对照 · '+(doc.mappingCoverage?doc.mappingCoverage.mapped+' / '+doc.mappingCoverage.available+' 节已对照':(doc.mappingCurrent?'本版已记录':'本版待核对')),el('div',{},...((doc.mapping||{}).items||[]).map(r=>el('div',{class:'entry'},el('b',{},disposition[r.disposition]||r.disposition),' · '+((doc.sections||[]).find(s=>s.id===r.section)?.title||r.section),el('p',{},r.note||''),...(r.cards||[]).map(cid=>el('a',{onclick:()=>select(cid)},(DATA.cards.find(c=>c.id===cid)?.title||cid)+' ')))))));
   d.appendChild(section('需求分工与来源变化',el('div',{},...(doc.requirements||[]).map(r=>el('div',{class:'entry'},el('a',{onclick:()=>select(r.cardId)},r.title),' · '+(r.assignee||'未分配')+' · '+label(r.workStatus)+(r.changedSections.length?' · 来源变化，需核对':''))))));
-  const text=el('pre',{}),diff=el('pre',{});
-  const update=value=>{const v=doc.history.find(x=>x.version===value);text.textContent=v.cleaned;diff.textContent=v.diff||'无原文变化';};
+  const text=el('pre',{}),diff=el('pre',{}),historyMap=el('div',{});
+  const update=value=>{const v=doc.history.find(x=>x.version===value);text.textContent=v.cleaned;diff.textContent=v.diff||'无原文变化';historyMap.innerHTML='';
+    const rows=v.mapping||[];
+    for(const row of rows)historyMap.appendChild(el('p',{},row.title+' · '+(disposition[row.disposition]||row.disposition)+' · '+row.note));
+    if(!rows.length)historyMap.textContent='本版没有可展示的已保存对照。';};
   const versions=choicePicker(doc.history.map(v=>[v.version,v.version+' · '+v.createdAt]),doc.version,update,'清洗稿历史版本');update(doc.version);
-  append(d,section('清洗稿及历史版本',el('div',{},versions,text)),fold('原文差异',diff));
+  append(d,section('清洗稿及历史版本',el('div',{},versions,text,fold('所选版本的知识对照',historyMap))),fold('原文差异',diff));
 };
-renderMaintenance=function(){setScene('maintenance',false);document.getElementById('filters').innerHTML='';oldMaintenance();};
+function resumeWork(){
+  const entries=[], cards=new Map(DATA.cards.map(c=>[c.id,c]));
+  function add(group,c,go,action='打开'){
+    entries.push({group,c,go,action});
+  }
+  for(const c of DATA.cards){
+    if(c.type==='todo'&&c.status!=='archived'&&c.todoStatus==='open')add('待澄清',c,()=>select(c.id));
+    if(c.health?.some(h=>['sourceChanged','sourceUnavailable','cardChanged'].includes(h.reason)))
+      add('来源需复核',c,()=>select(c.id));
+  }
+  for(const session of DATA.reviewSessions||[]){
+    for(const item of session.data.items){
+      const c=cards.get(item.cardId);
+      if(c&&(session.key!=='stale'||c.status==='stale'))
+        add(session.title,c,()=>openReviews(session.key,c.id),'去评审');
+    }
+  }
+  for(const file of DATA.pendingExports||[]){
+    for(const id of file.cards){
+      const c=cards.get(id);
+      if(c)add('已导出待应用',c,e=>copyPrompt('请核对并应用知识库中的处理结果 '+file.path,e.currentTarget),'复制应用提示词');
+    }
+  }
+  const list=el('div',{}), filter=el('input',{type:'search',placeholder:'筛选人员、需求或卡片','aria-label':'筛选继续工作'});
+  function draw(){
+    list.innerHTML='';
+    const query=filter.value?.trim().toLowerCase()||'';
+    for(const {group,c,go,action} of entries){
+      const owners=[c.assignee,c.owner,...(c.reviewers||[])].filter(Boolean);
+      const requirements=(c.aggregation?.incoming||[]).filter(r=>r.type==='requirement').map(r=>r.title+' '+r.id);
+      if(![...owners,...requirements,c.title,c.id,c.prdRef?.document,group].join(' ').toLowerCase().includes(query))continue;
+      list.appendChild(el('div',{class:'resume-row'},el('span',{class:'hint'},group),el('span',{},c.title||c.id),
+        el('span',{class:'hint'},c.assignee||c.owner||''),el('button',{class:'chip',type:'button',onclick:go},action)));
+    }
+    if(!list.children.length)list.appendChild(el('p',{class:'hint'},'当前没有匹配的待处理工作。'));
+  }
+  filter.addEventListener('input',draw);draw();
+  return section('继续工作',el('div',{},filter,list));
+}
+renderMaintenance=function(){
+  setScene('maintenance',false);document.getElementById('filters').innerHTML='';oldMaintenance();
+};
 function workbenchRoute(){
   const parts=location.hash.replace(/^#\//,'').split('/');
   if(parts[0]==='card'&&parts[1]){select(decodeURIComponent(parts.slice(1).join('/')));return;}

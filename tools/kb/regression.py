@@ -175,6 +175,26 @@ class KnowledgeTests(unittest.TestCase):
         hits = index.audit_changed(self.root, self.cards(), repos={'sample-service': str(repo)})
         self.assertIn(CID, [h['cardId'] for h in hits])
 
+    def test_branch_diff_and_provided_files_point_to_same_knowledge(self):
+        repo = Path(self.temp.name, 'feature-repo')
+        repo.mkdir()
+        git = ['git','-C',str(repo),'-c','core.hooksPath=/dev/null','-c','user.name=test','-c','user.email=t@t']
+        subprocess.run(git+['init','-q'],check=True)
+        java = repo/'AccessService.java'
+        for stage in ('before','after'):
+            java.write_text('class AccessService { int '+stage+'; }')
+            subprocess.run(git+['add','.'],check=True)
+            subprocess.run(git+['commit','-qm',stage],check=True)
+        cli = [sys.executable,str(ROOT/'skills/knowledge-base/scripts/kb.py'),'--root',self.root,
+               'audit','--repo','sample-service='+str(repo),'--json']
+        def matches(*args):
+            return json.loads(subprocess.check_output(cli+list(args),text=True))['changed']
+        result = matches('--range','HEAD~1...HEAD')
+        self.assertEqual(result,matches('--file',java.name))
+        self.assertEqual([CID],[row['cardId'] for row in result])
+        self.assertTrue(result[0]['refs'])
+        self.assertEqual([],matches('--changed'))
+
     def test_reference_mapping_excludes_prose(self):
         from kbcli.symbols import SymbolIndex
         repo = Path(self.temp.name, 'business'); repo.mkdir()

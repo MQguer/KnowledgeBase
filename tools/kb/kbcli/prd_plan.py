@@ -1,5 +1,6 @@
 """Agent-authored knowledge mapping and bounded requirement decomposition."""
 import copy
+import re
 from pathlib import Path
 from . import prd, loader, card_write, revisions
 
@@ -35,14 +36,14 @@ def batch(root,payloads,by):
 def compare(root,doc,include_restricted=False):
     d=prd.show(root,doc)
     from . import knowledge
-    available=[c for c in prd.cards(root).values() if c.type not in ('requirement','todo','module') and (include_restricted or c.fm.get('acl')!='restricted')]
-    rows=[];previous={r['section']:r for r in (d.get('mapping') or {}).get('items',[])}
+    known=prd.cards(root)
+    available=[c for c in known.values() if c.type not in ('requirement','todo','module') and (include_restricted or c.fm.get('acl')!='restricted')]
+    rows=[];previous={r['section']:r for r in (prd.read(prd.folder(root,doc)/'mapping.json') or {}).get('items',[])}
     for s in d['sections']:
         if s['blocked']:continue
         candidates=knowledge.similar(available,None,s['title']+' '+s['text'],6,include_restricted)
         saved=previous.get(s['id']);reusable=bool(saved and saved.get('basis')==s['intentHash'])
         if reusable:
-            known=prd.cards(root)
             reusable=all(cid in known and known[cid].content_hash==h for cid,h in saved.get('cardBasis',{}).items())
         rows.append({'section':s['id'],'title':s['title'],'candidates':candidates,'reusable':reusable,'previous':saved,'disposition':'unassessed','note':'候选不是实现证据；读取候选全文及当前代码后确认复用、修订、缺失或计划新增'})
     return {'document':doc,'version':d['version'],'items':rows,'blocked':[s['id'] for s in d['sections'] if s['blocked']]}
@@ -51,7 +52,8 @@ def compare(root,doc,include_restricted=False):
 def mapping(root,doc,plan,apply=False):
     d=current(root,doc,plan);known=prd.cards(root);st=prd.state(root,doc);payloads=[];seen=set()
     plan=copy.deepcopy(plan)
-    if plan.get('partial'):
+    required={s['id'] for s in d['sections'] if not s['blocked']}
+    if plan.get('partial') or {r['section'] for r in plan.get('items',[])} != required:
         supplied={r['section'] for r in plan.get('items',[])}
         reusable={r['section']:r['previous'] for r in compare(root,doc)['items'] if r['reusable'] and r['section'] not in supplied}
         plan['items']=list(reusable.values())+plan.get('items',[])
@@ -72,8 +74,7 @@ def mapping(root,doc,plan,apply=False):
         if row['disposition'] in ('create','revise') and not row.get('outputs') and not targets:raise ValueError('需提供补充草稿或已建立卡片')
         row['basis']=next(s['intentHash'] for s in d['sections'] if s['id']==sid)
         row['cardBasis']={cid:known[cid].content_hash for cid in targets}
-    required={s['id'] for s in d['sections'] if not s['blocked']}
-    if seen!=required:raise ValueError('需覆盖所有未阻塞条款；无业务含义的章节可显式 skip')
+    plan['coverage'] = {'mapped':len(seen),'available':len(required),'remaining':sorted(required-seen)}
     staged=batch(root,payloads,st['owner'])
     if staged and not apply:raise ValueError('含卡片变更的对照需要 --apply；仅分析请勿携带 outputs')
     plan=copy.deepcopy(plan);plan['clarifications']=prd.clarification_hash(root,doc)
@@ -85,39 +86,72 @@ def mapping(root,doc,plan,apply=False):
     plan['baseline']={cid:resulting[cid].content_hash for row in plan['items'] for cid in row.get('cards',[])}
     for c,update in staged:card_write.stage(root,c,st['owner'],'PRD 现状知识对照',update)
     dest=prd.folder(root,doc)
+    prd.write(dest/'analyses'/(d['version']+'.json'),plan)
     prd.write(dest/'mapping.json',plan);prd.write(dest/'analyses'/(d['version']+'-'+prd.digest(plan)[:12]+'.json'),plan)
     return plan
+
+
+def targets_of(relations, kind):
+    return [r['targetId'] for r in relations if r['type']==kind]
+
+
+def requirement_body(row, old):
+    fields = (
+        ('goal', '## 需求说明\n', r'.*?(?=\n+(?:范围：|#{1,6} )|\Z)', ''),
+        ('scope', '范围：', r'[^\n]*', '见关联条款'),
+        ('acceptance', '## 验收与完成总结\n', r'- [^\n]*(?:\n- [^\n]*)*', []),
+        ('knowledgeImpact', '知识影响（待交付后核对）：', r'[^\n]*', '依据实际实现分析，关闭时完成知识融合'),
+    )
+    body = old.body if old else ''
+    if old and not any(key in row for key, *_ in fields):
+        return body
+    for key, label, pattern, default in fields:
+        if old and key not in row:
+            continue
+        value = row.get(key, default)
+        if key == 'acceptance':
+            if not isinstance(value,list) or not value or any(not isinstance(x,str) or not x.strip() for x in value):
+                raise ValueError('请填写独立验收标准')
+            value = '\n'.join('- '+x for x in value)
+        if key == 'goal' and not value.strip():
+            raise ValueError('请填写需求目标')
+        replacement = label + value
+        body, count = re.subn('^'+re.escape(label)+pattern, lambda _: replacement, body,
+                              count=1, flags=re.M | re.S)
+        if not count:
+            body = body.rstrip()+'\n\n'+replacement+'\n'
+    return body.strip()+'\n'
 
 
 def split(root,doc,plan,apply=False):
     d=current(root,doc,plan);st=prd.state(root,doc);existing=prd.cards(root)
     m=d.get('mapping')
-    if not d['mappingCurrent']:raise ValueError('先完成当前版本知识对照，答复变化后也需重新核对')
-    if any(existing.get(cid) is None or existing[cid].content_hash!=h for cid,h in m.get('baseline',{}).items()):raise ValueError('对照知识已变化，请刷新对照')
+    mapped = {item['section']:item for item in (m or {}).get('items',[])}
     rows=plan.get('requirements',[])
     if not rows:raise ValueError('拆分计划不能为空')
     ids=[r['id'] for r in rows]
     if len(set(ids))!=len(ids):raise ValueError('需求 ID 重复')
-    by_id={r['id']:r for r in rows};parents={r['id']:r.get('parent') for r in rows}
-    # Include existing requirement hierarchy, so partial updates cannot bypass depth/cycles.
+    by_id={r['id']:r for r in rows}
     lookup=loader.card_lookup(existing.values())
-    for c in existing.values():
-        if c.type=='requirement':
-            for rel in loader.resolve_relations(c,lookup):
-                if rel['type']=='contains':parents.setdefault(rel['targetId'],c.id)
-    for cid in ids:
-        chain=set();node=cid
-        while node:
-            if node in chain:raise ValueError('需求包含关系成环')
-            chain.add(node);node=parents.get(node)
-        if len(chain)>3:raise ValueError('需求最多三层：大需求—中需求—小需求')
+    previous = {c.id:loader.resolve_relations(c, lookup) for c in existing.values() if c.type=='requirement'}
+    parents = {}
+    for parent, relations in previous.items():
+        for relation in relations:
+            if relation['type']=='contains':
+                parents.setdefault(relation['targetId'],set()).add(parent)
+    for row in rows:
+        if 'parent' in row:
+            affected = parents.get(row['id'],set()) | ({row['parent']} if row['parent'] else set())
+            if affected - by_id.keys():
+                raise ValueError('调整父子关系请同时更新原父项和新父项')
+    changes = []
     signature=prd.digest(plan);record=prd.read(prd.folder(root,doc)/'splits'/(signature+'.json'))
     if record:
         if any(cid not in existing for cid in record['cards']):raise ValueError('拆分记录中的卡片已缺失')
         return dict(record,reused=True)
     payloads=[];cancel=[]
     for row in rows:
-        cid=row['id'];hashes=scope(d,row.get('sections',[]));old=existing.get(cid);action=row.get('action','create')
+        cid=row['id'];old=existing.get(cid);action=row.get('action','create')
         if not cid.startswith(st['cardPrefix']+'/'):raise ValueError('需求应位于本文档的卡片前缀内')
         if action not in ('create','update','cancel'):raise ValueError('需求 action 仅支持 create/update/cancel')
         if old:
@@ -130,30 +164,74 @@ def split(root,doc,plan,apply=False):
         if action=='cancel':
             if not row.get('reason','').strip():raise ValueError('取消需说明原因')
             cancel.append((old,row['reason']));continue
-        if not row.get('goal','').strip() or not isinstance(row.get('acceptance'),list) or not row['acceptance'] or any(not isinstance(x,str) or not x.strip() for x in row['acceptance']):raise ValueError('可分配需求需目标和独立验收标准')
-        parent=row.get('parent')
-        if parent and parent not in by_id:raise ValueError('修改父子关系需将父需求一起纳入本次计划')
-        deps=row.get('dependsOn',[]);involves=row.get('involves',[])
+        old_ref = old.fm.get('prdRef',{}) if old else {}
+        sections = row.get('sections',old_ref.get('sections',[]))
+        hashes = scope(d,sections)
+        for sid in sections:
+            item = mapped.get(sid)
+            if not item or item.get('basis') != hashes[sid]:
+                raise ValueError('先完成本次所用条款的知识对照: '+sid)
+            if any(key not in existing or existing[key].content_hash!=value
+                   for key,value in item.get('cardBasis',{}).items()):
+                raise ValueError('本条款的对照知识已变化，请刷新对照: '+sid)
+        relations = previous.get(cid,[])
+        children = targets_of(relations,'contains')
+        for child in rows:
+            if child.get('parent')==cid and child.get('action')!='cancel':
+                if child['id'] not in children:children.append(child['id'])
+            elif child['id'] in children and ('parent' in child or child.get('action')=='cancel'):
+                children.remove(child['id'])
+        deps=row.get('dependsOn',targets_of(relations,'dependsOn'));involves=row.get('involves',targets_of(relations,'involves'))
         if cid in deps or set(deps)-set(ids)-existing.keys():raise ValueError('依赖需求不存在或自依赖')
-        if any((by_id.get(x) is None and existing[x].type!='requirement') for x in deps):raise ValueError('依赖需为需求卡片')
+        if any(x not in by_id and existing[x].type!='requirement' for x in deps):raise ValueError('依赖需为需求卡片')
         if set(involves)-existing.keys() or any(existing[x].type in ('todo','requirement') for x in involves):raise ValueError('involves 应关联已有知识或模块')
-        rel=[{'type':'contains','targetId':r['id']} for r in rows if r.get('parent')==cid and r.get('action')!='cancel']
-        rel += [{'type':'dependsOn','targetId':x} for x in deps]+[{'type':'involves','targetId':x} for x in involves]
-        payload={'id':cid,'type':'requirement','title':row.get('title',''),'summary':row['goal'][:200],'owner':st['owner'],'prdRef':{'document':doc,'version':d['version'],'sections':row['sections'],'sectionHashes':hashes},'relations':rel,'evidence':{'items':[{'kind':'doc','ref':d['sourcePath'],'status':'valid'}]},'body':'## 需求说明\n'+row['goal']+'\n\n范围：'+row.get('scope','见关联条款')+'\n\n## 验收与完成总结\n'+'\n'.join('- '+a for a in row['acceptance'])+'\n\n知识影响（待交付后核对）：'+row.get('knowledgeImpact','依据实际实现分析，关闭时完成知识融合')+'\n'}
-        if row.get('assignee'):payload['assignee']=row['assignee']
-        if row.get('anchors'):
+        wanted = {'contains':children, 'dependsOn':deps, 'involves':involves}
+        rel = [r for r in relations if r['type'] not in wanted or r['targetId'] in wanted[r['type']]]
+        kept = {(r['type'],r['targetId']) for r in rel}
+        for kind, members in wanted.items():
+            rel.extend({'type':kind,'targetId':member} for member in members if (kind,member) not in kept)
+        payload = copy.deepcopy(old.fm) if old else {'owner':st['owner']}
+        payload.update(id=cid,type='requirement',status='draft',relations=rel,body=requirement_body(row,old),
+                       title=row.get('title',payload.get('title','')),
+                       prdRef={'document':doc,'version':d['version'],'sections':sections,'sectionHashes':hashes})
+        if 'goal' in row:payload['summary']=row['goal'][:200]
+        evidence = payload.setdefault('evidence',{'items':[]})['items']
+        evidence[:] = [e for e in evidence if not (e.get('kind')=='doc' and old_ref and
+                     e.get('ref')==str((prd.folder(root,doc)/'versions'/old_ref['version']/'source.md').relative_to(root)))]
+        evidence.append({'kind':'doc','ref':d['sourcePath'],'status':'valid'})
+        if 'assignee' in row:
+            if row['assignee']:payload['assignee']=row['assignee']
+            else:payload.pop('assignee',None)
+        ids_to_check = row.get('anchors',old_ref.get('anchors',[]))
+        if ids_to_check:
             from . import anchors
-            payload['prdRef']['anchors']=row['anchors'];payload['prdRef']['anchorHashes']=anchors.hashes(root,doc,row['anchors'],row['sections'])
+            payload['prdRef'].update(anchors=ids_to_check,anchorHashes=anchors.hashes(root,doc,ids_to_check,sections))
         payloads.append((payload,action=='update'))
-    # Validate dependency cycles across existing and planned requirements.
-    edges={c.id:[r['targetId'] for r in loader.resolve_relations(c,lookup) if r['type']=='dependsOn'] for c in existing.values() if c.type=='requirement'}
-    edges.update({r['id']:r.get('dependsOn',[]) for r in rows})
-    def visit(n,path):
-        if n in path:raise ValueError('需求依赖成环')
-        for x in edges.get(n,[]):visit(x,path|{n})
-    for cid in ids:visit(cid,set())
+        before={(r['type'],r['targetId']) for r in relations}
+        after={(r['type'],r['targetId']) for r in rel}
+        changes.append({'id':cid,'added':sorted(after-before),'removed':sorted(before-after),
+                        'previousAssignee':old.fm.get('assignee') if old else None,'assignee':payload.get('assignee')})
+    graph = dict(previous)
+    graph.update({p['id']:p['relations'] for p,_ in payloads})
+    def visit(node,path,kind):
+        if node in path:raise ValueError('需求关系成环: '+node)
+        if kind=='contains' and len(path)>=3:raise ValueError('需求最多三层：大需求—中需求—小需求')
+        for rel in graph.get(node,[]):
+            if rel['type']==kind:visit(rel['targetId'],path|{node},kind)
+    changed_parents = {p['id'] for p,_ in payloads if
+                       targets_of(p['relations'],'contains') != targets_of(previous.get(p['id'],[]),'contains')}
+    ancestors = set(changed_parents)
+    queue = list(ancestors)
+    for child in queue:
+        for parent in parents.get(child, set()) - ancestors:
+            ancestors.add(parent)
+            queue.append(parent)
+    for cid in ancestors:
+        visit(cid,set(),'contains')
+    for cid in ids:
+        visit(cid,set(),'dependsOn')
     staged=batch(root,payloads,st['owner'])
-    result={'document':doc,'version':d['version'],'cards':ids,'reused':False,'applied':apply}
+    result={'document':doc,'version':d['version'],'cards':ids,'changes':changes,'reused':False,'applied':apply}
     if apply:
         for c,update in staged:card_write.stage(root,c,st['owner'],'需求拆分或显式修订',update)
         for old,reason in cancel:

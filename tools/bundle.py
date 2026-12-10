@@ -14,6 +14,12 @@ def bundle(root, output):
     root, output = Path(root).resolve(), Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
+        # Review baselines are needed even when the result was downloaded outside the library.
+        for pattern in ('generated/review/*/manifest.json', 'generated/review/exports/*.json',
+                        'generated/review/*/exports/*.json', 'generated/todo/exports/*.json'):
+            for path in sorted(root.glob(pattern)):
+                if path.is_file() and path.resolve() == path and path != output:
+                    archive.write(path, path.relative_to(root))
         for current, dirs, files in os.walk(root):
             relative = Path(current).relative_to(root)
             excluded = EXCLUDED_ROOT if not relative.parts else set()

@@ -91,13 +91,25 @@ def cmd_audit(args):
     root = _root(args)
     cards, _ = loader.load_cards(root)
     repos = loader.repo_mapping(root, args.repo_root, args.repo)
-    if not repos:
-        print('WARN: 未配置业务仓库；仅比较卡片与上次评审快照，不代表业务代码无变化', file=sys.stderr)
-    else:
-        for name, path in repos.items():
-            if kb_index._git_changed(path) is None:
-                print('WARN: 仓库无法获取 Git 变化: ' + name, file=sys.stderr)
-    hits = kb_index.audit_changed(root, cards, repos=repos or None)
+    if args.repo:
+        names = {item.split('=',1)[0] for item in args.repo}
+        missing = names - repos.keys()
+        if missing:
+            raise SystemExit('找不到指定的代码仓库目录：'+', '.join(sorted(missing)))
+        repos = {name:repos[name] for name in sorted(names)}
+    changes = {}
+    if not repos and args.revision_range:
+        raise SystemExit('请用 --repo 名称=目录 指定要比较分支的代码仓库')
+    for name,path in repos.items():
+        files = args.file if args.file else kb_index.changed_paths(path,args.revision_range)
+        if files is None:
+            print('WARN: 仓库无法获取 Git 变化: '+name,file=sys.stderr)
+        changes[name] = files or []
+    if not repos and not args.file:
+        print('WARN: 未配置业务仓库；仅比较卡片与上次评审快照',file=sys.stderr)
+    if not repos and args.file:
+        print('未配置业务仓库，按文件名与卡片引用查找候选。',file=sys.stderr)
+    hits = kb_index.audit_changed(root,cards,changed_files=args.file,repos=repos,changes_by_repo=changes)
     if hits is None:
         print('WARN: 无法获取 Git 变更（知识基座不在 Git 仓库内）', file=sys.stderr)
         return 2
@@ -106,6 +118,7 @@ def cmd_audit(args):
     else:
         for h in hits:
             print('%s <- %s' % (h['cardId'], ', '.join(h['files'])))
+            if h.get('conclusion'):print('  待核对：'+h['conclusion'])
         print('受影响卡片: %d' % len(hits))
     return 0
 
@@ -233,7 +246,10 @@ def build_parser():
     p.set_defaults(func=cmd_index)
 
     p = sub.add_parser('audit', help='代码变更 → 受影响卡片')
-    p.add_argument('--changed', action='store_true', required=True)
+    inputs = p.add_mutually_exclusive_group()
+    inputs.add_argument('--changed', action='store_true', help='检查工作区变更（默认）')
+    inputs.add_argument('--range', dest='revision_range', metavar='BASE...HEAD', help='比较分支或两个提交')
+    inputs.add_argument('--file', action='append', help='仓库相对文件路径，可重复')
     p.add_argument('--json', action='store_true')
     p.set_defaults(func=cmd_audit)
 

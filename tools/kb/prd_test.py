@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import zipfile
 import unittest
 from unittest import mock
 
@@ -54,6 +55,75 @@ class PrdTests(unittest.TestCase):
         p['items']=[i for i in p['items'] if i['cardId']==cid]
         for i in p['items']:i.update(action='approve',checks=dict.fromkeys(i['checks'],True))
         self.cmd('review','apply',self.plan('pre-review',p))
+
+    def test_partial_requirement_edit_preserves_members_and_assignee(self):
+        self.ingest(); self.mapping()
+        parent = self.req('parent', assignee='alice', involves=[LEAF])
+        child = self.req('child', parent=parent['id'])
+        self.split([parent, child])
+        before = self.card(parent['id'])
+        self.split([{'id': before.id, 'action': 'update', 'baseHash': before.content_hash,
+                     'goal': 'Revised submission goal'}])
+        after = self.card(before.id)
+        self.assertEqual(before.relations, after.relations)
+        self.assertEqual('alice', after.fm['assignee'])
+        self.assertIn('Submit accepted by fixture', after.body)
+        self.split([{'id': before.id, 'action':'update', 'baseHash':after.content_hash,
+                     'assignee':None, 'involves':[]}])
+        cleared = self.card(before.id)
+        self.assertFalse(cleared.fm.get('assignee'))
+        self.assertEqual([{'type':'contains','targetId':child['id']}], cleared.relations)
+
+    def test_backup_can_resume_exported_review(self):
+        result = self.approval([LEAF])
+        dry = self.cmd('review','apply',result,'--dry-run')
+        backup = Path(self.tmp.name)/'backup.zip'
+        export = self.root/'generated/review/exports/review-result.json'
+        export.parent.mkdir(exist_ok=True)
+        export.write_bytes(Path(result).read_bytes())
+        self.cmd('bundle','--out',str(backup))
+        self.root = Path(self.tmp.name)/'restored'
+        with zipfile.ZipFile(backup) as archive:
+            archive.extractall(self.root)
+        self.assertEqual(dry, self.cmd('review','apply',result,'--dry-run'))
+        self.cmd('review','apply',str(self.root/'generated/review/exports/review-result.json'))
+
+    def test_renamed_feedback_remains_actionable(self):
+        from kbcli import ops
+        fid = self.cmd('feedback','add','--kind','error','--note','Check behavior','--card',LEAF)['id']
+        new = LEAF+'-renamed'
+        ops.rename(str(self.root),LEAF,new)
+        self.assertEqual([new], self.cmd('feedback','list','--open')['items'][0]['cards'])
+        self.cmd('feedback','resolve',fid,'--note','Verified')
+        self.assertFalse(self.cmd('feedback','list','--open')['items'])
+
+    def test_sentence_search_matches_context(self):
+        card = self.card(LEAF)
+        card.fm['title'] = '融合提交的二次确认'
+        Path(card.path).write_text(loader.dump_card(card.fm,card.body))
+        query = '什么情况下融合提交需要二次确认？'
+        for cmd in ('search','context'):
+            self.assertEqual(LEAF,self.cmd(cmd,query,'--status','all')['items'][0]['id'])
+            result = self.cmd(cmd,query)
+            self.assertFalse(result['items'])
+            self.assertIn('草稿',result['retrievalRecord']['draftHint'])
+
+    def test_historical_mapping_is_version_specific(self):
+        from kbcli import prd
+        self.ingest(); first = self.mapping()
+        self.file.write_text(self.file.read_text()+'\n## 新增\n新目标。\n')
+        self.ingest(); self.mapping()
+        self.assertEqual(first,prd.show(self.root,'demo',first['version'])['mapping'])
+
+    def test_split_from_partial_first_mapping(self):
+        self.ingest()
+        row = self.req('first')
+        plan = {'partial':True,'version':self.show()['version'],
+                'items':[{'section':row['sections'][0],'disposition':'planned','note':'First increment'}]}
+        self.cmd('prd','map','demo','--file',self.plan('partial',plan))
+        self.split([row])
+        other = self.req('later',sections=[self.sid('文案')])
+        self.cmd('prd','split','demo','--file',self.plan('other',{'version':plan['version'],'requirements':[other]}),ok=1)
 
     def test_identical_ingest_reuses_version_and_change_is_section_scoped(self):
         a=self.ingest();b=self.ingest();self.assertEqual(a['version'],b['version']);self.assertTrue(b['reused'])

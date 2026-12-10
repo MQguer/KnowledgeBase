@@ -89,6 +89,19 @@ def intent_hash(root,doc,sid,source_hash,correction_report,current_todos=None):
     return digest([source_hash,relevant_rules,answers])
 
 
+def version_mapping(directory, version):
+    latest = read(directory/'mapping.json')
+    if latest and latest.get('version') == version:
+        return latest
+    saved = read(directory/'analyses'/(version+'.json'))
+    if saved is not None:
+        return saved
+    # Earlier releases saved a separate content-addressed analysis after each mapping.
+    history = sorted((directory/'analyses').glob(version+'-*.json'),
+                     key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
+    return read(history[0]) if history else None
+
+
 def show(root,doc,version=None):
     st=state(root,doc);version=version or st['version'];base=folder(root,doc)/'versions'/version
     result=read(base/'manifest.json')
@@ -101,9 +114,24 @@ def show(root,doc,version=None):
         s['intentHash']=intent_hash(root,doc,s['id'],s['hash'],result['corrections'],current_todos)
     result['cleaned']=(base/'clean.md').read_text(encoding='utf-8')
     result['todos']=[{'cardId':c.id,'question':c.fm['question'],'status':c.fm['todoStatus'],'sections':c.fm['prdRef']['sections']} for c in current_todos]
-    result['mapping']=read(folder(root,doc)/'mapping.json')
-    result['mappingCurrent']=bool(result['mapping'] and result['mapping']['version']==version and result['mapping'].get('clarifications')==clarification_hash(root,doc))
-    result['requirements']=[{'cardId':c.id,'title':c.fm['title'],'status':c.status,'workStatus':c.fm.get('workStatus'),'assignee':c.fm.get('assignee'),'prdRef':c.fm['prdRef'],'changedSections':[s for s,h in c.fm['prdRef'].get('sectionHashes',{}).items() if h!=next((x.get('intentHash',x['hash']) for x in result['sections'] if x['id']==s),None)]} for c in cards(root).values() if c.type=='requirement' and c.fm.get('prdRef',{}).get('document')==doc]
+    result['mapping']=version_mapping(folder(root,doc),version)
+    if version != st['version']:
+        result['mappingCurrent'] = False
+        result['requirements'] = []
+        return result
+    known=cards(root)
+    mapped={r['section']:r for r in (result['mapping'] or {}).get('items',[])}
+    available=[s for s in result['sections'] if not s['blocked']]
+    remaining=[]
+    for section in available:
+        item=mapped.get(section['id'])
+        if (not item or item.get('basis')!=section['intentHash'] or
+            any(cid not in known or known[cid].content_hash!=h for cid,h in item.get('cardBasis',{}).items())):
+            remaining.append(section['id'])
+    result['mappingCoverage']={'mapped':len(available)-len(remaining),'available':len(available),'remaining':remaining}
+    result['mappingCurrent']=bool(result['mapping'] and not remaining and
+                                  result['mapping'].get('clarifications')==clarification_hash(root,doc,current_todos))
+    result['requirements']=[{'cardId':c.id,'title':c.fm['title'],'status':c.status,'workStatus':c.fm.get('workStatus'),'assignee':c.fm.get('assignee'),'prdRef':c.fm['prdRef'],'changedSections':[s for s,h in c.fm['prdRef'].get('sectionHashes',{}).items() if h!=next((x.get('intentHash',x['hash']) for x in result['sections'] if x['id']==s),None)]} for c in known.values() if c.type=='requirement' and c.fm.get('prdRef',{}).get('document')==doc]
     return result
 
 

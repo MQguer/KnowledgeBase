@@ -75,6 +75,16 @@ class WorkbenchTests(unittest.TestCase):
         out=self.cmd('prd','todo','apply',p);self.assertEqual(1,out['applied']);self.assertEqual('resolved',self.card(cid).fm['todoStatus'])
         self.cmd('prd','todo','apply',p,ok=1)
 
+    def test_handover_lists_export_until_applied(self):
+        self.ingest()
+        cid=self.todo()
+        path=self.root/'generated/todo/exports/answer.json'
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(self.exported(cid)))
+        self.assertEqual([{'path':'generated/todo/exports/answer.json','cards':[cid]}],self.build()[1]['pendingExports'])
+        self.cmd('prd','todo','apply',str(path))
+        self.assertFalse(self.build()[1]['pendingExports'])
+
     def test_changed_clause_rejects_exported_todo_decision(self):
         self.ingest();cid=self.todo();p=self.plan('answers',self.exported(cid))
         self.file.write_text(self.file.read_text().replace('您可以提交','你需要审批后提交'));self.ingest()

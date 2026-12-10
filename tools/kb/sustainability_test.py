@@ -139,6 +139,12 @@ class SustainabilityTests(unittest.TestCase):
         p=json.loads(Path(base,'review.template.json').read_text());p['reviewers']=[{'erp':'tester'}]
         p['items'][0].update(action='approve',checks=dict.fromkeys(p['items'][0]['checks'],True))
         target=Path(self.tmp.name)/'review.json';target.write_text(json.dumps(p))
+        moved = self.repo.with_name('moved-service')
+        self.repo.rename(moved)
+        self.repo = moved
+        (self.root/'repos.local.yaml').write_text('repos:\n  sample-service: ../moved-service\n')
+        preview=json.loads(self.cmd('review','apply',str(target),'--dry-run'))
+        self.assertEqual(0,preview['conflict'])
         (self.repo/'src/Logger.java').write_text('public class Logger { public void record(){int newer=2;} }')
         result=json.loads(self.cmd('review','apply',str(target),ok=1))
         self.assertEqual(1,result['conflict'])
