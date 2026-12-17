@@ -31,8 +31,14 @@ const context = vm.createContext({
 });
 const data={meta:{sessionId:'test',cards:2,lint:{errors:0,warnings:0},generatedAt:'2026-01-01T00:00:00'},items:[{cardId:'one',checks:{evidence:true,sections:true,refs:true,scope:true,forbiddenPatterns:true},issues:[]},{cardId:'two',checks:{},issues:[]}]};
 nodes['kb-data']=new Element();nodes['kb-data'].textContent=JSON.stringify(data);
-vm.runInContext(source.replace('initForm();renderStats();renderFilters();renderList();',''),context);
-vm.runInContext('initForm()',context);
+for (const it of data.items) Object.assign(it,{diff:{text:'无差异'},type:'concept',status:'draft',title:it.cardId});
+nodes['kb-data'].textContent=JSON.stringify(data);
+vm.runInContext(source,context);
+assert.equal(vm.runInContext('state.sel',context),'one','first item is readable without an extra click');
+assert.equal(vm.runInContext('collect().items.length',context),0,'opening a card does not decide a review');
+vm.runInContext("state.query='two';renderList(true)",context);
+assert.equal(vm.runInContext('state.sel',context),'two','filters select the first remaining match');
+vm.runInContext("state.query='';renderList(true)",context);
 vm.runInContext("Object.assign(DATA.items[0],{title:'示例',path:'cards/one.md',type:'rule',status:'draft',revision:1,domain:'perf',module:'assess',owner:'owner',summary:'简要说明',bodyHtml:'<p>正文</p>',diff:{text:'无差异'},sourceState:{unresolved:[{ref:'Unknown#test'}]},aggregation:{tree:[{id:'contained',title:'包含需求',type:'requirement',status:'draft',workStatus:'open',requirementStage:'proposal',children:[]}],members:[{id:'linked',title:'关联模块',type:'module',status:'active',relation:'involves'}]}});state.sel='one';renderDetail()",context);
 assert.match(vm.runInContext("reviewSection('空', el('ul',{}))",context).children[1].className,/empty/,'empty review sections hide the record body');
 assert.match(vm.runInContext("reviewFold('空', el('pre',{},''))",context).children[1].className,/empty/,'empty review folds hide the record body');

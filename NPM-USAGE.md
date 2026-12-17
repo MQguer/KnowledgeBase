@@ -20,6 +20,32 @@ npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local
 
 构建结果默认在 `_local/build/`；具体 tarball 文件名以 npm pack 输出为准，不从旧文档推断版本。
 
+离线包另在与用户相同的平台及 Python 版本下构建。只把运行所需 wheels 放进专用目录。
+
+```bash
+python3 -m pip download --only-binary=:all: -r requirements.txt -d _local/wheels
+python3 tools/package_skill.py --out _local/build/offline --wheels _local/wheels
+```
+
+面向不同电脑发放同一份离线包时，可在装有新版 pip 的构建机准备下列可选依赖集。默认覆盖标准 CPython 3.9–3.14 的 macOS 11+ arm64 / x86_64、Windows x64 和 manylinux2014 x86_64。可重复指定 `--platform` 和 `--python` 缩小范围。去掉 `--fetch` 只检查已有依赖，完全离线。分发前再在目标设备解压并运行 setup 和体验库。依赖解析成功不能证明每个平台已实机运行。
+
+```bash
+python3 tools/bench/wheelhouse.py _local/release/wheels --fetch
+python3 tools/package_skill.py --out _local/release/offline --wheels _local/release/wheels
+```
+
+得到 `knowledge-base.offline.zip`。在无索引环境解压后执行 `python3 knowledge-base/scripts/kb.py setup`，再执行 `demo` 验证。分发时标明 Python 次版本、操作系统及处理器。公开 npm 包不带平台依赖。
+
+### 发给同事试用
+
+在安装好项目依赖的环境执行下述命令即可生成一个能解压试用的完整离线包。打开包内的 `index.html` 阅读和试用。工作台与虚构体验库由同一次构建生成，评审结果可以在该库内应用。已安装的用户只需更新技能文件，保留自己的知识目录。
+
+```bash
+.venv/bin/python tools/package_kit.py --wheels _local/release/wheels
+```
+
+需要复用已经验收的页面时，先用 `tools/showcase.py --bundle _local/release/knowledge-demo.zip` 同时生成网页和体验库，再给上面的命令加 `--demo _local/release/knowledge-demo.zip`。用 `--include` 逐个附加已确认适合分发的报告、源码或测试结果。安装前可在解压目录用 `shasum -a 256 -c SHA256SUMS.txt` 核验文件。
+
 ## 2. 验证安装产物
 
 ```bash
@@ -35,7 +61,7 @@ npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local
 npm publish ./path/to/package.tgz --dry-run --registry=https://registry.npmjs.org
 ```
 
-dry-run 只检查发布内容，不代表已经上传。新增功能还应完成对应行为验证；测试清单见[仓库开发说明](README.md#验证)。
+dry-run 只检查发布内容，不代表已经上传。新增功能还应完成对应行为验证；测试清单见[仓库开发说明](README.md#验证和维护)。
 
 ## 3. 发布与确认
 

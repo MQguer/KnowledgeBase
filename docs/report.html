@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>知识基座 0.8.0 · 产品、设计与验证报告</title>
+<meta name="description" content="从一份手册走完知识查询、错误反馈、人工评审和修订复测。包含研究依据、工具边界、检索对照、可复现实验和应用建议。">
+<style>
+@page{size:A4;margin:0}
+:root{color-scheme:light dark;--ground:#edeff4;--page:#fffefb;--ink:#21253b;--muted:#575e72;--rule:#dddfe8;--accent:#5043aa;--light:#f0eefb;--good:#146854;--calm:#e6f4ee;--warn:#924720;--warm:#fcf0df;--chart:#5b4cc0;--base:#969fb2;--line:#e4e7ef;--head:"Songti SC","STSong","Noto Serif CJK SC",serif;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+@media screen and (prefers-color-scheme:dark){
+ :root{--ground:#131621;--page:#1d2130;--ink:#f0f1f7;--muted:#b8bfd6;--rule:#3b4156;--accent:#bcaeff;--light:#2b2e4a;--good:#8dd8bd;--calm:#193c38;--warn:#f8ba89;--warm:#433328;--chart:#ac9df7;--base:#8691a6;--line:#34384a}
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);margin:0;font:15px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover,a:focus-visible{text-decoration:underline}
+a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.top{max-width:210mm;margin:20px auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+.top div{display:flex;flex-wrap:wrap;gap:6px 20px}
+.top a,.toc a,.folio a,.cover a{text-decoration:none}
+.top a:hover,.toc a:hover,.folio a:hover,.cover a:hover{text-decoration:underline}
+.sheet{max-width:210mm;width:100%;min-height:296.7mm;padding:12mm 15mm 11mm;background:var(--page);margin:0 auto 24px;display:flex;flex-direction:column;box-shadow:0 4px 24px #14192b0a}
+.folio,.end,.split,.route,.toc a,.keys,.score{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.folio,.end{font-size:12px;letter-spacing:.035em;color:var(--muted)}
+.folio{padding-bottom:11px;border-bottom:1px solid var(--rule);margin-bottom:29px}
+.folio strong,.eyebrow,.toc span,.end b{color:var(--accent)}
+.eyebrow{font-size:13px;letter-spacing:.09em;font-weight:690;margin-bottom:7px}
+h1,h2,h3,p,ul,ol,figure,pre{margin:0}
+h1,h2{font-family:var(--head);letter-spacing:-.018em;text-wrap:balance;font-weight:700;line-height:1.3}
+h2{font-size:34px}
+h3{font-size:18px;margin:22px 0 6px;line-height:1.48}
+p+p{margin-top:8px}
+.intro{font-size:16.5px;line-height:1.75;color:var(--muted);margin:13px 0 5px;text-wrap:pretty}
+strong{font-weight:660}
+ul,ol{padding-left:1.5em}
+li{padding-left:4px;margin:5px 0}
+li::marker{color:var(--accent);font-weight:650}
+.box,.note,.warn,.success,.quote{margin:19px 0 0;padding:15px 18px;border-radius:11px;background:var(--light)}
+.box{background:transparent;border:1px solid var(--rule)}
+.note strong,.num{color:var(--accent)}
+.warn{background:var(--warm)}.warn strong{color:var(--warn)}
+.success{background:var(--calm)}.success strong{color:var(--good)}
+.note>strong:first-child,.warn>strong:first-child,.success>strong:first-child{margin-right:8px}
+.quote{background:#22263d;color:#f5f5fe;padding:19px 23px;font-size:16.5px}
+.quote small{color:#c8c4f5;display:block;font-weight:620;margin-bottom:5px}
+.duo,.trio,.toc,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0 0}
+.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+.duo>*,.trio>*{margin:0}
+.duo h3,.trio h3,.box h3{margin:0 0 7px;font-size:16px}
+.duo,.trio,.box{font-size:14px}
+.grid{gap:1px;background:var(--rule);padding:1px;border-radius:10px;overflow:hidden}
+.grid>div{background:var(--page);padding:15px 17px}
+.grid b{display:block;font-size:15px;color:var(--accent);margin-bottom:4px}
+.grid p{font-size:14px}
+.num{font:660 29px/1.32 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em;display:block;margin-bottom:4px}
+.sub,.note-text,figcaption,.label{color:var(--muted);font-size:13px}
+.note-text,figcaption{margin-top:9px}
+.label{font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.58;margin:16px 0 2px}
+tr{border-bottom:1px solid var(--rule)}
+th,td{padding:9px 10px;vertical-align:top;text-align:left}
+th{background:var(--light);font-weight:630;color:var(--accent);font-size:13px}
+td:first-child{font-weight:600;width:23%}
+td a{font-weight:600}
+.num-table th:not(:first-child),.num-table td:not(:first-child){text-align:right}
+.num-table td:first-child{width:auto}
+.num-table tr:last-child{color:var(--accent);font-weight:650}
+.dense td,.dense th{padding:8px;font-size:13.5px}
+.compare td:nth-child(2){width:33%}
+.toc{column-gap:30px;row-gap:0}
+.toc a{border-bottom:1px solid var(--rule);padding:9px 1px;justify-content:flex-start;font-size:14px;font-weight:580;color:inherit;flex-wrap:nowrap}
+.toc span{font:550 12px var(--mono)}
+.route{gap:10px;background:var(--light);color:var(--accent);padding:14px 18px;border-radius:9px;font-size:14px;font-weight:650;margin-top:20px}
+.route i{font-style:normal;color:var(--muted);font-weight:400}
+.detail{font-size:14px}
+code,pre{font-family:var(--mono);font-size:.9em}
+code{color:var(--accent)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px 18px;background:#202438;color:#f8f7ff;border-radius:9px;margin-top:15px;font-size:13px;line-height:1.75}
+.tail{margin-top:auto;padding-top:20px}
+.cites{font-size:12px;color:var(--muted);margin-bottom:10px}
+.end{border-top:1px solid var(--rule);padding-top:10px}
+.chart{padding:16px 18px;border:1px solid var(--rule);border-radius:12px;margin-top:18px}
+.chart h3{margin:0 0 14px;font-size:15px}
+.score{display:grid;grid-template-columns:118px 1fr 64px;gap:12px;margin:9px 0;font-size:13px}
+.score div{height:10px;border-radius:4px;background:var(--line)}
+.score div span{height:100%;display:block;background:var(--base);border-radius:4px}
+.score em{font-style:normal;text-align:right}
+.score.last{font-weight:650;color:var(--accent)}
+.score.last div span{background:var(--chart)}
+.cover{background:#202538;color:#fbfaff;--ink:white;--accent:#c5baff;--rule:#434a63;--muted:#c8ccdd;--light:#30354d}
+.cover .folio{margin-bottom:70px}
+.cover h1{font-size:60px;line-height:1.34;letter-spacing:-.03em;margin:20px 0 25px}
+.cover h1 span{color:#c1b9ff;display:block}
+.cover .intro{max-width:32em;font-size:18px}
+.cover .box{border-color:#464d6a;background:#282e45;padding:24px 26px;margin:49px 0 24px}
+.cover .box h3{font-size:23px;margin:8px 0 16px}
+.demo-rows{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:16px 18px;font-size:14.5px;align-items:baseline}
+.demo-rows b{color:#c5baff}
+.demo-rows small{font-size:14px;white-space:nowrap;color:#cfd6ee}
+.cover .actions{display:flex;gap:24px;flex-wrap:wrap;margin-top:8px;font-size:14px}
+@media screen and (max-width:860px){
+ .top{padding-inline:5%}.sheet{padding:6%;margin-bottom:16px;min-height:auto}
+ .cover .folio{margin-bottom:42px}.cover h1{font-size:clamp(31px,7vw,55px)}.cover .box{margin-top:30px}
+ .tail{padding-top:32px}
+}
+@media screen and (max-width:650px){
+ body{font-size:15px}.sheet{padding:23px 5.5% 27px}
+ .folio,.end{font-size:11px;gap:5px}
+ .folio{margin-bottom:21px}.cover .folio{margin-bottom:30px}
+ h2{font-size:clamp(24px,6vw,32px)}
+ .intro,.cover .intro{font-size:16px}
+ .cover .box{padding:16px}
+ .demo-rows{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}
+ .demo-rows span{grid-column:1/-1}.demo-rows small{grid-column:2}.demo-rows small:nth-child(3){grid-row:1}.demo-rows small:nth-child(6){grid-row:3}
+ .duo,.trio,.grid,.toc{grid-template-columns:minmax(0,1fr)}
+ .route{gap:6px 9px;justify-content:flex-start}
+ .chart{padding:13px}.score{grid-template-columns:87px 1fr 53px;gap:6px;font-size:12px}
+ table,tbody,tr,td{display:block}thead{display:none}tr{padding:9px 0}
+ td,td:first-child,.dense td,.compare td:nth-child(2),.num-table td:first-child{padding:4px 0;width:auto}
+ td:first-child,.dense td:first-child{font-size:15px;color:var(--accent);font-weight:650}
+ td:not(:first-child){display:grid;grid-template-columns:24% 1fr;gap:8px}
+ td:not(:first-child):before{content:attr(data-key);text-align:left;font-weight:560;color:var(--muted);font-size:12px}
+ .cover .actions{gap:10px 20px}
+}
+@media print{
+ :root{color-scheme:light}
+ body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .top{display:none}
+ .sheet{margin:0;break-after:page;box-shadow:none}
+ .sheet:last-child{break-after:auto}
+ .sheet,.sheet *{orphans:2;widows:2}
+ .cover .actions{display:none}
+ a[href^="#"],a[href$=".html"]{color:inherit;text-decoration:none}
+}
+@media print, screen and (min-width:861px){
+ .sheet:is(#contents,#tour,#model,#ingest,#review,#measure,#english,#chinese,#verification,#native) {font-size:14.5px;line-height:1.65}
+ :is(#contents,#tour,#model,#ingest,#review,#measure,#english,#chinese,#verification,#native) .folio{margin-bottom:21px}
+ :is(#contents,#tour,#model,#ingest,#review,#measure,#english,#chinese,#verification,#native) h3{margin-top:17px}
+ :is(#contents,#tour,#model,#ingest,#review,#measure,#english,#chinese,#verification,#native) .intro{font-size:16px;line-height:1.67}
+ :is(#contents,#tour,#model,#ingest,#review,#measure,#english,#chinese,#verification,#native) :is(.grid,.route,.trio,.quote,.note,.warn,.success,.chart){margin-top:14px}
+ :is(#contents,#model,#measure) .grid>div{padding:12px 16px}
+ .toc a{padding:7px 1px}
+ #tour td:first-child{width:27%}
+ #chinese .box,#verification .box{padding:12px 14px}
+ #chinese .num-table td,#chinese .num-table th{padding-block:6px}
+ #research td:first-child{width:25%}
+ :is(#tour,#ingest,#review,#measure,#verification) :is(th,td){padding:7px 9px}
+ :is(#tour,#review) .quote{font-size:15px;padding:14px 18px}
+ #tour .success{font-size:14px;padding:12px 18px}
+ :is(#research,#decisions) td{font-size:14px;line-height:1.72;padding:10px}
+ :is(#measure,#chinese,#native,#english) .chart h3{margin-top:0}
+ .cover .box{margin-top:64px}
+ .cover .intro{font-size:19px}
+}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="报告导航"><a href="index.html">← 知识基座</a><div><a href="#contents">目录</a><a href="#research">调研</a><a href="#measure">实测</a><a href="demo.html">体验工作台 ↗</a></div></nav>
+<main>
+<article class="sheet cover" id="cover">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+
+
+<div class="eyebrow">KNOWLEDGE BASE　 /　 0.8.0</div>
+<h1>知识基座<span>让团队经验经得起复查</span></h1>
+<p class="intro">一套以本地文件为基础的知识工具。保留原始材料，把已确认的经验交给不同助手复用，再用工作中出现过的问题检验每一次修订。</p>
+<div class="box">
+  <div class="label">从一个同事真正会问的问题开始　 /　 虚构差旅示例</div>
+  <h3>“数电票”也要交原始文件吗？</h3>
+  <div class="demo-rows">
+    <b>正式知识</b><span>查「数电票」没有结果。保留问题，回看手册。</span><small>命中预期 2 / 3</small>
+    <b>修订预演</b><span>第二版补全别名。新问法可找到，原有两项不退步。</span><small>命中预期 3 / 3</small>
+  </div>
+  <p class="note-text">三项检查包括两个应当找到的主题和一个应当留空的问题。实际答案仍交给人核对。</p>
+</div>
+<p class="sub">随包打开 index.html 浏览导览，manual.html 阅读指南，demo.html 体验示例。<br>报告目录与原始项目链接可直接点击。</p>
+<div class="actions"><a href="#contents">阅读目录 ↓</a><a href="demo.html#/maintenance">亲自试用 ↗</a><a href="manual.html">打开手册 ↗</a></div>
+<div class="tail"><div class="cites">0.8.0 正式版　·　产品设计、工程实现、开源实践与可复现实验　·　2026 年 12 月</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>01　/　18</b></footer></div>
+</article>
+<article class="sheet " id="contents">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">阅读导图</div>
+<h2>先判断它适不适合你的团队</h2>
+<p class="intro">最适合反复查阅手册、解释规则、核对实现和处理需求变化的人。个人可以从一份手册开始，团队可以把评审过的结论交给多个助手共用。</p>
+
+<div class="grid"><div><b>想立刻试用</b><p>打开离线示例，从「维护与复测」观察新旧结果。只读示例无需安装或提供任何真实资料。</p></div><div><b>想让助手参与</b><p>安装 Skill 后指定一个知识目录。助手负责查证和起草，人判断结论与适用范围。</p></div><div><b>已经维护大型文库</b><p>保留原文系统。优先挑反复出错、需要确认、经常变化的主题，逐步整理可引用的卡片。</p></div><div><b>需要在线多人编辑</b><p>可把已审版本挂到团队现有的查询服务。账号管理、实时共编、写入冲突仍由团队系统处理。</p></div></div>
+<h3>按希望解决的问题阅读</h3>
+<nav class="toc" aria-label="报告章节"><a href="#tour"><span>03</span>差旅示例与操作路径</a><a href="#model"><span>04</span>知识结构与迁移边界</a><a href="#ingest"><span>05</span>资料更新与六类建议</a><a href="#search"><span>06</span>检索排名与回答证据</a><a href="#feedback"><span>07</span>错答归因与核对记录</a><a href="#review"><span>08</span>工作台与人工评审</a><a href="#requirements"><span>09</span>需求变更、提测与知识回写</a><a href="#integrate"><span>10</span>本地安装、多助手与在线查询</a><a href="#research"><span>11</span>外部研究与功能对应</a><a href="#decisions"><span>12</span>长期记忆与工程取舍</a><a href="#measure"><span>13</span>评估口径与数据来源</a><a href="#english"><span>14</span>英文全库检索与耗时</a><a href="#chinese"><span>15</span>中文公开集与退步样本</a><a href="#native"><span>16</span>QMD 原生查询与拆词实测</a><a href="#verification"><span>17</span>安装、交互与文件写回验证</a><a href="#adopt"><span>18</span>团队试点、边界与下一步</a></nav>
+<div class="note"><strong>选型建议</strong>只需要对整批文件做快速全文搜索时，可直接采用现有搜索工具。需要追问“当时引用了哪一版、谁修订过、旧问题是否还答错”时，本工具的价值更明显。</div>
+<div class="tail"><div class="cites">随包资料　<a href="index.html">一页导览</a>　·　<a href="manual.html">完整使用指南</a>　·　<a href="measurements.json">实验汇总 JSON</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>02　/　18</b></footer></div>
+</article>
+<article class="sheet " id="tour">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">01　/　从零上手</div>
+<h2>从一份手册到第一次有效修订</h2>
+<p class="intro">直接打开离线示例，即可看到一份有历史、有待办、也有未命中的小型知识库。选差旅制度作为例子，是为了让非开发者也能判断结果。</p>
+
+<div class="route"><span>看原问题</span><i aria-hidden="true">→</i><span>读两版手册</span><i aria-hidden="true">→</i><span>预演修订</span><i aria-hidden="true">→</i><span>人工评审</span><i aria-hidden="true">→</i><span>再问一遍</span></div>
+<h3>先确定问题出在哪里</h3>
+<p>在<a href="demo.html#/maintenance">维护与复测</a>中找到「数电票」。旧卡已经写明电子发票要交原件，用户换了一种叫法后却查不到。这里缺的是两个名称之间的联系。修改凭证规则会引入额外风险。</p>
+<table class=""><thead><tr><th scope="col">检查问题</th><th scope="col">正式结果</th><th scope="col">候选结果</th></tr></thead><tbody>
+<tr><td data-key="检查问题">数电票</td><td data-key="正式结果">没有匹配。记录未命中。</td><td data-key="候选结果">第一条为电子发票卡。</td></tr>
+<tr><td data-key="检查问题">同住要交几份住宿发票</td><td data-key="正式结果">第一条为同行住宿卡。</td><td data-key="候选结果">仍为同行住宿，原问题保留。</td></tr>
+<tr><td data-key="检查问题">宠物寄养补贴</td><td data-key="正式结果">无对应依据，返回空。</td><td data-key="候选结果">保持为空，未引入新误引。</td></tr>
+</tbody></table>
+<h3>只改有依据的部分</h3>
+<p>在<a href="demo.html#/materials/handbook">资料与需求</a>对照差旅手册的两版原文。第二版首次出现「数电票」。在<a href="demo.html#/review/revisions">修订评审</a>检查候选稿与原文，确认别名、原件要求和截图限制是否都准确。此时正式卡依然可读。</p>
+<div class="quote"><small>可直接向助手提出的请求</small>请预演电子发票卡的修订，列出改善和退步的题目。评审通过并应用后，再用“数电票可以只交截图吗”提问，附上原文版本和对应章节。</div>
+<h3>怎样知道真正修好了</h3>
+<p>找到卡片只是第一步。答案还应明确需要原始文件，截图无法核验，并能回到手册的电子发票章节。若助手仍说可以交截图，应优先检查它如何解读证据。</p>
+<div class="success"><strong>动手提示</strong>随包页面是固定快照。要验证写回，请解压配套体验库或让助手另建体验库，在同一库的工作台导出并应用。</div>
+<div class="tail"><div class="cites">操作详见<a href="manual.html#8-使用离线工作台">手册第 8 章</a>。练习使用的评审人、制度和数据均为虚构。</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>03　/　18</b></footer></div>
+</article>
+<article class="sheet " id="model">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">02　/　知识结构</div>
+<h2>原文、结论和过程各有归处</h2>
+<p class="intro">把稳定的团队知识保存为可读的 Markdown。搜索索引、离线工作台和导航可以重新生成。发生争议时，先沿卡片找到证据，再看这条结论为何改变。</p>
+
+<table class=""><thead><tr><th scope="col">层次</th><th scope="col">保存的内容</th><th scope="col">日常用途</th></tr></thead><tbody>
+<tr><td data-key="层次">原始依据</td><td data-key="保存的内容">普通资料版本、需求文档快照、代码仓库与符号位置。</td><td data-key="日常用途">核对原话、变更章节、适用时间与实现。</td></tr>
+<tr><td data-key="层次">知识卡片</td><td data-key="保存的内容">稳定标识、标题、摘要、别名、范围、正文、证据、关系和修订号。</td><td data-key="日常用途">引用一条结论，组织模块，连接相关决策。</td></tr>
+<tr><td data-key="层次">工作记录</td><td data-key="保存的内容">评审、修订、反馈、待办、复测题、答案裁决及其历史。</td><td data-key="日常用途">追踪人工决定，回放过往问题，识别过时判断。</td></tr>
+<tr><td data-key="层次">可重建视图</td><td data-key="保存的内容">HTML 工作台、Markdown 目录与变更日志、进程内检索索引。</td><td data-key="日常用途">适应浏览器、文本编辑器和多种助手。</td></tr>
+</tbody></table>
+<h3>如何划分一张卡</h3>
+<p>优先按「能独立判断、能独立修订」划分。比如凭证原件要求和同住名单要求可以由不同负责人调整，拆成两张规则卡更容易维护。多个规则由模块卡串起来。变更项目由需求卡连接受影响的规则和验证点。</p>
+<div class="grid"><div><b>概念、规则与决策</b><p>说明术语、条件、例外、曾经做出的取舍及理由。</p></div><div><b>流程、接口与问题经验</b><p>说明执行顺序、输入输出、异常和已经验证的排查线索。</p></div><div><b>模块与需求</b><p>同类可分层组织。让阶段性需求和长期能力都有清晰入口。</p></div><div><b>待办</b><p>保留需要人回答的问题、归属和处理结果，避免把猜测写成事实。</p></div></div>
+<div class="note"><strong>迁移原则</strong>工具和业务资料分开保存。迁移完整知识目录与未应用的工作会话，到新位置重新指向代码仓库，再生成浏览视图。</div>
+<div class="tail"><div class="cites">设计借鉴　<a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">LLM Wiki</a>　·　<a href="https://github.com/obsidianmd/obsidian-skills">Obsidian Skills</a>　·　<a href="https://help.obsidian.md/plugins/backlinks">反向链接</a>　｜　<a href="manual.html#10-备份与迁移">备份与迁移步骤</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>04　/　18</b></footer></div>
+</article>
+<article class="sheet " id="ingest">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">03　/　资料与来源</div>
+<h2>导入一次，以后只复核变化</h2>
+<p class="intro">普通笔记、手册及获准保存的对话摘录可以从 UTF-8 文本或 Markdown 开始。扫描件、网页、办公文档先由能读取它们的助手转换成可核对的文本。</p>
+
+<h3>一份手册反复更新，会发生什么</h3>
+<p>可以预览并增量归档 Markdown 和 TXT 文件夹，也可以单独导入手册。首次保存的快照包含内容摘要值、来源、版本、章节和行号。重复导入相同内容可复用现有版本。后续保留旧版，按章节比较新增、变化和移除。卡片保留它实际引用的版本，避免用今天的内容解释昨天的评审。</p>
+<div class="route"><span>选定文本</span><i aria-hidden="true">→</i><span>版本快照</span><i aria-hidden="true">→</i><span>章节差异</span><i aria-hidden="true">→</i><span>对照卡片</span><i aria-hidden="true">→</i><span>生成候选</span></div>
+<h3>六类线索决定从哪里开始看</h3>
+<table class="dense"><thead><tr><th scope="col">建议</th><th scope="col">发现的线索</th><th scope="col">接下来的判断</th></tr></thead><tbody>
+<tr><td data-key="建议">重复</td><td data-key="发现的线索">同版同章节已有引用，或正文相同。</td><td data-key="接下来的判断">核对是否还有卡片没覆盖的事实。</td></tr>
+<tr><td data-key="建议">新增</td><td data-key="发现的线索">找不到足够接近的卡片。</td><td data-key="接下来的判断">换个叫法再查一次，必要时起草。</td></tr>
+<tr><td data-key="建议">补充</td><td data-key="发现的线索">存在相关主题，内容并不完全重合。</td><td data-key="接下来的判断">追加说明，或另建独立主题并关联。</td></tr>
+<tr><td data-key="建议">修订</td><td data-key="发现的线索">已有旧版章节引用或同名主题。</td><td data-key="接下来的判断">看差异，保留原卡与评审历史。</td></tr>
+<tr><td data-key="建议">共存</td><td data-key="发现的线索">已明确的产品范围不相交。</td><td data-key="接下来的判断">分别注明对象和适用条件。</td></tr>
+<tr><td data-key="建议">冲突</td><td data-key="发现的线索">相近主题同时出现正向和反向约束。</td><td data-key="接下来的判断">回原文核对条件和生效时间，交人裁决。</td></tr>
+</tbody></table>
+<p class="note-text">这里使用来源关系、词项和部分约束词做初筛，不能证明语义相等。标题重命名、同名段落重排、表格或图片信息丢失时需要复核原件。移除章节会列出旧引用，保留历史知识。</p>
+<div class="quote"><small>可直接向助手提出的请求</small>请保存新版培训手册，只检查改变或删除的部分。相同制度换了名字时，优先修订原卡，列出需要确认的条件。</div>
+<div class="tail"><div class="cites">设计借鉴　<a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">Karpathy 的原文与派生知识分层</a>　·　<a href="https://github.com/getzep/graphiti">Graphiti 的时态事实思路</a>　｜　<a href="manual.html#4-保存和组织知识">资料整理示例</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>05　/　18</b></footer></div>
+</article>
+<article class="sheet " id="search">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">04　/　检索与回答</div>
+<h2>一条可核对的答案长什么样</h2>
+<p class="intro">同样是电子发票问题，问现行报销制度和问“手机上能不能提交”需要检索不同证据。先限定问题，再给出原文和不确定项。</p>
+
+<div class="quote"><small>合格回答示意　 /　 设定为修订已通过，移动端尚在预评审</small>按差旅手册第二版「电子发票」一节，数电票应提交原始文件，截图无法核验。移动端补交仍是需求，能否在线办理还要核对实际交付。</div>
+<h3>答案如何找到依据</h3>
+<ol>
+<li><strong>确定范围。</strong>问现状时排除需求和待办，问计划时单独查询。限定项目、模块、产品、环境或周期。默认用正式和待复核知识，提示过期及附加条件。</li>
+<li><strong>比较词项。</strong>规范化全半角和大小写，拆分英文标识与连续中文双字词。按标题、别名和标识、摘要、正文四组字段计算长度归一和词频饱和，并提高精确短语的权重。</li>
+<li><strong>回看证据。</strong>从正文摘取匹配较集中的片段，附卡片标识、修订号、来源、适用条件和可选关联。可另查普通资料的最新正文，原文线索和正式卡片分别列出。工作台可从未命中的问题直达对应章节。</li>
+<li><strong>保留当次检索。</strong>需要追查时显式保存检索条件、候选次序、证据引用和未覆盖词项，后续反馈可以附上这次结果。</li>
+</ol>
+<div class="warn"><strong>失败样例</strong>询问「报销出租车费用的上限」，发票卡因“报销”而命中，原文却没有金额上限。助手应说明缺失依据，请求查阅对应制度。未覆盖词项提供线索，不能代替语义判断。</div>
+<h3>哪些问题还需要别的工具</h3>
+<p>中文近义词没有共同字词、跨语言改写、长篇综合分析仍可能漏检。先补充有依据的别名，必要时由助手分解问题或增加检索渠道。采用更重的索引前，先用同一批题测量收益。</p>
+<div class="tail"><div class="cites">方法参考　<a href="https://www.anthropic.com/engineering/contextual-retrieval">Contextual Retrieval</a>　·　<a href="https://github.com/tobi/qmd">QMD</a>　·　<a href="https://sqlite.org/fts5.html">SQLite FTS5</a>　｜　这里使用本地词项检索，未调用外部模型。</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>06　/　18</b></footer></div>
+</article>
+<article class="sheet " id="feedback">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">05　/　纠错与复测</div>
+<h2>复核一次错答，先找出错在哪</h2>
+<p class="intro">同一条“答错了”的反馈，可能需要更新手册、补别名、改变检索范围，或者修正助手的推理。先保存发生过的事，才能判断该改哪一层。</p>
+
+<table class="dense"><thead><tr><th scope="col">诊断</th><th scope="col">优先检查</th><th scope="col">建议操作</th></tr></thead><tbody>
+<tr><td data-key="诊断">来源过时</td><td data-key="优先检查">当时引用的版本和现在的原件是否不同？</td><td data-key="建议操作">保留旧版，导入新材料，查看相关引用。</td></tr>
+<tr><td data-key="诊断">缺少知识</td><td data-key="优先检查">原文有明确依据，库里却没有对应结论？</td><td data-key="建议操作">补一张范围清楚的草稿，附来源。</td></tr>
+<tr><td data-key="诊断">没有找到</td><td data-key="优先检查">已存在正式结论，却用了另一种叫法？</td><td data-key="建议操作">补充别名或调整查询，回放原句。</td></tr>
+<tr><td data-key="诊断">范围不符</td><td data-key="优先检查">适用产品、角色、时间或环境不同？</td><td data-key="建议操作">写清限制，增加不应引用这张卡的反例。</td></tr>
+<tr><td data-key="诊断">解读错误</td><td data-key="优先检查">找到了正确依据，却倒置了结论？</td><td data-key="建议操作">核对助手引用和推理，保留正确知识。</td></tr>
+<tr><td data-key="诊断">原因未明</td><td data-key="优先检查">关键材料或当时的记录缺失？</td><td data-key="建议操作">保留未知，提出最小澄清问题。</td></tr>
+</tbody></table>
+<h3>形成能再验证的记录</h3>
+<p>保存用户原问、实际答复、纠正意见以及已有的检索记录。只有答案、没有当时的检索记录时，如实标记缺失。浏览工作台后提交的反馈可以说明当时查看了哪张卡，不能倒推出助手当时检索过什么。</p>
+<div class="route"><span>原问题</span><i aria-hidden="true">→</i><span>期望与反例</span><i aria-hidden="true">→</i><span>预演差异</span><i aria-hidden="true">→</i><span>人工批准</span><i aria-hidden="true">→</i><span>复测回答</span></div>
+<p class="note-text">预演在内存中代入草稿或候选修订。可限定单张卡以确认影响。支持期望命中、不得命中和应当返回空三类检索检查，分别列出改善、退步和跳过。</p>
+<div class="success"><strong>可追踪的判断</strong>对实际回答保存核对人、结论、意见与结果指纹。当引用版本或检索结果变化时，旧判定标为过时，仍可回看。重新核实后再关闭反馈。</div>
+
+
+<div class="tail"><div class="cites">方法参考　<a href="https://github.com/xiaowu0162/LongMemEval">LongMemEval</a>　·　<a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/">Ragas</a>　·　<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic 评估实践</a>　｜　<a href="manual.html#9-持续维护正式知识">持续维护</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>07　/　18</b></footer></div>
+</article>
+<article class="sheet " id="review">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">06　/　人工评审</div>
+<h2>让人只处理需要判断的事</h2>
+<p class="intro">离线工作台可以直接在浏览器打开。普通查询可以止于回答，草稿可以先交给同事阅读。需要保存结论时，才进入评审与写回。</p>
+
+<table class=""><thead><tr><th scope="col">工作区</th><th scope="col">日常操作</th><th scope="col">保存结果</th></tr></thead><tbody>
+<tr><td data-key="工作区">知识浏览</td><td data-key="日常操作">筛选卡片，核对原文和关联，一键复制引用，记录有用或有误。</td><td data-key="保存结果">导出反馈，可追溯到当时的知识版本。</td></tr>
+<tr><td data-key="工作区">知识评审</td><td data-key="日常操作">草稿、修订、复核、需求预评审和提测分开处理。可查看保留意见。</td><td data-key="保存结果">填写意见、逐项核对、导出或继续填写。</td></tr>
+<tr><td data-key="工作区">待办处理</td><td data-key="日常操作">按状态筛选，把用户确认的回答填回对应问题。</td><td data-key="保存结果">可保存进度、继续填写、导出处理结果。</td></tr>
+<tr><td data-key="工作区">资料与需求</td><td data-key="日常操作">切换资料版本、核对来源和章节，追踪需求变化及预分析。</td><td data-key="保存结果">从变更回到对应卡片和需要人判断的事项。</td></tr>
+<tr><td data-key="工作区">维护与复测</td><td data-key="日常操作">查看反馈、修订、未命中、复测分歧与过时判断。</td><td data-key="保存结果">核对答案，导出裁决，回到修订评审。</td></tr>
+</tbody></table>
+<h3>从填写到生效</h3>
+<p>浏览器负责展示与填写。完成后导出结果。支持目录写入的环境可以将结果写到指定目录并复制交接提示词。其他环境可下载文件交给助手；复制受限时可手工选取文本。中途离开先保存填写。敏感材料仅交给有权查看的人。</p>
+<div class="quote"><small>可直接向助手提出的请求</small>请核对这份结果属于当前知识库和哪次评审，预检后应用已确认的部分。保留需要修改的意见，列出未生效项及原因，最后刷新工作台。</div>
+<div class="warn"><strong>发现问题后如何处理</strong>保留项连同意见重新核对、修订并再次送审，历史意见仍可查。只有确定无需保留且符合当前操作规则时才选删除。旧会话过期时，先看差异再重新评审。</div>
+<div class="tail"><div class="cites"><a href="demo.html#/review/revisions">查看修订评审</a>　·　<a href="demo.html#/todos">处理待办</a>　·　<a href="manual.html#保存导出并应用结果">保存与导出</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>08　/　18</b></footer></div>
+</article>
+<article class="sheet " id="requirements">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">07　/　需求与交付</div>
+<h2>把“想要实现”和“已经实现”分开</h2>
+<p class="intro">需求卡连接原始意图、现状证据、人的裁决和完成后的知识变化。对一份经常修改的需求，最有价值的输出是知道哪些决定还能沿用。</p>
+
+<h3>用移动端补交凭证的需求走一遍</h3>
+<table class="dense"><thead><tr><th scope="col">阶段</th><th scope="col">助手应交付什么</th><th scope="col">需要人确认什么</th></tr></thead><tbody>
+<tr><td data-key="阶段">读取与清洗</td><td data-key="助手应交付什么">优先使用可用的授权读取方式。保留原文、清洗稿、长期修正规则和版本差异。</td><td data-key="需要人确认什么">长期修正是否仍然有效。不能读取时提供可读导出。</td></tr>
+<tr><td data-key="阶段">现状对照</td><td data-key="助手应交付什么">已有“需要原件”的规则。可用入口、失败处理和真实实现还需查证。</td><td data-key="需要人确认什么">哪些是当前行为，哪些是新增目标。</td></tr>
+<tr><td data-key="阶段">拆分与澄清</td><td data-key="助手应交付什么">按可独立交付的范围组织需求。把材料不清的部分单独列为待办。</td><td data-key="需要人确认什么">缺少原件应提示还是阻止？只暂停相关条款。</td></tr>
+<tr><td data-key="阶段">需求预评审</td><td data-key="助手应交付什么">保存查过的范围、原文锚点和实现证据。列出可采纳、排除或暂缓的线索。</td><td data-key="需要人确认什么">确认阻塞项和理由。预评审通过后进入开发。</td></tr>
+<tr><td data-key="阶段">提测与融合</td><td data-key="助手应交付什么">对照验收条件与实际变更，盘点需新增、修订、合并、拆分或退役的知识。</td><td data-key="需要人确认什么">核实实际测试和交付结果，通过后关闭需求。相关正式卡按各自流程处理。</td></tr>
+</tbody></table>
+<h3>文档有了新版本</h3>
+<p>段落、列表项和表格行都有定位信息。对齐未改变的部分，重点复核新增、删除、改写和定位有歧义的条款。代码或卡片证据变化会使依赖它们的部分结论需要重新确认。分析包用于分享这次检查的范围、证据、限制和裁决。</p>
+<div class="warn"><strong>判断边界</strong>零命中只能说明本次没有找到。要断言某功能尚未实现，还要给出限定范围的核查依据。工作台的“提测通过”记录人工决定，实际测试须在项目环境中完成。</div>
+<div class="tail"><div class="cites">相关实践　<a href="https://github.com/github/spec-kit">GitHub Spec Kit</a>　｜　<a href="manual.html#5-需求分析与预评审">需求分析与预评审</a>　·　<a href="demo.html#/documents/mobile-expenses">示例需求</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>09　/　18</b></footer></div>
+</article>
+<article class="sheet " id="integrate">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">08　/　安装与集成</div>
+<h2>同一份知识，按需要选择入口</h2>
+<p class="intro">工具本身只使用本地文件与 Python 运行环境。模型由使用者的助手提供。通过本地检索取得资料后，模型在哪里推理、哪些内容离开电脑，取决于所选客户端。</p>
+
+<table class="dense"><thead><tr><th scope="col">方式</th><th scope="col">适合谁</th><th scope="col">最低配置</th></tr></thead><tbody>
+<tr><td data-key="方式">直接打开 HTML</td><td data-key="适合谁">体验或阅读分享的工作台。</td><td data-key="最低配置">浏览器即可。结果导出后由有权限的人应用。</td></tr>
+<tr><td data-key="方式">本地 Skill</td><td data-key="适合谁">支持技能目录和本地命令的助手。</td><td data-key="最低配置">解压完整目录，运行 setup。指向独立知识目录。</td></tr>
+<tr><td data-key="方式">命令行</td><td data-key="适合谁">脚本、编辑器、离线模型。</td><td data-key="最低配置">使用 Python 入口，读取 JSON 或面向阅读的上下文。</td></tr>
+<tr><td data-key="方式">MCP 标准输入输出</td><td data-key="适合谁">希望让多种助手查询同一份已评审知识。</td><td data-key="最低配置">复制生成的客户端配置，按需启动只读子进程。</td></tr>
+<tr><td data-key="方式">团队 HTTP 查询</td><td data-key="适合谁">已有认证与访问控制的内网应用。</td><td data-key="最低配置">挂载只读 WSGI 适配器，按用户组提供固定数据副本。</td></tr>
+</tbody></table>
+<h3>首次运行</h3>
+<p>准备 Python 3.9 及以上版本，包含 venv、pip。解压完整 Skill，在其父目录执行以下命令。普通包首次需获取 PyYAML、jsonschema 及依赖。断网时选与平台、Python 版本匹配的依赖包。</p>
+<pre>python3 knowledge-base/scripts/kb.py setup
+python3 knowledge-base/scripts/kb.py version
+python3 knowledge-base/scripts/kb.py demo --open</pre>
+<p class="note-text">Windows 可使用 python。npm 安装器另需 Node.js 18+。本报告的测试基于 0.8.0。升级前请备份原知识目录，升级后重新生成工作台。</p>
+<div class="note"><strong>给助手的五个只读工具</strong>列目录、检索、读卡、查关系、读被引用的资料章节。可生成通用 JSON 或 Codex TOML 配置。接入后先让客户端查一条已知内容，再核对引用。</div>
+<div class="tail"><div class="cites">协议依据　<a href="https://agentskills.io/specification">Agent Skills</a>　·　<a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">MCP Tools</a>　·　<a href="https://peps.python.org/pep-3333/">WSGI</a>　｜　目录中的 references/integrations.md 提供接入示例。</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>10　/　18</b></footer></div>
+</article>
+<article class="sheet " id="research">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">09　/　外部参考</div>
+<h2>学到了什么，具体改了哪里</h2>
+<p class="intro">选取能查到原始设计或源码、与本地知识工作直接相关的项目。下表比较公开设计取舍。只有实验章节中列出的版本和方法实际参加性能对照。</p>
+
+<table class="dense compare"><thead><tr><th scope="col">原始工作</th><th scope="col">值得采用的经验</th><th scope="col">本次应用与取舍</th></tr></thead><tbody>
+<tr><td data-key="原始工作"><a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">Karpathy<br>LLM Wiki</a></td><td data-key="值得采用的经验">原始资料、持续维护的页面和工作约定分开。导航和变更记录服务不同任务。</td><td data-key="本次应用与取舍">保留版本快照与卡片，生成 index.md 和 log.md。问答可沉淀为候选，普通阅读不自动改库。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/ddsyasas/llm-wiki">LLM Wiki<br>开源实现</a></td><td data-key="值得采用的经验">将资料处理、问答和维护放在同一套可操作工具内。</td><td data-key="本次应用与取舍">用同一个工作台查看来源、评审和复测。本机不必保持模型服务运行。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/basicmachines-co/basic-memory">Basic Memory</a></td><td data-key="值得采用的经验">人和不同助手围绕可读 Markdown、显式关系和 MCP 共享上下文。</td><td data-key="本次应用与取舍">命令行、技能和只读工具共用同一批卡片，写入留给有权限的入口。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/obsidianmd/obsidian-skills">Obsidian Skills</a> 与 <a href="https://help.obsidian.md/plugins/backlinks">反链</a></td><td data-key="值得采用的经验">保留开放文件形式，从被引用主题反查关联知识。</td><td data-key="本次应用与取舍">依据明确关系生成正向和反向导航，缺少依据时不推断关系。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/tobi/qmd">QMD</a></td><td data-key="值得采用的经验">把词项检索、语义候选、排序和多客户端接入拆开。</td><td data-key="本次应用与取舍">先交付字段检索、精确引用和 MCP。单独测量整句与拆词的差异，保留扩展空间。</td></tr>
+<tr><td data-key="原始工作"><a href="https://www.anthropic.com/engineering/contextual-retrieval">Anthropic<br>Contextual Retrieval</a></td><td data-key="值得采用的经验">孤立片段缺少出处与语境，检索前后都需要补足。</td><td data-key="本次应用与取舍">标题、别名、适用范围和来源随片段返回。不为每段强制调用模型。</td></tr>
+</tbody></table>
+<div class="success"><strong>实践结论</strong>对使用者最直接的改变是可以从答案回到旧版原文，再从原文查到相关卡片。文件、来源与判断相互连接，重建页面不会抹掉历史。</div>
+<div class="tail"><div class="cites">表内链接指向原始项目或作者说明。比较仅限所述思路，不涉及对这些项目完整功能的认证。</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>11　/　18</b></footer></div>
+</article>
+<article class="sheet " id="decisions">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">10　/　设计取舍</div>
+<h2>让长期记忆接受复核</h2>
+<p class="intro">知识过期、同词不同义、推理失误和“应该答不出来”是四类不同的问题。单看检索相似度，无法解释它们为何发生。</p>
+
+<table class="dense compare"><thead><tr><th scope="col">原始工作</th><th scope="col">关键启发</th><th scope="col">本次落实</th></tr></thead><tbody>
+<tr><td data-key="原始工作"><a href="https://github.com/getzep/graphiti">Graphiti</a></td><td data-key="关键启发">事实随时间变化，旧事实仍有历史价值。</td><td data-key="本次落实">保存资料版本、卡片修订和答案判断指纹。还不能做任意时点的全库还原。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/microsoft/graphrag">Microsoft GraphRAG</a></td><td data-key="关键启发">跨文档综合需要关系和群组视角，同时有索引成本。</td><td data-key="本次落实">采用模块、需求和显式关联组织主题。暂缓全量实体抽取和社区摘要。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/mem0ai/mem0">Mem0</a></td><td data-key="关键启发">持久记忆需要选择和更新，避免反复堆积相似内容。</td><td data-key="本次落实">用户指定材料后做来源匹配和重复提示。默认不采集完整会话。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/stanford-oval/storm">Stanford STORM</a></td><td data-key="关键启发">从多个角度找依据，再组织成可读、有出处的结果。</td><td data-key="本次落实">对需求分开列原文、当前实现、疑问和反例。支持整理分析包。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/github/spec-kit">GitHub Spec Kit</a></td><td data-key="关键启发">需求、设计意图和执行任务要有连续的交接。</td><td data-key="本次落实">把预评审与交付核对放回同一条需求路径。需求关闭时再检查知识变化。</td></tr>
+<tr><td data-key="原始工作"><a href="https://github.com/xiaowu0162/LongMemEval">LongMemEval</a></td><td data-key="关键启发">多轮信息更新和无依据问题都应进入测试。</td><td data-key="本次落实">增加旧问重放、预演、禁止误引、应返回空和旧判定过时。</td></tr>
+<tr><td data-key="原始工作"><a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/">Ragas</a> 与 <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Agent Evals</a></td><td data-key="关键启发">把检索、回答与任务完成分开验证，检查最终状态。</td><td data-key="本次落实">机器核对检索名次，人核对真实答案。流程测试还检查写回、重复应用和迁移。</td></tr>
+</tbody></table>
+<div class="note"><strong>没有强加的流程</strong>无需每次问答都生成卡片，无需每条反馈都立项，无需部署向量服务或图数据库。规模、协作或漏检确实需要时，再按实际瓶颈增加组件。</div>
+<div class="tail"><div class="cites">方法采纳与工程实现分别说明。数据结构仅支持明确保存的版本、证据和关系。</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>12　/　18</b></footer></div>
+</article>
+<article class="sheet " id="measure">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">11　/　实验设计</div>
+<h2>用四类证据判断工具是否好用</h2>
+<p class="intro">先说清测量对象。检索指标只回答“正确材料排在哪里”，流程测试验证动作是否真的生效，用户能否据此做对决策还需要在实际团队里观察。</p>
+
+<table class="dense"><thead><tr><th scope="col">证据</th><th scope="col">本次观察</th><th scope="col">不能推断的结论</th></tr></thead><tbody>
+<tr><td data-key="证据">产品场景</td><td data-key="本次观察">32 张虚构卡片，43 道有答案题和 6 道应返回空的问题。</td><td data-key="不能推断的结论">题目可见，不能推断其他团队的回答准确率。</td></tr>
+<tr><td data-key="证据">英文全库检索</td><td data-key="本次观察">SciFact 测试集 300 道题，在 5,183 篇标题和摘要中检索。</td><td data-key="不能推断的结论">不能据此预测中文业务、长文档或多轮对话。</td></tr>
+<tr><td data-key="证据">中文候选重排</td><td data-key="本次观察">T2Reranking 开发集，清理后 5,908 组。候选范围对所有方法相同。</td><td data-key="不能推断的结论">没有从全库生成候选，不代表线上整体检索。</td></tr>
+<tr><td data-key="证据">工程验收</td><td data-key="本次观察">应用评审、迁移、客户端互通、离线安装与浏览器交互。</td><td data-key="不能推断的结论">没有进行真实用户研究或线上吞吐量压测。</td></tr>
+</tbody></table>
+<h3>四个指标分别回答什么</h3>
+<div class="grid"><div><b>Hit@1</b><p>第一条就找到相关材料的题目比例。适合只读第一条结果的助手。</p></div><div><b>Recall@5</b><p>逐题看前五条找回多少已标注的相关资料，再求平均。</p></div><div><b>MRR@10</b><p>第一条正确结果的名次倒数，前十没有则记零。越早找到越高。</p></div><div><b>nDCG@10</b><p>前十相关项按名次折扣求和，再按理想结果归一。兼顾多个正确项。</p></div></div>
+<h3>尽量让对照公平</h3>
+<p class="detail">0.7 对照冻结旧分词和评分规则并预计算文档词集。新版与 SQLite FTS5、rank-bm25 共享分词和字段。各组独立运行。逐题差值按同一索引配对，有放回抽样 2,000 次，种子 812。区间描述这批题的波动，未涵盖任务选择、领域和标注偏差。</p>
+<p class="note-text">公开实验输出包含输入文件 SHA-256、版本与逐题名次。未将论文、查询原文或候选语料放入工具包。</p>
+<div class="tail"><div class="cites">数据与方法　<a href="https://github.com/beir-cellar/beir">BEIR</a>　·　<a href="https://github.com/allenai/scifact">SciFact</a>　·　<a href="https://huggingface.co/datasets/C-MTEB/T2Reranking/tree/main">T2Reranking</a>　·　<a href="measurements.json">原始指标汇总</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>13　/　18</b></footer></div>
+</article>
+<article class="sheet " id="english">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">12　/　英文全库检索</div>
+<h2>与旧版相比，英文检索明显改善</h2>
+<p class="intro">在这批英文题上，新版第一条找到相关资料的数量从 91 题提高到 164 题。与成熟关键词引擎相比，各有得失。</p>
+
+<table class="num-table dense"><thead><tr><th scope="col">检索方法</th><th scope="col">Hit@1</th><th scope="col">Recall@5</th><th scope="col">MRR@10</th><th scope="col">nDCG@10</th></tr></thead><tbody>
+<tr><td data-key="检索方法">v0.7</td><td data-key="Hit@1">0.30333</td><td data-key="Recall@5">0.47389</td><td data-key="MRR@10">0.38620</td><td data-key="nDCG@10">0.41142</td></tr>
+<tr><td data-key="检索方法">SQLite FTS5</td><td data-key="Hit@1">0.54000</td><td data-key="Recall@5">0.72428</td><td data-key="MRR@10">0.63247</td><td data-key="nDCG@10">0.66875</td></tr>
+<tr><td data-key="检索方法">rank-bm25</td><td data-key="Hit@1">0.54000</td><td data-key="Recall@5">0.72928</td><td data-key="MRR@10">0.63207</td><td data-key="nDCG@10">0.66654</td></tr>
+<tr><td data-key="检索方法">v0.8.0</td><td data-key="Hit@1">0.54667</td><td data-key="Recall@5">0.71428</td><td data-key="MRR@10">0.63060</td><td data-key="nDCG@10">0.66472</td></tr>
+</tbody></table>
+<figure class="chart"><h3>nDCG@10　/　同一批 300 道题，越高越好</h3><div class="score"><span>v0.7</span><div><span style="width:41.142%"></span></div><em>0.41142</em></div><div class="score"><span>SQLite FTS5</span><div><span style="width:66.875%"></span></div><em>0.66875</em></div><div class="score"><span>rank-bm25</span><div><span style="width:66.654%"></span></div><em>0.66654</em></div><div class="score last"><span>v0.8.0</span><div><span style="width:66.472%"></span></div><em>0.66472</em></div><figcaption>每条从 0 起算，满刻度为 1。新旧版逐题比较，142 题改善、14 题退步、144 题持平。</figcaption></figure>
+<h3>差距有多可靠</h3>
+<p>新版减去 0.7 的 nDCG@10 差值为 <strong>+0.25329</strong>，95% 配对区间 [0.2142, 0.2936]。与 FTS5 差值为 −0.00403，区间 [−0.0149, 0.0078]。与 Okapi 差值为 −0.00182，区间 [−0.0120, 0.0093]。后两组区间均跨过零。</p>
+<div class="warn"><strong>速度也有代价</strong>本机新版建索引 1,448 毫秒，进程内单次查询中位 7.20 毫秒，P95 为 15.97 毫秒。FTS5 分别约 914、3.67 和 6.74 毫秒。在此任务上，优先追求速度的团队值得先比较 SQLite。</div>
+<p class="note-text">计时是同机一次顺序测量。文档已经加载到内存，未计文件读取、独立 CLI 启动、网络及模型推理。不同硬件、缓存、文件规模会改变结果。Hit@1 的 73 题净增不能归因于单一改动。</p>
+<div class="tail"><div class="cites">数据　<a href="https://huggingface.co/datasets/mteb/scifact/tree/main">语料与查询</a>　·　<a href="https://huggingface.co/datasets/BeIR/scifact-qrels/tree/main">相关性标注</a>　｜　基线　<a href="https://sqlite.org/fts5.html">SQLite FTS5</a>　·　<a href="https://github.com/dorianbrown/rank_bm25">rank-bm25</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>14　/　18</b></footer></div>
+</article>
+<article class="sheet " id="chinese">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">13　/　中文候选重排</div>
+<h2>中文公开集没有同样的提升</h2>
+<p class="intro">固定候选后，旧版和新版的综合排序接近。公开数据上，成熟的 Okapi 方法仍有小幅优势。这个结果决定了后续应优先研究哪些失败。</p>
+
+<div class="trio"><div class="box"><span class="num">6,129</span>原始开发集组数</div><div class="box"><span class="num">5,908</span>有效评估组数</div><div class="box"><span class="num">97,422</span>保留候选总数</div></div>
+<table class="num-table dense"><thead><tr><th scope="col">检索方法</th><th scope="col">Hit@1</th><th scope="col">Recall@5</th><th scope="col">MRR@10</th><th scope="col">nDCG@10</th></tr></thead><tbody>
+<tr><td data-key="检索方法">hash-order</td><td data-key="Hit@1">0.46496</td><td data-key="Recall@5">0.34039</td><td data-key="MRR@10">0.64588</td><td data-key="nDCG@10">0.59035</td></tr>
+<tr><td data-key="检索方法">v0.7</td><td data-key="Hit@1">0.59648</td><td data-key="Recall@5">0.42666</td><td data-key="MRR@10">0.74588</td><td data-key="nDCG@10">0.69498</td></tr>
+<tr><td data-key="检索方法">SQLite FTS5</td><td data-key="Hit@1">0.56601</td><td data-key="Recall@5">0.42153</td><td data-key="MRR@10">0.72592</td><td data-key="nDCG@10">0.68978</td></tr>
+<tr><td data-key="检索方法">rank-bm25</td><td data-key="Hit@1">0.58700</td><td data-key="Recall@5">0.42866</td><td data-key="MRR@10">0.74060</td><td data-key="nDCG@10">0.69998</td></tr>
+<tr><td data-key="检索方法">v0.8.0</td><td data-key="Hit@1">0.58649</td><td data-key="Recall@5">0.42493</td><td data-key="MRR@10">0.73994</td><td data-key="nDCG@10">0.69446</td></tr>
+</tbody></table>
+<p class="note-text">每组按原文去重，去除正负冲突文本。221 组未能同时保留正负例，排除。通过文本哈希打乱标签原顺序，剩余空位按哈希顺序补齐。hash-order 显示该顺序本身有多大机会取得分数。</p>
+<h3>逐题变化比一个均值更有用</h3>
+<table class="dense"><thead><tr><th scope="col">新版相对于</th><th scope="col">nDCG 差值</th><th scope="col">95% 配对区间</th><th scope="col">改善 / 退步 / 持平</th></tr></thead><tbody>
+<tr><td data-key="新版相对于">旧版</td><td data-key="nDCG 差值">−0.00053</td><td data-key="95% 配对区间">[−0.0033, 0.0020]</td><td data-key="改善 / 退步 / 持平">2,431 / 2,413 / 1,064</td></tr>
+<tr><td data-key="新版相对于">FTS5</td><td data-key="nDCG 差值">+0.00468</td><td data-key="95% 配对区间">[0.0027, 0.0067]</td><td data-key="改善 / 退步 / 持平">2,245 / 1,940 / 1,723</td></tr>
+<tr><td data-key="新版相对于">Okapi</td><td data-key="nDCG 差值">−0.00552</td><td data-key="95% 配对区间">[−0.0074, −0.0036]</td><td data-key="改善 / 退步 / 持平">1,923 / 2,350 / 1,635</td></tr>
+</tbody></table>
+<div class="note"><strong>对中文团队的含义</strong>这批候选只有正文，缺少项目卡片常有的标题、别名、产品和模块信息。需要在本团队的真实问法上再测一轮。尤其应抽查同义改写、数字条件、反例和新旧条款混淆。</div>
+<p class="note-text">使用完整开发集按上述规则重排，未在官方评测框架下提交成绩。不同任务之间的 nDCG 数值不能直接比较。</p>
+<div class="tail"><div class="cites">数据　<a href="https://huggingface.co/datasets/C-MTEB/T2Reranking/tree/main">C-MTEB / T2Reranking</a>　｜　复现脚本　tools/bench/rerank.py　·　<a href="measurements.json">结果与输入摘要</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>15　/　18</b></footer></div>
+</article>
+<article class="sheet " id="native">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">14　/　同类工具实测</div>
+<h2>同一句话，输入方式会改变结果</h2>
+<p class="intro">用 QMD 2.9.0 的 searchLex 实际索引同一批 Markdown 文件。分别直接输入整句、输入标题，再用一个透明的小型适配层拆词合并。</p>
+
+<table class="num-table"><thead><tr><th scope="col">方式</th><th scope="col">完整标题<br>命中 / 32</th><th scope="col">自然问句<br>首条正确 / 43</th><th scope="col">无答案题<br>正确留空 / 6</th></tr></thead><tbody>
+<tr><td data-key="方式">QMD 直接查询</td><td data-key="完整标题 命中 / 32">32</td><td data-key="自然问句 首条正确 / 43">3</td><td data-key="无答案题 正确留空 / 6">6</td></tr>
+<tr><td data-key="方式">QMD 加拆词合并</td><td data-key="完整标题 命中 / 32">32</td><td data-key="自然问句 首条正确 / 43">43</td><td data-key="无答案题 正确留空 / 6">3</td></tr>
+<tr><td data-key="方式">知识基座 0.8.0</td><td data-key="完整标题 命中 / 32">32</td><td data-key="自然问句 首条正确 / 43">43</td><td data-key="无答案题 正确留空 / 6">5</td></tr>
+</tbody></table>
+<p class="note-text">团队题集为作者编写的功能样本。旧版整句问答首条正确 40 / 43，FTS5 和 Okapi 都是 43 / 43，二者均正确留空 4 / 6。全部工具均未调用生成模型。</p>
+<h3>为何要再做一次拆词对照</h3>
+<p>QMD 关键词接口对中文连续字符和多个正向条件有特定的匹配语义。直接输入长问题时，43 道可回答题中 40 道没有返回。我们增加一个适配层，用同一套查询词逐个取前十，按各词的名次倒数相加。这样保留 QMD 的词项检索，同时改变了查询策略。</p>
+<figure class="chart"><h3>换到英文全库检索　/　nDCG@10</h3><div class="score"><span>QMD 整句</span><div><span style="width:5.001%"></span></div><em>0.05001</em></div><div class="score"><span>QMD 加拆词</span><div><span style="width:44.348%"></span></div><em>0.44348</em></div><div class="score last"><span>知识基座</span><div><span style="width:66.472%"></span></div><em>0.66472</em></div><figcaption>300 道可回答题中，直接输入有 282 道返回空。拆词合并后全部返回候选。合并公式为 Σ 1/(60 + 名次)，同分按文档标识排序。</figcaption></figure>
+<div class="warn"><strong>结论的范围</strong>开箱接收完整问句有实际便利。拆词后差距会明显缩小，也会引入误命中。本次没有运行 QMD 的向量、扩写和神经重排，不能据此给完整产品排名。</div>
+<div class="tail"><div class="cites">实际调用　<a href="https://github.com/tobi/qmd">QMD 项目</a>　·　Bun 1.4.4　｜　tools/bench/compare_qmd.py 与 tools/bench/qmd.mjs</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>16　/　18</b></footer></div>
+</article>
+<article class="sheet " id="verification">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">15　/　工程验收</div>
+<h2>把“能跑”验证到文件真正写回</h2>
+<p class="intro">在隔离的临时目录中运行安装和业务命令，模拟一名审核人完成修订，再将知识库迁到新目录。复现脚本不需要真实业务资料，也不会替用户批准正式内容。</p>
+
+<div class="trio"><div class="box"><span class="num">17 项</span>独立的端到端断言</div><div class="box"><span class="num">5 个</span>MCP 工具实际调用</div><div class="box"><span class="num">96 种</span>工作台场景与屏幕组合</div></div>
+<h3>检查了哪些可观察结果</h3>
+<table class="dense"><thead><tr><th scope="col">路径</th><th scope="col">验证点</th></tr></thead><tbody>
+<tr><td data-key="路径">查询到发布</td><td data-key="验证点">原始未命中可回看，预演和预检没有改动正式卡。应用模拟评审后正式检索从 2 / 3 变为 3 / 3。</td></tr>
+<tr><td data-key="路径">历史与迁移</td><td data-key="验证点">仅受影响的回答需要重新核对，旧版本仍能读取。旧结果重复应用不会再次写入。恢复后重建视图，仍为 3 / 3。</td></tr>
+<tr><td data-key="路径">助手互通</td><td data-key="验证点">官方 Python SDK 调用 5 个工具。另用 8 个模拟客户端向两份库发起 320 次进程内 WSGI 调用。仅更新一份，答案和引用版本各自正确。</td></tr>
+<tr><td data-key="路径">浏览器</td><td data-key="验证点">Chrome 离线检查 8 个场景、6 种宽度和深浅主题。检查控件位置。浏览器导出的裁决在另一目录恢复并应用，复测 3 / 3。</td></tr>
+<tr><td data-key="路径">交付与安装</td><td data-key="验证点">24 组离线依赖解析通过。macOS arm64 实装 Python 3.9、3.14 离线包和本地 npm 包。其他平台尚未实机验证。</td></tr>
+</tbody></table>
+<h3>复现最短路径</h3>
+<pre>python3 tools/bench/journey.py --out _local/journey.json
+python3 tools/bench/run.py --out _local/team.json
+python3 tools/check.py --browser</pre>
+<p class="note-text">在准备好运行依赖的源码根目录执行。需 Git、Node.js 与 Chrome。进程内测试不包含网络、鉴权与并发写入。公开数据、可选第三方对照和跨尺寸脚本见 tools/bench/README.md。数据集文件不进安装包。</p>
+<div class="tail"><div class="cites">验证依据　<a href="https://github.com/modelcontextprotocol/python-sdk">Python MCP SDK</a>　·　<a href="measurements.json">逐项流程结果</a>　｜　运行环境　macOS arm64，Python 3.14.6，SQLite 3.50.4。</div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>17　/　18</b></footer></div>
+</article>
+<article class="sheet " id="adopt">
+<header class="folio"><strong>知识基座　 /　 0.8.0</strong><a href="#contents">产品与验证报告　 /　 目录</a></header>
+<div class="eyebrow">16　/　团队采用</div>
+<h2>从一个反复出错的主题开始</h2>
+<p class="intro">建议先拿一组经常问、容易错、存在明确依据的问题做试点。能否帮助同事更快作出正确判断，比已经积累多少张卡更重要。</p>
+
+<h3>第一次试点</h3>
+<ol>
+<li><strong>固定起点。</strong>选一个有负责人和可读材料的模块。先保留一批原始问题、用户可以接受的结论、正确引用和例外条件，另留一批未参与调试的问题。</li>
+<li><strong>对照使用。</strong>同一助手、相同版本和任务，分别使用原有方式与本工具。打乱展示次序，让同事核对结论、来源、适用条件和是否需要澄清。</li>
+<li><strong>看实际代价。</strong>同时统计正确引用率、人工通过率、错误肯定答复、完成用时和每次修订的维护时间。小样本逐条复盘，保留改变决定的证据。</li>
+</ol>
+<h3>这些信号出现后再扩展</h3>
+<table class="dense"><thead><tr><th scope="col">观察到的现象</th><th scope="col">优先采取的行动</th></tr></thead><tbody>
+<tr><td data-key="观察到的现象">近义词反复漏检</td><td data-key="优先采取的行动">先查真实别名覆盖情况，留出未见过的问题。再在同一题集比较混合检索的收益、索引体积与维护成本。</td></tr>
+<tr><td data-key="观察到的现象">读取规模增长</td><td data-key="优先采取的行动">测冷启动、内存、并发与更新延迟。考虑常驻读进程或可重建的持久化索引。</td></tr>
+<tr><td data-key="观察到的现象">多人需要共用</td><td data-key="优先采取的行动">先发布经过确认的只读版本。在线查询接入团队现有权限系统。需要多人写入时再引入统一写服务和冲突处理。</td></tr>
+<tr><td data-key="观察到的现象">团队需要追责</td><td data-key="优先采取的行动">核对来源授权、修订历史和实际审批人。高要求环境使用已有身份与审计服务。</td></tr>
+</tbody></table>
+<div class="warn"><strong>当前交付边界</strong>提供本地 Skill、离线工作台、可复现实验和只读扩展接口。没有接管企业账号、提供实时多人编辑，或验证所有模型的回答准确率。</div>
+<p class="note-text">下一步可直接使用 <a href="demo.html#/maintenance">体验库</a> 或从 <a href="manual.html">手册</a> 选择最常见的场景。向外分享前检查工作台、备份及评审记录里有没有不宜公开的原文。</p>
+<div class="tail"><div class="cites">知识基座　·　0.8.0　｜　<a href="index.html">导览</a>　·　<a href="manual.html">使用手册</a>　·　<a href="https://github.com/MQguer/KnowledgeBase">项目仓库</a>　·　<a href="measurements.json">实验记录</a></div>
+<footer class="end"><span>KNOWLEDGE BASE　 /　 研究与实践</span><b>18　/　18</b></footer></div>
+</article>
+</main>
+</body>
+</html>

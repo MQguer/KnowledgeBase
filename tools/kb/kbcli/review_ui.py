@@ -2,6 +2,12 @@
 from . import ui_tokens
 
 CSS=r'''
+.review-question{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:1px solid var(--line);padding:9px 0;overflow-wrap:anywhere}
+.review-question p{width:100%;margin:0}.review-question span{font-size:12px}
+.review-question .regressed{color:var(--bad);font-weight:600}
+pre.source-reading{font:inherit;line-height:1.75;margin:8px 0 0;padding:12px 15px;border-radius:7px;background:var(--panel)}
+.review-evidence+.muted{font-size:12px;margin:7px 0}
+
 
 main{min-width:0}button{color:var(--text)}input,select,textarea{max-width:100%}aside input,aside select{width:100%;margin:6px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .finding-row{padding:12px 0;border-bottom:1px solid var(--line)}.finding-row:last-child{border-bottom:0}.finding-row p{margin:5px 0}.finding-controls{display:grid;grid-template-columns:minmax(160px,230px) minmax(0,1fr);align-items:start;gap:10px;margin-top:10px}.finding-controls textarea{width:100%;min-height:70px;padding:8px 10px;font-size:13px}.finding-row .hint{font-size:12px;color:var(--muted)}
@@ -188,6 +194,21 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px 20
 .review-more-menu{right:0;min-width:145px;padding:5px;gap:2px}
 .review-toolbar .review-more-menu button{width:100%;text-align:left;color:var(--text);padding:7px 10px}
 body.embedded header{padding:8px 16px}
+.review-filter-toggle{display:none}
+@media(max-width:700px){
+  body .layout>aside#filters{gap:8px;padding:9px 12px}
+  .review-filter-toggle{display:inline-flex;align-items:center;justify-content:center;order:-1;min-height:34px;background:var(--chip);color:var(--brand);font-size:12px;padding:5px 10px}
+  #filters:not(.expanded) .facet:not(.search-facet),#filters .search-facet h3{display:none}
+  #filters .search-facet{order:-2;flex:1 1 calc(100% - 110px);max-width:none}
+  #filters .select-facet{width:138px}
+  #filters .facet:not(.search-facet){min-width:min-content}
+  #filters .chips{max-width:calc(100vw - 32px)}
+  body.embedded .layout .list{overflow-y:auto;max-height:min(29dvh,220px);border-right:0}
+  body.embedded header{padding:7px 12px}
+  header .review-toolbar .review-more>summary{padding-inline:5px}
+  header .review-toolbar button{padding-inline:7px}
+  header .review-toolbar input{min-width:55px;flex-basis:60px}
+}
 @media(max-width:700px){header{align-items:flex-start;padding:10px 12px;gap:8px}.review-heading{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:center;margin:0}.review-heading .export-state{margin:0}.review-toolbar{width:100%;flex-wrap:wrap;gap:6px}.review-toolbar input{flex:1 1 90px;width:90px;min-width:70px}.review-toolbar button{flex:0 0 auto}.review-toolbar .review-more{margin-left:auto}.review-heading .review-overview .stats{left:auto;right:0}.review-overview{margin-left:auto}}
 '''
 
@@ -242,7 +263,8 @@ function sendDraft(){if(window.parent&&window.parent!==window)window.parent.post
 
 /* ---- 导出状态、防丢草稿与目录直写 ---- */
 /* 草稿按“卡片集合”而不是会话号存储：重新生成评审页后仍能恢复未导出的填写 */
-const AUTOSAVE_KEY=('kb-review-autosave:'+(DATA.meta.scope||'')+':'+DATA.items.map(it=>it.cardId).join(',')).slice(0,900);
+const AUTOSAVE_GROUP=[DATA.meta.scope,DATA.meta.project,DATA.meta.purpose].join(':');
+const AUTOSAVE_KEY='kb-review-autosave:'+AUTOSAVE_GROUP+':'+DATA.items.map(it=>it.cardId).sort().join(',');
 Object.assign(state,{dirty:false,changeVersion:0,exportedAt:'',exportedName:'',exportedDir:'',fsaUnsupported:!('showDirectoryPicker' in window),autosaveTimer:null});
 
 function filledItems(){return Object.values(state.form).filter(f=>f&&f.action);}
@@ -265,7 +287,7 @@ function updateExportState(){
 }
 
 function autosavePayload(){
-  return {kind:'review-autosave',schemaVersion:'1.0.0',sessionId:DATA.meta.sessionId,
+  return {kind:'review-autosave',schemaVersion:'1.0.0',sessionId:DATA.meta.sessionId,group:AUTOSAVE_GROUP,
     savedAt:new Date().toISOString(),reviewer:document.getElementById('reviewer').value,
     items:DATA.items.map(it=>({cardId:it.cardId,fingerprint:itemFingerprint(it),...state.form[it.cardId]}))};
 }
@@ -280,15 +302,22 @@ function readAutosave(){
     const exact=localStorage.getItem(AUTOSAVE_KEY);
     if(exact)return JSON.parse(exact);
   }catch(e){}
-  /* 兼容旧版本（按会话号存）与重新生成评审页后的草稿：取任意一份卡片集合能对上的 */
+  // 兼容旧会话键。只取与当前卡片版本匹配的最新填写。
+  let latest=null;
+  const fingerprints=new Map(DATA.items.map(it=>[it.cardId,itemFingerprint(it)]));
   try{
     for(let index=0;index<(localStorage.length||0);index++){
       const key=localStorage.key(index);
       if(!key||key.indexOf('kb-review-autosave:')!==0)continue;
-      try{const data=JSON.parse(localStorage.getItem(key));if(data&&Array.isArray(data.items))return data;}catch(e){}
+      try{
+        const data=JSON.parse(localStorage.getItem(key));
+        if(data?.group&&data.group!==AUTOSAVE_GROUP)continue;
+        if(!data?.items?.some(it=>fingerprints.has(it.cardId)&&fingerprints.get(it.cardId)===it.fingerprint))continue;
+        if(!latest||(data.savedAt||'')>(latest.savedAt||''))latest=data;
+      }catch(e){}
     }
   }catch(e){}
-  return null;
+  return latest;
 }
 
 function restoreAutosave(){
@@ -303,9 +332,9 @@ function restoreAutosave(){
       checks:Object.fromEntries(checksFor(it).map(k=>[k,row.checks?.[k]===true])),comment:typeof row.comment==='string'?row.comment:'',findings:row.findings||{}};
     restored++;
   }
-  if(typeof data.reviewer==='string'&&data.reviewer)document.getElementById('reviewer').value=data.reviewer;
   if(restored){
-    state.dirty=true;
+    if(typeof data.reviewer==='string'&&data.reviewer)document.getElementById('reviewer').value=data.reviewer;
+    state.dirty=true;renderStats();renderList();
     if(state.sel)renderDetail();
     toast('已恢复自动草稿 '+restored+' 项'+(stale?'；'+stale+' 项来源已变化，请重新确认':''));
   }else if(stale){

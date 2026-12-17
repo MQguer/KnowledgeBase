@@ -12,9 +12,13 @@
 python3 ~/.codex/skills/knowledge-base/scripts/kb.py setup
 ```
 
-Python 3.9+；两个运行依赖为 PyYAML 和 jsonschema，只装在 Skill/.venv。setup 需要软件源；离线环境可通过 PIP_NO_INDEX 与 PIP_FIND_LINKS 提供本地 wheel。Windows 使用 `python` 和实际安装路径，无需 Bash、Node 或 macOS 应用。迁移 Skill 时不复制 .venv，重跑 setup。
+Python 3.9+；两个运行依赖为 PyYAML 和 jsonschema，只装在 Skill/.venv。带 wheels 的离线包会直接使用匹配当前平台的安装文件。也可用 `setup --wheelhouse /path/to/wheels`，普通包首次准备需要可用的软件源。Windows 使用 `python` 和实际安装路径，无需 Bash、Node 或 macOS 应用。迁移 Skill 时不复制 .venv，重跑 setup。
 
 可显式使用 `$knowledge-base`，例如“用 $knowledge-base 在当前项目初始化知识库”。若当前会话尚未列出新安装的 Skill，可提供 SKILL.md 的路径让 Agent 读取；无需修改其他客户端的全局配置。
+
+## 先体验，再接入
+
+在可写工作目录运行 `python3 "$ENTRY" demo --open`，默认在当前目录的 `knowledge-demo` 创建虚构样例。可显式指定独立空目录，重复运行会刷新页面并保留体验进度。用 `python3 "$ENTRY" --version` 确认工具版本。其他客户端及团队适配见 [集成说明](integrations.md)。
 
 ## 新建独立知识目录
 
@@ -25,9 +29,9 @@ python3 "$ENTRY" --root /path/to/project/.kb init --pack general
 python3 "$ENTRY" --root /path/to/project/.kb doctor
 ```
 
-init 不生成任何示例卡；既有配置/卡片不覆盖。默认包 general，ID 前缀 general。需要其他包可 `init --pack engineering --prefix eng`。未传 root 时会查找当前或上级知识目录/.kb；只有 init 可以在未找到时创建当前目录/.kb。KB_ROOT 也可指向独立知识目录。
+init 不生成任何示例卡；既有配置/卡片不覆盖。默认包 general，ID 前缀 general。需要其他包可 `init --pack engineering --prefix eng`。未传 root 时会查找当前或上级知识目录/.kb；普通知识库只有 init 可以在未找到时创建当前目录/.kb。KB_ROOT 也可指向独立知识目录。
 
-知识目录包含 core/schema、core/lint、packs、events；持续维护另保存 sources、revisions。它们随知识目录迁移，不用复制工具代码。已有兼容的知识目录可以直接 --root 使用，不需再 init。
+知识目录包含 core/schema、core/lint、packs、events；持续维护另保存 sources、revisions、materials、cases 和需求材料。它们随知识目录迁移，不用复制工具代码。已有兼容的知识目录可以直接 --root 使用，不需再 init。
 
 ## 更新 Skill 与已有知识目录
 
@@ -55,7 +59,7 @@ python3 "$ENTRY" --root /path/to/kb view --open
 python3 "$ENTRY" --root /path/to/kb review build --scope draft --no-symbols
 ```
 
-search 是关键词检索，不需要向量模型或联网。默认 active/stale；--full 返回正文、引用和证据，--product 可过滤适用产品，--type 限制类型，--status all 包含草稿。新库或未评审草稿在默认搜索中不会出现。
+search 和 context 使用相同的字段加权词项检索。`--intent current` 查现状，`--intent plan` 查计划，`--related` 查看同范围关系，`--sources` 单列普通资料最新版原文。`--out` 可保存原查询结果以便 [反馈与复测](learning.md)。默认 active/stale；--full 返回正文、引用和证据，--product 可过滤适用产品，--type 限制类型，--status all 包含草稿。新库或未评审草稿在默认搜索中不会出现。
 
 ## 备份迁移
 

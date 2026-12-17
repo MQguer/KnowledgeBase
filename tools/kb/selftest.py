@@ -170,6 +170,7 @@ def t_git():
     root = fresh()
     env = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t', GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t')
     subprocess.run(['git', '-c', 'core.hooksPath=/dev/null', 'init', '-q'], cwd=root, env=env, check=False)
+    subprocess.run(['git', 'config', '--local', 'core.hooksPath', '.git/hooks'], cwd=root, env=env, check=True)
     subprocess.run(['git', 'add', '-A'], cwd=root, env=env, check=False)
     subprocess.run(['git', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'init'], cwd=root, env=env, check=False)
     cid = 'kb/engineering/query/batch-read'

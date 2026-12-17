@@ -85,7 +85,7 @@ def compare(state,repos,root=None):
     return changes,unavailable
 
 
-def scan(root,cards,repos):
+def scan(root,cards,repos,project=None):
     from . import revisions
     out=[];pending={c.id for c in revisions.pending(root)[0]}
     for card in cards:
@@ -109,8 +109,16 @@ def scan(root,cards,repos):
         if last and datetime.date.fromisoformat(str(last))+datetime.timedelta(days=card.fm.get('reviewIntervalDays',180))<today:
             issue('reviewDue',str(last))
         if card.status=='stale':issue('stale','卡片已标记待复核')
+    from . import materials
     known={c.id:c for c in cards}
-    for f in feedback.visible_items(root,cards):
+    for material in materials.inventory(root, cards, any(c.fm['acl']=='restricted' for c in cards)):
+        for link in material['references']:
+            if link['changed']:
+                cid = link['cardId']
+                out.append({'cardId':cid, 'owner':known[cid].fm.get('owner'), 'reason':'materialChanged',
+                            'detail':dict(link, name=material['name'], latest=material['version']),
+                            'next':'核对新版章节，修订正文或更新卡片依据'})
+    for f in feedback.visible_items(root,cards,project):
         if f.get('resolved') or f['kind']!='error':continue
         for cid in f.get('cards',[]):
             if cid in known:

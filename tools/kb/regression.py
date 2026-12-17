@@ -169,6 +169,8 @@ class KnowledgeTests(unittest.TestCase):
         repo = Path(self.temp.name, 'business'); repo.mkdir()
         source = repo / 'AccessService.java'; source.write_text('class AccessService {}')
         subprocess.run(['git', '-c', 'core.hooksPath=/dev/null', 'init', '-q', str(repo)], check=True)
+        # Keep this disposable repository independent from workstation post-index hooks.
+        subprocess.run(['git', '-C', str(repo), 'config', '--local', 'core.hooksPath', '.git/hooks'], check=True)
         subprocess.run(['git', '-C', str(repo), 'add', '.'], check=True)
         subprocess.run(['git', '-C', str(repo), '-c', 'core.hooksPath=/dev/null', '-c', 'user.name=test', '-c', 'user.email=t@t', 'commit', '-qm', 'fixture'], check=True)
         source.write_text('class AccessService { int changed; }')
@@ -180,6 +182,7 @@ class KnowledgeTests(unittest.TestCase):
         repo.mkdir()
         git = ['git','-C',str(repo),'-c','core.hooksPath=/dev/null','-c','user.name=test','-c','user.email=t@t']
         subprocess.run(git+['init','-q'],check=True)
+        subprocess.run(git+['config','--local','core.hooksPath','.git/hooks'],check=True)
         java = repo/'AccessService.java'
         for stage in ('before','after'):
             java.write_text('class AccessService { int '+stage+'; }')

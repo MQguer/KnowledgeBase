@@ -71,7 +71,7 @@ def rebuild(root,plan,by,dry_run=False,include_restricted=False):
             candidate.path=source.path;candidate.fm['revision']=source.fm['revision']+1
             Path(candidate.path).write_text(loader.dump_card(candidate.fm,candidate.body),encoding='utf-8')
             events.append_event(root,events.make_event(root,known[source.id],'revision-rebuilt',known[source.id].status,known[source.id].status,by,row['response'],'rework',before_hash=source.content_hash,after_hash=candidate.content_hash))
-        else:card_write.stage(root,candidate,by,row['response'],update=True)
+        else:card_write.stage(root,candidate,by,row['response'],update=True,source='rework')
         data=get(root,source.id,aliases=source.fm.get('aliases',[])) or {'cardId':source.id,'project':None,'history':copy.deepcopy(source.fm.get('reviewFeedback',[]))};data.update(status='staged',response=row['response'],rebuiltAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),rebuiltBy=by)
         data.setdefault('rebuildHistory',[]).append({'response':row['response'],'at':data['rebuiltAt'],'by':by,'contentHash':candidate.content_hash})
         prd.write(path(root,source.id),data)

@@ -186,9 +186,14 @@ def _check_relations(cards, known, out):
 def _check_refs(card, symbols, out):
     kinds = {(r or {}).get('kind') for r in card.code_refs}
     t = card.type
-    if STRONG.get(t) and not kinds & STRONG[t]:
+    # A documented policy or process may have no implementation at all.
+    documented = not kinds and t != 'interface' and any(
+        e.get('kind') == 'doc' and e.get('status') == 'valid' and e.get('ref', '').strip()
+        for e in card.evidence_items)
+    if STRONG.get(t) and not documented and not kinds & STRONG[t]:
         out.append(Issue('KB-REF-003', 'error', card.id,
-                         '缺少强引用（需要 %s）' % sorted(STRONG[t]), '补 method/api/table/config/log-key 引用'))
+                         '缺少强引用（需要 %s）' % sorted(STRONG[t]),
+                         '补实际代码引用' if t == 'interface' or kinds else '补实际代码引用或有效的文档依据'))
     if len(card.code_refs) > 12:
         out.append(Issue('KB-SIZE-003', 'warn', card.id, 'codeRefs 超过 12 个，考虑拆分'))
     for test in card.tests:
@@ -259,7 +264,9 @@ def _check_time(card, out):
 
 
 def _check_body(card, out):
-    for sec, why in _sections_ok(card.body, card.type):
+    excerpt = card.type == 'concept' and not card.code_refs and any(
+        e.get('kind') == 'doc' and e.get('ref', '').startswith('materials/') for e in card.evidence_items)
+    for sec, why in ([] if excerpt and card.body.strip() else _sections_ok(card.body, card.type)):
         out.append(Issue('KB-BODY-001', 'warn', card.id, '%s %s' % (sec, '缺失' if why == 'missing' else '为空')))
     for pat, label in FORBIDDEN:
         if re.search(pat, card.body):

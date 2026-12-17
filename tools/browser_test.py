@@ -21,6 +21,8 @@ window.addEventListener('load',async()=>{
   const checks=[];
   function check(ok,name){if(!ok)throw Error(name);checks.push(name);}
   function dropdowns(){
+    const toggle=document.querySelector('.review-filter-toggle');
+    if(toggle&&toggle.getBoundingClientRect().width&&toggle.getAttribute('aria-expanded')==='false')toggle.click();
     const buttons=[...document.querySelectorAll('.choice-trigger')];
     check(buttons.length>0,'Dropdown controls are present');
     for(const button of buttons){

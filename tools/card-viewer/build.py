@@ -36,7 +36,7 @@ KB_TOOLS = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'kb'))
 if KB_TOOLS not in sys.path:
     sys.path.insert(0, KB_TOOLS)
 from kbcli.loader import read_text, parse_card, derive_confidence, load_cards
-from kbcli import knowledge, sources, revisions, loader, prd, delivery, todo_review, workbench, review, rework, preanalysis, anchors
+from kbcli import knowledge, sources, revisions, loader, prd, delivery, todo_review, workbench, review, rework, preanalysis, anchors, retrieval, insights_ui, materials
 from kbcli.aggregate import describe, relation_index
 from kbcli.events import read_events as load_events
 from kbcli.markdown import render_md
@@ -77,8 +77,9 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False, sna
     errors = errors + meta['issues']
     visible = {c.id: c for c in resolved if include_restricted or c.fm.get('acl') != 'restricted'}
     relations = relation_index(visible)
+    edges = retrieval.links(list(visible.values()))
     pending_cards = {c.id: c for c in revisions.pending(root)[0] if c.id in visible and visible[c.id].project is None and (include_restricted or c.fm.get('acl') != 'restricted')}
-    health_items = sources.scan(root, list(visible.values()), loader.repo_mapping(root))['items']
+    health_items = sources.scan(root, list(visible.values()), loader.repo_mapping(root), project)['items']
     gr = review.git_root(root)
     for card in resolved:
         fm, body, path, rel, cid = card.fm, card.body, card.path, card.rel, card.id
@@ -120,7 +121,9 @@ def scan(root, project=None, legacy_patches=False, include_restricted=False, sna
             'confidence': derive_confidence(fm),
             'refs': fm.get('refs') or {},
             'evidence': fm.get('evidence') or {},
-            'relations': loader.resolve_relations(card, relations[0]),
+            'relations': [r for r in loader.resolve_relations(card, relations[0]) if r['targetId'] in visible],
+            'backlinks': [r for r in edges.get(cid, []) if r['direction'] == 'in' and r['relation'] not in ('contains','involves')],
+            'citation': knowledge.citation(card),
             'reviewFeedback': fm.get('reviewFeedback') or [],
             'aliases': fm.get('aliases') or [],
             'supersedes': fm.get('supersedes') or [],
@@ -195,9 +198,11 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
                                  for r in mapping.get('items',[]) if not hidden.intersection(r.get('cards',[]))]
             current['history'].append(manifest)
         documents.append(current)
+    report = knowledge.report(root, resolved, include_restricted, project)
     data = {
         'documents':documents,
-        'reviewSessions':workbench.review_sessions(root,resolved,project,legacy_patches,include_restricted,snapshot),
+        'materialReader': materials.reader(root, report['materials']),
+        'reviewSessions':workbench.review_sessions(root,resolved,project,legacy_patches,include_restricted,snapshot,report),
         'reviewTemplate':review.PAGE,
         'reworkQueue':rework.queue(root,include_restricted)['items'],
         'meta': {
@@ -206,6 +211,7 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
             'todoExportHint': os.path.join(root, 'generated', 'todo', 'exports'),
             'project': project,
             'initialScene': scene,
+            'demo': (Path(root)/'.kb-demo').is_file(),
             'cards': len(cards),
             'errors': errors,
             'rules': rules_count,
@@ -217,7 +223,7 @@ def build(root, out_dir, project=None, legacy_patches=False, include_restricted=
         },
         'cards': cards,
         'pendingExports':workbench.pending_exports(root,cards),
-        'report': knowledge.report(root, [c for c in resolved if include_restricted or c.fm.get('acl') != 'restricted'], True),
+        'report': report,
     }
     os.makedirs(data['meta']['todoExportHint'], exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
@@ -324,7 +330,7 @@ function renderStats(){
   const m=DATA.meta; const s=document.getElementById('stats'); s.innerHTML='';
   const items=[['卡片',m.cards],['规则',m.rules],['类型',Object.keys(m.counts.type).length],['域',Object.keys(m.counts.domain).length],['Git',m.git?'可用':'无'],['生成',m.generatedAt.replace('T',' ')]];
   for(const [k,v] of items){ s.appendChild(el('span',{}, k+' ', el('b',{}, String(v)))); }
-  const dist=(counts)=>Object.entries(counts||{}).map(([k,v])=>k+' '+v).join(' · ');
+  const dist=(counts)=>Object.entries(counts||{}).map(([k,v])=>label(k)+' '+v).join(' · ');
   s.appendChild(el('span',{}, '类型 ', el('b',{}, dist(m.counts.type))));
   s.appendChild(el('span',{}, '状态 ', el('b',{}, dist(m.counts.status))));
   if((m.errors||[]).length) s.appendChild(el('span',{class:'badge low'}, '解析失败 '+m.errors.length));
@@ -332,7 +338,7 @@ function renderStats(){
 function chip(text, on, n, onclick){const c=el('button',{class:'chip'+(on?' on':''),onclick},text); if(n!=null) c.appendChild(el('span',{class:'n'},'('+n+')')); return c;}
 function renderFilters(){
   const f=document.getElementById('filters'); f.innerHTML='';
-  const mk=(title, vals, set, counts)=>{const box=el('div',{class:'facet'}, el('h3',{},title)); const cs=el('div',{class:'chips'});
+  const mk=(title, vals, set, counts)=>{if(!vals.length)return;const box=el('div',{class:'facet'}, el('h3',{},title)); const cs=el('div',{class:'chips'});
     for(const v of vals){ cs.appendChild(chip(v, set.has(v), counts[v], ()=>{ set.has(v)?set.delete(v):set.add(v); renderFilters(); renderList(); })); }
     box.appendChild(cs); f.appendChild(box);};
   mk('类型', types, state.types, DATA.meta.counts.type);
@@ -342,7 +348,7 @@ function renderFilters(){
   mk('域', domains, state.domains, DATA.meta.counts.domain);
   const clear=el('button',{class:'chip',onclick:()=>{state.types.clear();state.domains.clear();state.statuses.clear();state.confidences.clear();state.workStatuses.clear();state.q='';document.getElementById('q').value='';renderFilters();renderList();}},'清空筛选');
   f.appendChild(clear);
-  f.appendChild(el('button',{class:'chip',onclick:renderMaintenance},'维护与使用概览'));
+  f.appendChild(el('button',{class:'chip',onclick:renderMaintenance},'维护与复测'));
 }
 function match(c){
   if(state.types.size && !state.types.has(c.type)) return false;
@@ -357,10 +363,18 @@ function renderList(){
   const list=document.getElementById('list'); list.innerHTML='';
   const cards=DATA.cards.filter(match);
   const sorted=[...cards].sort((a,b)=>(a.title||a.id).localeCompare(b.title||b.id,'zh'));
+  const previous=state.sel;
+  if(!cards.some(c=>c.id===state.sel)){
+    state.sel=(sorted.find(c=>c.type==='module'&&c.status==='active')||sorted.find(c=>c.status==='active')||sorted[0])?.id||null;
+  }
   list.appendChild(cardNavigation(sorted,'id',c=>el('div',{class:'card'+(state.sel===c.id?' sel':''),'data-id':c.id,onclick:()=>select(c.id)},
     el('div',{class:'t'},c.title||'(无标题)'),el('div',{class:'id'},c.id),
     el('div',{class:'meta'},badge(c.type,'type ty-'+c.type),badge(c.status,'status st-'+c.status),c.workStatus?badge(cardProgressLabel(c),'work w-'+c.workStatus):null,c.todoStatus?badge('待办 '+c.todoStatus):null))));
-  if(!cards.length) list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
+  if(!cards.length){
+    list.appendChild(el('div',{class:'empty'},'没有匹配的卡片'));
+    showStart();
+  }else if(previous!==state.sel)renderDetail();
+  else updateFeedbackQuery();
 }
 function hasContent(node){
   if(node==null) return false;
@@ -380,62 +394,42 @@ function fold(title, node, plain){ if(!node) return null; const empty=!hasConten
 function metaItem(k,v){return el('div',{class:'card-meta-item'},el('dt',{},k),el('dd',{},v==null||v===''?'—':String(v)));}
 function select(id){ state.sel=id; location.hash='#/card/'+encodeURIComponent(id); renderList(); renderDetail(); }
 function renderMaintenance(){
-  state.sel=null;renderList();const d=document.getElementById('detail');d.innerHTML='';
-  const r=DATA.report||{};d.appendChild(el('h2',{},'维护与使用概览'));d.appendChild(resumeWork());
-  d.appendChild(section('反馈统计',el('pre',{},JSON.stringify(r.feedback||{},null,2))));
-  d.appendChild(section('待处理反馈 / 知识缺口',el('ul',{},...(r.unresolvedFeedback||[]).map(x=>el('li',{},x.kind+' · '+(x.query||x.note)+' · '+(x.task||'未关联任务')+' · '+x.id)))));
-  for(const [label,ids] of [['待审修订',r.pendingRevisions||[]],['孤立知识候选',r.orphans||[]]])
-    d.appendChild(section(label,el('ul',{},...ids.map(id=>el('li',{},el('a',{onclick:()=>select(id)},id))))));
-  d.appendChild(section('实际使用',el('ul',{},...(r.knowledgeUse||[]).filter(x=>x.useful||x.errors).map(x=>el('li',{},el('a',{onclick:()=>select(x.cardId)},x.cardId),' · 有用 '+x.useful+' · 错误反馈 '+x.errors)))));
-}
-function renderDocuments(selected){
-  state.sel=null;renderList();const d=document.getElementById('detail');d.innerHTML='';
-  append(d,el('h2',{},'需求文档工作台'),el('p',{},'先清洗与澄清，再对照现状知识，最后拆分可分配需求。页面为离线快照；修改、答复和更新通过对话完成。'));
-  if(!(DATA.documents||[]).length)d.appendChild(el('p',{},'尚未导入需求文档。向 Agent 提供 JoySpace 链接、Markdown 或 PDF 即可开始。'));
-  for(const doc of DATA.documents||[]){
-    if(selected && doc.document!==selected)continue;
-    const box=el('div',{});box.appendChild(el('h3',{},doc.document+' · '+doc.version));
-    box.appendChild(section('版本与变更',el('pre',{},JSON.stringify(doc.changes,null,2))));
-    box.appendChild(section('长期修正（每次处理均汇报）',el('pre',{},JSON.stringify(doc.corrections,null,2))));
-    box.appendChild(section('待用户处理',el('ul',{},...(doc.todos||[]).map(t=>el('li',{},el('a',{onclick:()=>select(t.cardId)},t.question),' · '+t.status)))));
-    box.appendChild(section('知识对照 · '+(doc.mappingCurrent?'本版已记录':'本版待核对'),el('pre',{},JSON.stringify(doc.mapping||{},null,2))));
-    box.appendChild(section('需求分工与来源变化',el('ul',{},...(doc.requirements||[]).map(r=>el('li',{},el('a',{onclick:()=>select(r.cardId)},r.title),' · '+(r.assignee||'未分配')+' · '+r.workStatus+(r.changedSections.length?' · 来源变化待核对':''))))));
-    const versions=el('select',{});const text=el('pre',{style:'white-space:pre-wrap'});const diff=el('pre',{style:'white-space:pre-wrap'});
-    for(const v of doc.history)versions.appendChild(el('option',{value:v.version},v.version+' · '+v.createdAt));
-    versions.value=doc.version;
-    const update=()=>{const v=doc.history.find(x=>x.version===versions.value);text.textContent=v.cleaned;diff.textContent=v.diff||'无原文变化';};
-    versions.addEventListener('change',update);update();
-    append(box,section('清洗稿及历史版本',el('div',{},versions,text)),section('原文差异',diff));d.appendChild(box);
-  }
+  state.sel=null;
+  const d=document.getElementById('detail');
+  d.innerHTML='';d.scrollTop=0;
+  renderOverview(d);
 }
 function renderDetail(){
   const d=document.getElementById('detail');
   const c=DATA.cards.find(x=>x.id===state.sel); if(!c){ d.innerHTML='<div class="empty">从左侧选择一张卡片</div>'; return; }
-  d.innerHTML=''; const wrap=el('div',{class:'detail'});
+  d.innerHTML='';d.scrollTop=0; const wrap=el('div',{class:'detail'});
   wrap.appendChild(el('div',{class:'detail-head',id:'detail-head'},el('h2',{},c.title||'(无标题)')));
   wrap.appendChild(el('div',{class:'sub'}, c.id+'　'+c.path));
-  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信 '+c.confidence,c.confidence), c.workStatus?badge(cardProgressLabel(c)):null));
+  wrap.appendChild(el('div',{}, badge(c.type,'type'), ...(c.facets||[]).map(f=>badge('+'+f)), badge(c.status,c.status), badge('置信度 '+label(c.confidence),c.confidence), c.workStatus?badge(cardProgressLabel(c)):null));
   wrap.appendChild(el('p',{class:'card-summary'},el('strong',{},'摘要'),el('span',{},c.summary||'—')));
   const meta=el('dl',{class:'card-meta'});
   const sc=c.scope||{};
-  const fields=[['域 / 模块',(c.domain||'')+' / '+(c.module||'')],['负责人',c.owner],['复审人',(c.reviewers||[]).join(', ')],['版本',c.version],['修订号',c.revision],['schema',c.schemaVersion],['可见性',c.acl],['复审周期',c.reviewIntervalDays?c.reviewIntervalDays+' 天':''],['有效期至',c.validUntil],['文件时间',c.mtime]];
+  const fields=[['域 / 模块',(c.domain||'')+' / '+(c.module||'')],['负责人',c.owner],['复审人',(c.reviewers||[]).join('、')],['版本',c.version],['修订号',c.revision],['格式版本',c.schemaVersion],['可见性',({internal:'内部',public:'公开',restricted:'受限'}[c.acl]||c.acl)],['复审周期',c.reviewIntervalDays?c.reviewIntervalDays+' 天':''],['有效期至',c.validUntil],['文件时间',c.mtime]];
   if((sc.products||[]).length)fields.splice(1,0,['产品',sc.products.join('、')]);
   if((c.aliases||[]).length)fields.push(['别名',c.aliases.join('、')]);
-  for(const [k,v] of fields)meta.appendChild(metaItem(k,v));
+  for(const [k,v] of fields)if(v&&v!=='—')meta.appendChild(metaItem(k,v));
   wrap.appendChild(meta);
+  if(DATA.meta.demo && c.type==='module')wrap.appendChild(demoSteps());
   if(c.todoStatus)wrap.appendChild(el('p',{},'待办：'+c.todoStatus+'；请在对话中答复，用户确认后由 Agent 记录。'));
   if(c.assignee)wrap.appendChild(el('p',{},'开发负责人：'+c.assignee));
   if(c.prdRef)wrap.appendChild(section('来源需求文档',el('div',{},el('pre',{},JSON.stringify(c.prdRef,null,2)),el('button',{onclick:()=>renderDocuments(c.prdRef.document)},'查看清洗稿与版本'))));
   if(c.delivery)wrap.appendChild(section('知识融合记录',el('pre',{},JSON.stringify(c.delivery,null,2))));
   wrap.appendChild(section('正文', el('div',{html:c.bodyHtml||''}), true));
+  wrap.appendChild(feedbackPanel(c));
   if(c.pendingRevision){const rev=fold('待审修订稿（当前正式版继续生效）',el('div',{},el('p',{},c.pendingRevision.path),el('div',{html:c.pendingRevision.bodyHtml||''})));wrap.appendChild(section('知识修订',rev));}
-  if((c.health||[]).length)wrap.appendChild(section('来源与维护待办',el('ul',{},...c.health.map(x=>el('li',{},x.reason+' · '+(typeof x.detail==='string'?x.detail:JSON.stringify(x.detail))+' · '+x.next)))));
+  if((c.health||[]).length)wrap.appendChild(section('来源与维护待办',healthRows(c.health)));
 
   const refs=(c.refs||{}).codeRefs||[];
   if(refs.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','repo','ref','note'].map(h=>el('th',{},h)))),el('tbody',{},...refs.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.repo||''),el('td',{},r.ref||''),el('td',{},r.note||''))))); wrap.appendChild(section('代码引用 ('+refs.length+')', t, true));}
   const tests=(c.refs||{}).tests||[]; if(tests.length) wrap.appendChild(section('测试引用', el('ul',{},...tests.map(t=>el('li',{},t)))));
   const items=((c.evidence||{}).items)||[];
-  if(items.length){const t=el('table',{},el('thead',{},el('tr',{},...['kind','ref','status','verifiedAt'].map(h=>el('th',{},h)))),el('tbody',{},...items.map(r=>el('tr',{},el('td',{},r.kind||''),el('td',{},r.ref||''),el('td',{},r.status||''),el('td',{},r.verifiedAt?String(r.verifiedAt):''))))); wrap.appendChild(section('证据 ('+items.length+')', t, true));}
+  if(items.length)wrap.appendChild(section('证据 · '+items.length,evidenceRows(items),true));
+  if(c.backlinks?.length)wrap.appendChild(section('反向引用',relatedCards(c.backlinks.map(r=>({...r,annotation:relationValueLabel(r.relation)})),id=>select(id))));
   const agg=c.aggregation||{};
   if(['module','requirement'].includes(c.type)||(agg.tree||[]).length){
     const box=el('div',{}), related=(agg.members||[]).filter(x=>x.depth===0&&x.relation!=='contains');
@@ -461,13 +455,8 @@ function renderDetail(){
 }
 document.getElementById('q').addEventListener('input', e=>{state.q=e.target.value; renderList();});
 document.addEventListener('keydown', e=>{ const target=e.target||document.activeElement;if(target&&(['INPUT','TEXTAREA','SELECT'].includes(target.tagName)||target.isContentEditable))return; if(e.key==='/' && document.activeElement!==document.getElementById('q')){e.preventDefault();document.getElementById('q').focus();} if(e.key==='Escape'){state.q='';document.getElementById('q').value='';renderList();} });
-function fromHash(){
-  const m=location.hash.match(/^#\/card\/(.+)$/); if(!m) return;
-  const id=decodeURIComponent(m[1]); if(DATA.cards.some(c=>c.id===id)){ state.sel=id; renderList(); renderDetail(); }
-}
-window.addEventListener('hashchange', fromHash);
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-renderStats(); renderFilters(); renderList(); fromHash();
+/* boot-workbench */
 </script>
 </body>
 </html>
@@ -477,16 +466,16 @@ renderStats(); renderFilters(); renderList(); fromHash();
 from kbcli import relation_tree
 PAGE = PAGE.replace('</style>', relation_tree.CSS+'\n</style>',1)
 PAGE = PAGE.replace('const DATA =',relation_tree.JS+'\nconst DATA =',1)
-PAGE = PAGE.replace('</style>', workbench.CSS+'\n</style>',1)
+PAGE = PAGE.replace('</style>', workbench.CSS+insights_ui.CSS+'\n</style>',1)
 PAGE = PAGE.replace("img-src data:","img-src data:; frame-src 'self' about:",1)
 PAGE = PAGE.replace('<title>知识基座 · 卡片视图</title>','<title>知识基座 · 离线工作台</title>')
 PAGE = PAGE.replace('<h1>知识基座 · 卡片视图</h1>','<h1>知识基座 · 离线工作台</h1>')
 PAGE = PAGE.replace('<div class="stats" id="stats"></div>','<details class="stats-panel"><summary>知识概览</summary><div class="stats" id="stats"></div></details>',1)
-PAGE = PAGE.replace('<button onclick="renderDocuments()">需求文档工作台</button>', '<nav aria-label="使用场景">'+''.join('<button id="nav-'+key+'">'+title+'</button>' for key,title in [('browse','知识浏览'),('review','知识评审'),('todos','待办处理'),('documents','需求文档'),('maintenance','维护概览')])+'</nav>')
+PAGE = PAGE.replace('<button onclick="renderDocuments()">需求文档工作台</button>', '<nav aria-label="使用场景">'+''.join('<button id="nav-'+key+'">'+title+'</button>' for key,title in [('browse','知识浏览'),('review','知识评审'),('todos','待办处理'),('documents','资料与需求'),('maintenance','维护与复测')])+'</nav>')
 PAGE = PAGE.replace('<header>','<header id="app-header">',1).replace('<input id="q"','<button id="filters-toggle" type="button" aria-expanded="false">筛选条件</button><input id="q"',1)
 PAGE = PAGE.replace('<div class="layout">','<div class="layout" id="layout">',1)
 PAGE = PAGE.replace('<script id="kb-data"','<div id="notice" role="status" aria-live="polite"></div>\n<script id="kb-data"',1)
-PAGE = PAGE.replace('renderStats(); renderFilters(); renderList(); fromHash();',workbench.JS+'\nbootWorkbench();')
+PAGE = PAGE.replace('/* boot-workbench */',workbench.JS+insights_ui.JS+'\nbootWorkbench();')
 
 
 def main():

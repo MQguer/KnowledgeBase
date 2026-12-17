@@ -1,5 +1,6 @@
 # Local-only designs, history, business data and build outputs
 /_local/
+/knowledge-demo/
 
 # Local runtime and indexes (keep their standard locations)
 .venv/

@@ -1,0 +1,448 @@
+{
+  "team": {
+    "dataset": "team",
+    "sha256": {
+      "team.json": "8f998c98074aae73ca9f3d1302da01219e3fb91ddd25c7497494c09b29fb7759"
+    },
+    "documents": 32,
+    "answerable": 43,
+    "unanswerable": 6,
+    "summary": {
+      "v0.7": {
+        "hit1": 0.93023,
+        "recall5": 1.0,
+        "mrr10": 0.96512,
+        "ndcg10": 0.97425,
+        "correctEmpty": 5,
+        "buildMs": 1.48,
+        "medianMs": 0.043,
+        "p95Ms": 0.055
+      },
+      "SQLite FTS5": {
+        "hit1": 1,
+        "recall5": 1.0,
+        "mrr10": 1.0,
+        "ndcg10": 1.0,
+        "correctEmpty": 4,
+        "buildMs": 4.36,
+        "medianMs": 0.046,
+        "p95Ms": 0.117
+      },
+      "rank-bm25": {
+        "hit1": 1,
+        "recall5": 1.0,
+        "mrr10": 1.0,
+        "ndcg10": 1.0,
+        "correctEmpty": 4,
+        "buildMs": 1.05,
+        "medianMs": 0.061,
+        "p95Ms": 0.095
+      },
+      "v0.8.0": {
+        "hit1": 1,
+        "recall5": 1.0,
+        "mrr10": 1.0,
+        "ndcg10": 1.0,
+        "correctEmpty": 5,
+        "buildMs": 4.0,
+        "medianMs": 0.014,
+        "p95Ms": 0.034
+      }
+    },
+    "paired": {
+      "v0.7": {
+        "ndcg10Delta": 0.02575,
+        "ci95": [
+          0.0,
+          0.0601
+        ],
+        "better": 3,
+        "worse": 0,
+        "tied": 40
+      },
+      "SQLite FTS5": {
+        "ndcg10Delta": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "better": 0,
+        "worse": 0,
+        "tied": 43
+      },
+      "rank-bm25": {
+        "ndcg10Delta": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "better": 0,
+        "worse": 0,
+        "tied": 43
+      }
+    },
+    "machine": {
+      "python": "3.14.6",
+      "sqlite": "3.50.4",
+      "os": "Darwin",
+      "arch": "arm64",
+      "rank_bm25": "0.2.2",
+      "numpy": "2.4.2"
+    }
+  },
+  "scifact": {
+    "dataset": "SciFact",
+    "sha256": {
+      "corpus.jsonl": "f0d32db0d156b526d75921ed7a76f2cb912902631c87248c5c97c617bad0b60c",
+      "queries.jsonl": "9db7df096f7414435d52bafcbacf814c30cea50eb565c1e8fa6d11440759bba8",
+      "test.tsv": "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c"
+    },
+    "documents": 5183,
+    "answerable": 300,
+    "unanswerable": 0,
+    "summary": {
+      "v0.7": {
+        "hit1": 0.30333,
+        "recall5": 0.47389,
+        "mrr10": 0.3862,
+        "ndcg10": 0.41142,
+        "correctEmpty": 0,
+        "buildMs": 532.92,
+        "medianMs": 15.03,
+        "p95Ms": 20.45
+      },
+      "SQLite FTS5": {
+        "hit1": 0.54,
+        "recall5": 0.72428,
+        "mrr10": 0.63247,
+        "ndcg10": 0.66875,
+        "correctEmpty": 0,
+        "buildMs": 914.34,
+        "medianMs": 3.669,
+        "p95Ms": 6.739
+      },
+      "rank-bm25": {
+        "hit1": 0.54,
+        "recall5": 0.72928,
+        "mrr10": 0.63207,
+        "ndcg10": 0.66654,
+        "correctEmpty": 0,
+        "buildMs": 918.44,
+        "medianMs": 7.271,
+        "p95Ms": 13.475
+      },
+      "v0.8.0": {
+        "hit1": 0.54667,
+        "recall5": 0.71428,
+        "mrr10": 0.6306,
+        "ndcg10": 0.66472,
+        "correctEmpty": 0,
+        "buildMs": 1447.68,
+        "medianMs": 7.198,
+        "p95Ms": 15.966
+      }
+    },
+    "paired": {
+      "v0.7": {
+        "ndcg10Delta": 0.25329,
+        "ci95": [
+          0.2142,
+          0.2936
+        ],
+        "better": 142,
+        "worse": 14,
+        "tied": 144
+      },
+      "SQLite FTS5": {
+        "ndcg10Delta": -0.00403,
+        "ci95": [
+          -0.0149,
+          0.0078
+        ],
+        "better": 24,
+        "worse": 35,
+        "tied": 241
+      },
+      "rank-bm25": {
+        "ndcg10Delta": -0.00182,
+        "ci95": [
+          -0.012,
+          0.0093
+        ],
+        "better": 22,
+        "worse": 32,
+        "tied": 246
+      }
+    },
+    "machine": {
+      "python": "3.14.6",
+      "sqlite": "3.50.4",
+      "os": "Darwin",
+      "arch": "arm64",
+      "rank_bm25": "0.2.2",
+      "numpy": "2.4.2"
+    }
+  },
+  "t2": {
+    "dataset": "C-MTEB/T2Reranking dev",
+    "sha256": "ceaf1ba1a4777dbb7aecad86fb8aa9cae7a678af6d711d5529c238e89bb6adff",
+    "evaluated": 5908,
+    "skipped": 221,
+    "ambiguousPairs": 0,
+    "candidates": 97422,
+    "runtime": {
+      "duckdb": "1.4.4",
+      "rank-bm25": "0.2.2",
+      "numpy": "2.4.2",
+      "sqlite": "3.50.4"
+    },
+    "summary": {
+      "hash-order": {
+        "hit1": 0.46496,
+        "recall5": 0.34039,
+        "mrr10": 0.64588,
+        "ndcg10": 0.59035
+      },
+      "v0.7": {
+        "hit1": 0.59648,
+        "recall5": 0.42666,
+        "mrr10": 0.74588,
+        "ndcg10": 0.69498
+      },
+      "SQLite FTS5": {
+        "hit1": 0.56601,
+        "recall5": 0.42153,
+        "mrr10": 0.72592,
+        "ndcg10": 0.68978
+      },
+      "rank-bm25": {
+        "hit1": 0.587,
+        "recall5": 0.42866,
+        "mrr10": 0.7406,
+        "ndcg10": 0.69998
+      },
+      "v0.8.0": {
+        "hit1": 0.58649,
+        "recall5": 0.42493,
+        "mrr10": 0.73994,
+        "ndcg10": 0.69446
+      }
+    },
+    "paired": {
+      "hash-order": {
+        "ndcg10Delta": 0.10411,
+        "ci95": [
+          0.0985,
+          0.1097
+        ],
+        "better": 3992,
+        "worse": 1760,
+        "tied": 156
+      },
+      "v0.7": {
+        "ndcg10Delta": -0.00053,
+        "ci95": [
+          -0.0033,
+          0.002
+        ],
+        "better": 2431,
+        "worse": 2413,
+        "tied": 1064
+      },
+      "SQLite FTS5": {
+        "ndcg10Delta": 0.00468,
+        "ci95": [
+          0.0027,
+          0.0067
+        ],
+        "better": 2245,
+        "worse": 1940,
+        "tied": 1723
+      },
+      "rank-bm25": {
+        "ndcg10Delta": -0.00552,
+        "ci95": [
+          -0.0074,
+          -0.0036
+        ],
+        "better": 1923,
+        "worse": 2350,
+        "tied": 1635
+      }
+    }
+  },
+  "qmd-team": {
+    "dataset": "team",
+    "documents": 32,
+    "sha256": {
+      "team.json": "8f998c98074aae73ca9f3d1302da01219e3fb91ddd25c7497494c09b29fb7759"
+    },
+    "sdk": "2.9.0",
+    "runtime": "bun 1.4.4",
+    "kb": "0.8.0",
+    "questions": {
+      "summary": {
+        "qmdLex": {
+          "hit1": 0.06977,
+          "recall5": 0.06977,
+          "mrr10": 0.06977,
+          "ndcg10": 0.06977,
+          "answerable": 43,
+          "emptyOnAnswerable": 40,
+          "correctEmpty": 6
+        },
+        "qmdSplitRrf": {
+          "hit1": 1,
+          "recall5": 1.0,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "answerable": 43,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 3
+        },
+        "kb": {
+          "hit1": 1,
+          "recall5": 1.0,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "answerable": 43,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 5
+        }
+      },
+      "ndcgDelta": 0.93023,
+      "ci95": [
+        0.8372,
+        1.0
+      ],
+      "vsSplitDelta": 0.0,
+      "vsSplitCi95": [
+        0.0,
+        0.0
+      ]
+    },
+    "titles": {
+      "summary": {
+        "qmdLex": {
+          "hit1": 1,
+          "recall5": 1.0,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "answerable": 32,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 0
+        },
+        "qmdSplitRrf": {
+          "hit1": 1,
+          "recall5": 1.0,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "answerable": 32,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 0
+        },
+        "kb": {
+          "hit1": 1,
+          "recall5": 1.0,
+          "mrr10": 1.0,
+          "ndcg10": 1.0,
+          "answerable": 32,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 0
+        }
+      },
+      "ndcgDelta": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "vsSplitDelta": 0.0,
+      "vsSplitCi95": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "qmd-scifact": {
+    "dataset": "SciFact",
+    "documents": 5183,
+    "sha256": {
+      "corpus.jsonl": "f0d32db0d156b526d75921ed7a76f2cb912902631c87248c5c97c617bad0b60c",
+      "queries.jsonl": "9db7df096f7414435d52bafcbacf814c30cea50eb565c1e8fa6d11440759bba8",
+      "test.tsv": "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c"
+    },
+    "sdk": "2.9.0",
+    "runtime": "bun 1.4.4",
+    "kb": "0.8.0",
+    "questions": {
+      "summary": {
+        "qmdLex": {
+          "hit1": 0.05333,
+          "recall5": 0.04917,
+          "mrr10": 0.05333,
+          "ndcg10": 0.05001,
+          "answerable": 300,
+          "emptyOnAnswerable": 282,
+          "correctEmpty": 0
+        },
+        "qmdSplitRrf": {
+          "hit1": 0.32667,
+          "recall5": 0.48306,
+          "mrr10": 0.40243,
+          "ndcg10": 0.44348,
+          "answerable": 300,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 0
+        },
+        "kb": {
+          "hit1": 0.54667,
+          "recall5": 0.71428,
+          "mrr10": 0.6306,
+          "ndcg10": 0.66472,
+          "answerable": 300,
+          "emptyOnAnswerable": 0,
+          "correctEmpty": 0
+        }
+      },
+      "ndcgDelta": 0.6147,
+      "ci95": [
+        0.5659,
+        0.663
+      ],
+      "vsSplitDelta": 0.22123,
+      "vsSplitCi95": [
+        0.1797,
+        0.2635
+      ]
+    }
+  },
+  "journey": {
+    "fixture": "demo · 虚构评审与回答，仅验证流程",
+    "version": "kb 0.8.0",
+    "readySeconds": 1.211,
+    "elapsedSeconds": 4.401,
+    "initialPassed": 2,
+    "previewPassed": 3,
+    "restoredPassed": 3,
+    "total": 3,
+    "checks": [
+      "体验库可直接打开",
+      "来源章节对照",
+      "正式检索保留未命中",
+      "按变化定位章节",
+      "能查看旧版原文",
+      "两题命中，一题改善",
+      "保留原始检索现场",
+      "演练只涉及示例发票卡",
+      "预演和预检未改动正式卡",
+      "模拟通过后正式检索命中",
+      "只标记受影响回答过时",
+      "旧版可追溯",
+      "关闭反馈并保留记录",
+      "历史评审文件不会重复生效",
+      "重复应用未改写",
+      "迁移后复测结果一致",
+      "迁移后可重建索引和工作台"
+    ]
+  }
+}

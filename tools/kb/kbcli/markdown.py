@@ -6,11 +6,25 @@ def _html_escape(s):
             .replace('>', '&gt;').replace('"', '&quot;'))
 
 
+_INLINE = re.compile(
+    r'\x60([^\x60]+)\x60|\*\*([^*]+)\*\*|(?<!!)\[([^\]\n]+)\]\((https?://[^\s<>()]+)\)')
+
+
 def _inline(s):
-    s = _html_escape(s)
-    s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
-    s = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', s)
-    return s
+    """Support explicit web links, leaving images, untrusted schemes and code inert."""
+    pieces, start = [], 0
+    for match in _INLINE.finditer(s):
+        pieces.append(_html_escape(s[start:match.start()]))
+        code, bold, label, href = match.groups()
+        if code:
+            pieces.append('<code>' + _html_escape(code) + '</code>')
+        elif bold:
+            pieces.append('<strong>' + _html_escape(bold) + '</strong>')
+        else:
+            pieces.append('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>'.format(
+                _html_escape(href), _html_escape(label)))
+        start = match.end()
+    return ''.join(pieces) + _html_escape(s[start:])
 
 
 def render_md(text):
@@ -58,5 +72,3 @@ def render_md(text):
             buf.append(_inline(lines[i])); i += 1
         out.append('<p>%s</p>' % '<br>'.join(buf))
     return '\n'.join(out)
-
-

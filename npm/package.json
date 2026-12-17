@@ -1,7 +1,7 @@
 {
   "name": "@gagerain/knowledge-base-skill",
-  "version": "0.7.0",
-  "description": "Local knowledge cards, review workflows and offline visualization as an installable AI skill",
+  "version": "0.8.0",
+  "description": "Local-first Markdown knowledge, source history, review, retrieval evaluation and read-only MCP for AI agents",
   "license": "MIT",
   "engines": {
     "node": ">=18"
@@ -21,7 +21,10 @@
     "knowledge-base",
     "markdown",
     "offline",
-    "visualization"
+    "visualization",
+    "mcp",
+    "agent-skills",
+    "retrieval"
   ],
   "publishConfig": {
     "access": "public",

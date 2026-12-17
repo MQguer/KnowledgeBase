@@ -33,7 +33,7 @@ def prepare(root, payload):
     return loader.Card(str(root),str(path),fm,body)
 
 
-def stage(root, card, by, reason, update=False):
+def stage(root, card, by, reason, update=False, source='prd'):
     current=next((c for c in loader.load_cards(str(root))[0] if c.id==card.id),None)
     if current:
         if not update:raise ValueError('卡片已存在: '+card.id)
@@ -55,5 +55,5 @@ def stage(root, card, by, reason, update=False):
     Path(card.path).parent.mkdir(parents=True,exist_ok=True)
     Path(card.path).write_text(loader.dump_card(card.fm,card.body),encoding='utf-8')
     if not current or current.status=='draft':
-        events.append_event(str(root),events.make_event(str(root),card,'updated' if current else 'created',current.status if current else None,'draft',by,reason,'prd',before_hash=current.content_hash if current else card.content_hash,after_hash=loader.canonical_hash(card.fm,card.body)))
+        events.append_event(str(root),events.make_event(str(root),card,'updated' if current else 'created',current.status if current else None,'draft',by,reason,source,before_hash=current.content_hash if current else card.content_hash,after_hash=loader.canonical_hash(card.fm,card.body)))
     return card.id

@@ -35,7 +35,9 @@ assert(text(nodes.list).includes('req'));
 console.log('aggregate viewer UI: PASS');
 
 vm.runInContext('renderMaintenance()',context);
-assert(text(nodes.detail).includes('维护与使用概览'));
+assert(text(nodes.detail).includes('维护与复测'));
+assert(text(nodes.detail).includes('问题复测'));
+assert(text(nodes.detail).includes('反馈与知识缺口'));
 vm.runInContext(`DATA.cards.find(c=>c.id===${JSON.stringify(parent)}).pendingRevision={path:'revisions/example/card.md',bodyHtml:'<p>Revised scope</p>',revision:2};select(${JSON.stringify(parent)})`,context);
 assert(text(nodes.detail).includes('待审修订稿'));
 assert(!text(nodes.detail).includes('证据验证程度'));

@@ -62,6 +62,12 @@ def canonical_hash(fm, body):
     return 'sha256:' + hashlib.sha256(blob.encode('utf-8')).hexdigest()
 
 
+def snapshot_hash(card):
+    """Also cover evidence, aliases and search vocabulary without invalidating legacy approvals."""
+    payload = json.dumps([card.fm, card.body], ensure_ascii=False, sort_keys=True, default=str)
+    return 'sha256:' + hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+
 def iter_card_paths(root):
     import glob
     base = os.path.join(root, 'packs')

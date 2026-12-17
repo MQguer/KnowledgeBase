@@ -3,16 +3,9 @@ import datetime
 import re
 from pathlib import Path
 
-from . import aggregate, feedback, loader, revisions, sources
+from . import aggregate, feedback, loader, revisions, sources, retrieval
 
-
-def terms(text):
-    text=re.sub(r'([a-z])([A-Z])',r'\1 \2',text or '').casefold()
-    words=set(re.findall(r'[a-z0-9]+',text))
-    for phrase in re.findall(r'[\u4e00-\u9fff]+',text):
-        words.update(phrase[i:i+2] for i in range(len(phrase)-1))
-        if len(phrase)==1:words.add(phrase)
-    return words-{'the','and','for','with','synthetic','fixture','说明','范围','相关','知识','卡片','需求'}
+terms = retrieval.keywords
 
 
 def vocabulary(card):
@@ -21,25 +14,6 @@ def vocabulary(card):
 
 def search_names(card):
     return ' '.join([vocabulary(card)] + [r.get('ref','') for r in card.code_refs])
-
-
-def match_query(card, query, keywords):
-    title = ' '.join([card.fm.get('title',''), card.id, search_names(card)])
-    fields = (title, card.fm.get('summary',''), card.body)
-    matched = set()
-    score = 0
-    phrase = query.strip().casefold()
-    identifier = not re.search(r'\s', phrase) and any(mark in phrase for mark in ('/', '#'))
-    for field, weight in zip(fields, (4, 2, 1)):
-        if identifier and phrase not in field.casefold():
-            continue
-        hits = keywords & terms(field)
-        matched.update(hits)
-        score += weight * (len(hits) + (len(keywords)+1 if phrase in field.casefold() else 0))
-    # A lone incidental word in the body is weak evidence for a long question.
-    if len(keywords) >= 5 and len(matched) == 1 and score == 1:
-        return 0, []
-    return score, sorted(matched)
 
 
 def evidence_quality(card):
@@ -76,51 +50,110 @@ def _warnings(card):
     return out+evidence_quality(card)['warnings']
 
 
-def context(root,cards,query,module=None,requirement=None,product=None,period=None,environment=None,status='active,stale',limit=12,include_restricted=False,max_chars=24000):
-    cards=_visible(cards,include_restricted);known={c.id:c for c in cards}
-    allowed=None;anchor=requirement or module
-    if anchor:
-        if anchor in known:
-            if requirement and known[anchor].type!='requirement':raise SystemExit('requirement 必须指向需求卡')
-            if module and known[anchor].type!='module':raise SystemExit('module ID 必须指向模块卡')
-            allowed={anchor}|{x['id'] for x in aggregate.describe(known[anchor],known,True)['members']}
-        elif '/' in anchor or requirement:
-            raise SystemExit('范围卡片不存在或不可见')
-        else:allowed={c.id for c in cards if c.fm.get('module')==anchor}
-    q=terms(query)
-    if not query.strip() or limit<1 or max_chars<1:raise SystemExit('请提供实际任务关键词和正数 limit')
-    items=[];draft_count=0
-    for c in cards:
-        if allowed is not None and c.id not in allowed:continue
-        if not _scope(c,product,period,environment):continue
-        excluded = status!='all' and c.status not in status.split(',')
-        if excluded and not (status=='active,stale' and c.status=='draft'):continue
-        score, matched_keywords = match_query(c, query, q)
-        if score==0:continue
-        if excluded:
-            draft_count+=1
+def citation(card):
+    return {'cardId': card.id, 'path': card.rel, 'revision': card.fm['revision'],
+            'contentHash': card.content_hash, 'snapshot': loader.snapshot_hash(card)}
+
+
+def eligible(cards, module=None, requirement=None, product=None, period=None, environment=None,
+             kind=None, work_status=None, intent='all'):
+    known = {c.id: c for c in cards}
+    lookup = loader.card_lookup(cards)
+    allowed = set(known)
+    for anchor, expected in ((module, 'module'), (requirement, 'requirement')):
+        if not anchor:
             continue
-        items.append({'id':c.id,'title':c.fm.get('title'),'type':c.type,'status':c.status,'score':score,'matchedKeywords':matched_keywords,
-            'summary':c.fm.get('summary'),'body':c.body,'scope':c.fm.get('scope'),'refs':c.code_refs,
-            'evidence':c.evidence_items,'warnings':_warnings(c),'citation':{'cardId':c.id,'path':c.rel,'revision':c.fm['revision'],'contentHash':c.content_hash}})
-    items.sort(key=lambda x:(-x['score'],x['id']))
-    selected=items[:limit];matched=set()
-    for x in selected:matched.update(x['matchedKeywords'])
-    allowance=max_chars//max(1,len(selected))
-    for x in selected:
-        if len(x['body'])>allowance:
-            x['body']=x['body'][:allowance]
-            x['warnings'].append('正文已按上下文预算截断；请按引用读取完整卡片')
-    groups={}
-    for x in selected:groups.setdefault(x['type'],[]).append(x['id'])
-    warnings=sorted({w for x in selected for w in x['warnings']})
-    gaps=[] if selected else ['未找到符合状态与适用范围的知识；请核对源码/资料，确认后再补充草稿']
-    if selected and q-matched:gaps.append('以下任务关键词未被现有卡片覆盖，仅作为核查线索: '+', '.join(sorted(q-matched)))
-    record={'query':query,'scope':{'module':module,'requirement':requirement,'product':product,'periodType':period,'environment':environment,'statuses':status,'visibleCards':len(cards),'restrictedIncluded':include_restricted},'outcome':'found' if selected else 'unknown','keywords':sorted(q),'matches':[x['citation'] for x in selected],'candidateCount':len(items),'truncated':len(items)>limit,'limitations':['本地词项检索；未命中不等于系统未实现，命中不等于可复用']}
-    if not items and draft_count:
-        record['draftHint'] = draft_hint(draft_count)
-    return {'query':query,'items':selected,'groups':groups,'warnings':warnings,'gaps':gaps,'retrievalRecord':record,
-            'truncated':len(items)>limit,'retrieval':'本地词项与中文双字匹配；相关性候选不代表完整影响面或适用结论'}
+        if anchor in lookup:
+            parent = lookup[anchor]
+            if parent.type != expected:
+                raise ValueError(expected + ' 必须指向对应的聚合卡')
+            members = aggregate.describe(parent, known, True)['members']
+            allowed &= {parent.id} | {x['id'] for x in members}
+        elif '/' in anchor or expected == 'requirement':
+            raise ValueError('范围卡片不存在或不可见')
+        else:
+            allowed &= {c.id for c in cards if c.fm.get('module') == anchor}
+    for c in cards:
+        if c.id not in allowed or not _scope(c, product, period, environment):
+            continue
+        if (kind and kind != c.type) or (work_status and c.fm.get('workStatus') != work_status):
+            continue
+        if intent == 'current' and c.type in ('requirement', 'todo'):
+            continue
+        if intent == 'plan' and c.type not in ('requirement', 'todo'):
+            continue
+        yield c
+
+
+def context(root, cards, query, module=None, requirement=None, product=None, period=None,
+            environment=None, status='active,stale', limit=12, include_restricted=False, max_chars=24000,
+            *, kind=None, work_status=None, intent='all', related=False, index=None, project=None, with_sources=False):
+    if not query.strip() or limit < 1 or (max_chars is not None and max_chars < 1):
+        raise ValueError('请提供实际任务关键词和正数 limit、max-chars')
+    cards = _visible(cards, include_restricted)
+    selected, drafts = [], []
+    for card in eligible(cards, module, requirement, product, period, environment, kind, work_status, intent):
+        if status == 'all' or card.status in status.split(','):
+            selected.append(card)
+        elif status == 'active,stale' and card.status == 'draft':
+            drafts.append(card)
+    # Drafts cannot change the ordering of approved knowledge.
+    if index is None:
+        # Scope limits the eligible hits. Compute document frequencies over the same
+        # status set as the MCP library and saved questions, regardless of the filter.
+        statuses = set(status.split(','))
+        index = retrieval.SearchIndex(c for c in cards if status == 'all' or c.status in statuses)
+    ranked = index.rank(query, {c.id for c in selected})
+    neighbors = retrieval.links(selected) if related else {}
+    q = terms(query)
+    results, matched = [], set()
+    budget = max_chars // max(1, min(limit, len(ranked))) if max_chars is not None else None
+    for c, score, hits in ranked[:limit]:
+        matched.update(hits)
+        warnings = _warnings(c)
+        if len(hits) * 2 < len(q):
+            warnings.append(f'仅匹配 {len(hits)}/{len(q)} 个查询词项，需回到原文核对问题中的条件')
+        text, line = retrieval.excerpt(c.body, set(hits), budget) if budget is not None else (c.body, 1)
+        if text != c.body:
+            warnings.append('已按上下文预算截取相关片段，请按引用读取完整卡片')
+        row = {'id': c.id, 'title': c.fm.get('title'), 'type': c.type, 'status': c.status,
+               'score': score, 'matchedKeywords': hits, 'summary': c.fm.get('summary'),
+               'body': text, 'bodyStartLine': line, 'scope': c.fm.get('scope'), 'refs': c.code_refs,
+               'evidence': c.evidence_items, 'warnings': warnings, 'citation': citation(c)}
+        if related:
+            row['related'] = neighbors.get(c.id, [])
+        results.append(row)
+    groups = {}
+    for item in results:
+        groups.setdefault(item['type'], []).append(item['id'])
+    warnings = sorted({w for x in results for w in x['warnings']})
+    gaps = [] if results else ['未找到符合状态与适用范围的知识，请核对源码或资料']
+    if results and q - matched:
+        gaps.append('以下词项未在结果中出现，仅作核查线索：' + ', '.join(sorted(q - matched)))
+    record = {'query': query,
+              'scope': {'module': module, 'requirement': requirement, 'product': product,
+                        'periodType': period, 'environment': environment, 'statuses': status,
+                        'type': kind, 'workStatus': work_status, 'intent': intent, 'project': project,
+                        'visibleCards': len(cards), 'eligibleCards': len(selected),
+                        'restrictedIncluded': include_restricted},
+              'outcome': 'found' if results else 'unknown', 'keywords': sorted(q),
+              'termCoverage': {'matched': sorted(matched), 'missing': sorted(q - matched)},
+              'matches': [x['citation'] for x in results], 'candidateCount': len(ranked),
+              'truncated': len(ranked) > limit, 'limit': limit,
+              'limitations': ['仅检索本地知识卡片，未命中不等于系统未实现']}
+    if not results and drafts:
+        count = len(retrieval.SearchIndex(drafts).rank(query))
+        if count:
+            record['draftHint'] = draft_hint(count)
+    extra = {}
+    if with_sources:
+        from . import materials
+        extra['sourceLeads'] = materials.search_latest(root, query, limit, include_restricted)
+        record['limitations'].append('另查的普通资料原文不计入卡片命中，检索记录只保存卡片引用')
+    return {**extra, 'query': query, 'items': results, 'groups': groups, 'warnings': warnings, 'gaps': gaps,
+            'retrievalRecord': record, 'truncated': record['truncated'],
+            'retrieval': '本地分字段词项检索，匹配结果需结合适用条件和原始证据判断'}
+
 
 def draft_hint(count):
     return f'有 {count} 张相关草稿可核对；可用 --status draft 查看'
@@ -164,7 +197,7 @@ def similar(cards,card=None,query='',limit=10,include_restricted=False):
     return {'items':out[:limit],'notice':'相似/冲突候选仅供核查，不自动合并、废弃或改写结论'}
 
 
-def closeout(root,cards,cid,include_restricted=False,repos=None):
+def closeout(root,cards,cid,include_restricted=False,repos=None,project=None):
     cards=_visible(cards,include_restricted);known={c.id:c for c in cards};req=known.get(cid)
     if req is None or req.type!='requirement':raise SystemExit('请指定可见需求卡')
     members=aggregate.describe(req,known,True)['members'];ids={x['id'] for x in members}
@@ -185,10 +218,10 @@ def closeout(root,cards,cid,include_restricted=False,repos=None):
         shared=q&terms(c.fm.get('title','')+' '+c.fm.get('summary',''))
         if same_module and shared:
             candidates.append({'id':c.id,'title':c.fm.get('title'),'reason':'同模块且共享需求词项；可能遗漏，也可能不在范围内'})
-    relevant=[f for f in feedback.visible_items(root,cards) if not f.get('resolved') and (f.get('module') in ids|{cid} or bool(set(f.get('cards',[]))&ids) or (f.get('query') and bool(terms(f['query'])&q)))]
-    source_issues=sources.scan(root,[known[cid] for cid in ids],repos if repos is not None else loader.repo_mapping(root))['items']
+    relevant=[f for f in feedback.visible_items(root,cards,project) if not f.get('resolved') and (f.get('module') in ids|{cid} or bool(set(f.get('cards',[]))&ids) or (f.get('query') and bool(terms(f['query'])&q)))]
+    source_issues=sources.scan(root,[known[cid] for cid in ids],repos if repos is not None else loader.repo_mapping(root),project)['items']
     for issue in source_issues:
-        if issue['reason'] in ('sourceChanged','sourceUnavailable','sourceUnresolved','sourceUntracked','expired','reviewDue'):
+        if issue['reason'] in ('sourceChanged','materialChanged','sourceUnavailable','sourceUnresolved','sourceUntracked','expired','reviewDue'):
             actions.append({'action':'verifySource','id':issue['cardId'],'reason':issue['reason']})
     previous=next((e for e in reversed(events_for(root,cid)) if e.get('op')=='closed'),None)
     old=(previous or {}).get('members',{})
@@ -210,14 +243,20 @@ def events_for(root,cid):
     return read_events(root,cid)
 
 
-def report(root,cards,include_restricted=False):
-    cards=_visible(cards,include_restricted);known={c.id for c in cards};records=[f for f in feedback.visible_items(root,cards) if not f.get('cards') or set(f.get('cards',[]))<=known]
+def report(root,cards,include_restricted=False,project=None):
+    from . import cases, materials
+    cards=_visible(cards,include_restricted);known={c.id for c in cards}
+    records=feedback.visible_items(root,cards,project)
     counts={kind:sum(f['kind']==kind for f in records) for kind in ('useful','error','miss')}
     counts['open']=sum(not f.get('resolved') for f in records)
     pending_cards,_=revisions.pending(root)
     lookup=loader.card_lookup(cards)
     referenced={r.get('targetId') for c in cards for r in loader.resolve_relations(c,lookup)}
+    causes = {key: sum(f.get('cause','unknown') == key and not f.get('resolved') for f in records)
+              for key in feedback.CAUSES}
     return {'cards':len(cards),'feedback':counts,'unresolvedFeedback':[f for f in records if not f.get('resolved')],
+            'causes':causes, 'cases':cases.run(root,cards,True,project=project,include_restricted=include_restricted),
+            'materials':materials.inventory(root,cards,include_restricted),
             'pendingRevisions':[c.id for c in pending_cards if c.id in known],
             'orphans':[c.id for c in cards if c.id not in referenced and not c.relations],
             'knowledgeUse':[{'cardId':c.id,'useful':sum(c.id in f.get('cards',[]) and f['kind']=='useful' for f in records),'errors':sum(c.id in f.get('cards',[]) and f['kind']=='error' for f in records)} for c in cards],
@@ -226,14 +265,58 @@ def report(root,cards,include_restricted=False):
 
 
 def markdown(data):
+    """Render the same evidence as JSON in a form suitable for a task hand-off."""
+    from .wiki import inline
     if 'query' in data and 'groups' in data:
-        lines=['# 任务知识上下文',data['query'],'']
+        record = data['retrievalRecord']
+        lines = ['# 任务知识上下文', '', inline(data['query']), '',
+                 f"检索范围中有 {record['scope']['eligibleCards']} 张卡片，返回 {len(data['items'])} 张。", '']
         for item in data['items']:
-            cite=item['citation']
-            lines += ['## '+item['title'], '来源：'+cite['cardId']+'；revision='+str(cite['revision'])+'；'+cite['path'],
-                      '状态：'+item['status'], '适用范围：'+str(item['scope'])]
-            lines += ['注意：'+w for w in item['warnings']]
-            lines += [item['body'],'']
-        lines += ['## 知识缺口']+data['gaps']
+            cite = item['citation']
+            lines += ['## ' + inline(item['title']), '',
+                      f"- `{cite['cardId']}` · revision={cite['revision']} · {item['status']}",
+                      f"- `{cite['path']}` · 正文第 {item['bodyStartLine'] or 1} 行起",
+                      '- 引用指纹 `' + cite['snapshot'] + '`',
+                      '- 匹配词项 · ' + inline('、'.join(item['matchedKeywords']))]
+            for key, label in [('products','产品'),('environments','环境'),('periodTypes','周期'),('conditions','条件')]:
+                values = item['scope'].get(key)
+                if values:
+                    lines.append('- ' + label + ' · ' + inline('、'.join(map(str, values)) if isinstance(values, list) else values))
+            for e in [*item['refs'], *item['evidence']]:
+                parts = [e.get(k) for k in ('kind','repo','ref','scope','status') if e.get(k)]
+                if parts:
+                    lines.append('- 依据 · ' + ' · '.join(map(inline, parts)))
+            for r in item.get('related', []):
+                lines.append('- ' + ('引用' if r['direction']=='out' else '反向引用') + ' · ' +
+                             inline(r['title']) + ' · `' + r['id'] + '`')
+            lines += ['', *['> ' + inline(w) for w in item['warnings']], '', item['body'], '']
+        leads = data.get('sourceLeads')
+        if leads:
+            lines += ['## 原文线索（待核对）', '', leads['notice'], '']
+            for s in leads['items']:
+                lines += ['### ' + inline(s['title']), '',
+                          f"- {inline(s['origin'])} · {s['version']} · `{s['path']}`",
+                          f"- 章节 {s['section']} · 第 {s['firstLine']}–{s['lastLine']} 行 · 摘录从第 {s['excerptLine']} 行开始",
+                          '', *['> ' + inline(line) for line in s['excerpt'].splitlines()], '']
+            if not leads['items']:
+                lines.append('未找到匹配的资料章节。')
+            if leads['unavailable']:
+                lines.append('需恢复或核对的资料 · ' + '、'.join(leads['unavailable']))
+        gaps = data['gaps'] + ([record['draftHint']] if record.get('draftHint') else [])
+        if gaps:
+            lines += ['## 仍需核对', '', *['- ' + inline(g) for g in gaps]]
+        return '\n'.join(lines)+'\n'
+    if 'cases' in data and 'unresolvedFeedback' in data:
+        n = data['cases']['summary']
+        lines = ['# 知识维护报告', '', f"{data['cards']} 张卡片 · {data['feedback']['open']} 条反馈待处理", '',
+                 '## 问题复测', '', f"正式检索通过 {n['passed']}/{n['total']}，候选预演通过 {n['previewPassed']}/{n['total']}。"
+                 f"人工核对通过 {n['answerPassed']} 题，{n['answerOutdated']} 题需重新核对。", '']
+        for row in data['cases']['items']:
+            outcome = lambda key: '通过' if row[key]['passed'] else '未通过'
+            lines.append(f"- {inline(row['query'])} · {outcome('live')} → {outcome('preview')} · `{row['id']}`")
+        for title, entries in [('反馈与知识缺口', [inline(f['note'])+' · `'+f['id']+'`' for f in data['unresolvedFeedback']]),
+                               ('待审修订', data['pendingRevisions']), ('孤立知识候选', data['orphans'])]:
+            if entries:
+                lines += ['', '## ' + title, '', *['- ' + s for s in entries]]
         return '\n'.join(lines)+'\n'
     return '# 知识维护报告\n\n```json\n'+__import__('json').dumps(data,ensure_ascii=False,indent=2,default=str)+'\n```\n'

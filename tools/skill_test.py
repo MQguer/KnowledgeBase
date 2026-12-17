@@ -48,6 +48,26 @@ class SkillPackageTests(unittest.TestCase):
         self.payload = self.base / 'card.json'; self.payload.write_text(json.dumps(payload, ensure_ascii=False))
         self.run_kb('draft', str(self.payload))
 
+    def test_new_install_help_and_backup_need_no_site_packages(self):
+        command = [sys.executable, '-I', '-S', str(self.entry), '--root', str(self.data)]
+        for name in ('init', 'demo', 'draft', 'search', 'bundle'):
+            result = subprocess.run(command + [name, '--help'], capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('kb ' + name, result.stdout.decode('utf-8'))
+        subprocess.run(command + ['init'], capture_output=True, check=True)
+        archive = self.base / '备份.zip'
+        subprocess.run(command + ['bundle', '--out', str(archive)], capture_output=True, check=True)
+        with zipfile.ZipFile(archive) as z:
+            self.assertIn('packs/general/pack.yaml', z.namelist())
+
+    def test_unicode_agent_pipes_do_not_depend_on_system_encoding(self):
+        self.draft()
+        command = [sys.executable, str(self.entry), '--root', str(self.data), 'search',
+                   '缓存', '--status', 'all']
+        result = subprocess.run(command, capture_output=True, env=dict(os.environ, PYTHONIOENCODING='ascii'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['items'][0]['id'], 'general/design/cache/lru')
+
     def test_distribution_is_minimal_and_self_contained(self):
         names = [str(p.relative_to(self.skill)) for p in self.skill.rglob('*') if p.is_file()]
         self.assertIn('SKILL.md', names)

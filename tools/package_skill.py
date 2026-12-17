@@ -8,7 +8,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(output):
+def build(output, wheels=None):
     output = Path(output).resolve()
     target = output / 'knowledge-base'
     if target == ROOT / 'skills/knowledge-base':
@@ -32,7 +32,14 @@ def build(output):
     for path in files:
         dest = runtime / path.relative_to(ROOT); dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, dest)
-    archive = output / 'knowledge-base.skill.zip'
+    if wheels:
+        packages = sorted(Path(wheels).glob('*.whl'))
+        if not packages:
+            raise ValueError('没有找到 .whl 依赖包')
+        (target / 'wheels').mkdir()
+        for wheel in packages:
+            shutil.copy2(wheel, target / 'wheels' / wheel.name)
+    archive = output / ('knowledge-base.offline.zip' if wheels else 'knowledge-base.skill.zip')
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
         for path in sorted(target.rglob('*')):
             if path.is_file():
@@ -43,6 +50,7 @@ def build(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', default=str(ROOT / '_local/build/skills'))
+    parser.add_argument('--wheels', type=Path, help='可选，打入为目标系统预下载的运行依赖')
     args = parser.parse_args()
-    for path in build(args.out):
+    for path in build(args.out, args.wheels):
         print(path)

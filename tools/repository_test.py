@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check that the public repository is independent of local-only material."""
 import getpass
+from html.parser import HTMLParser
 import importlib.util
 import os
 from pathlib import Path
@@ -21,7 +22,38 @@ def public_files():
     return [Path(p.decode()) for p in result.stdout.split(b'\0') if p]
 
 
+class OfflinePage(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.links = []
+        self.ids = set()
+        self.feed(path.read_text(encoding='utf-8'))
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        if fields.get('id'):
+            self.ids.add(fields['id'])
+        if tag in ('a', 'link', 'script', 'img'):
+            href = fields.get('href') or fields.get('src') or ''
+            if href and not re.match(r'^[a-z]+:', href):
+                self.links.append(href)
+
+
 class RepositoryTests(unittest.TestCase):
+    def test_offline_guide_links(self):
+        import build_manual
+        self.assertEqual((ROOT / 'docs/manual.html').read_text(encoding='utf-8'),
+                         build_manual.render(), '请运行 python3 tools/build_manual.py 同步手册')
+        pages = {p.name: OfflinePage(p) for p in (ROOT / 'docs').glob('*.html')}
+        for name, page in pages.items():
+            for href in page.links:
+                file, _, section = href.partition('#')
+                file = file or name
+                self.assertTrue((ROOT / 'docs' / file).is_file(), f'{name} -> {href}')
+                if section and file in pages and not section.startswith('/'):
+                    self.assertIn(section, pages[file].ids, f'{name} -> {href}')
+
     def test_local_material_is_not_a_git_candidate(self):
         files = public_files()
         forbidden = {'_local', '.changes', 'packs', 'events', 'generated'}
@@ -30,7 +62,7 @@ class RepositoryTests(unittest.TestCase):
         bad = [str(p) for p in files if set(p.parts) & forbidden or p.name in old_docs or p.parts[:2] == ('core', 'vocab')]
         self.assertEqual([], bad)
         for p in files:
-            if p.suffix in ('.py', '.md', '.json', '.yaml', '.sh', '.cjs'):
+            if p.suffix in ('.py', '.md', '.json', '.yaml', '.sh', '.cjs', '.html', '.js', '.css'):
                 text = (ROOT / p).read_text(encoding='utf-8')
                 self.assertNotIn(getpass.getuser(), text, str(p))
                 self.assertIsNone(re.search(r'/Users/[A-Za-z0-9_.-]+/', text), str(p))
@@ -76,6 +108,30 @@ class RepositoryTests(unittest.TestCase):
                 self.assertEqual(set(contents), set(z.namelist()))
                 restored = Path(temp, 'restored'); z.extractall(restored)
             self.assertEqual(contents, {str(p.relative_to(restored)): p.read_bytes() for p in restored.rglob('*') if p.is_file()})
+
+    def test_workshop_has_paired_demo_and_integrity_list(self):
+        from hashlib import sha256
+        import json
+        import package_kit
+        with tempfile.TemporaryDirectory(prefix='kb-kit-') as temp:
+            # Archive wiring only. Actual wheel installation is a separate release check.
+            folder = Path(temp)
+            (folder/'test.whl').write_bytes(b'fixture')
+            with zipfile.ZipFile(package_kit.build(folder, folder)) as z:
+                manifest = next(p for p in z.namelist() if p.endswith('/SHA256SUMS.txt'))
+                prefix = manifest.split('/')[0] + '/'
+                files = {}
+                for line in z.read(manifest).decode().splitlines():
+                    expected, name = line.split('  ', 1)
+                    files[name] = z.read(prefix + name)
+                    self.assertEqual(expected, sha256(files[name]).hexdigest(), name)
+                self.assertEqual(len(z.namelist()), len(files) + 1)
+                self.assertTrue({'index.html', 'manual.html', 'report.html', 'knowledge-base/SKILL.md',
+                                 'knowledge-demo/.kb-demo', 'knowledge-base/wheels/test.whl'} <= files.keys())
+                payload = files['demo.html'].decode().split('<script id="kb-data" type="application/json">')[1]
+                sessions = json.loads(payload.split('</script>')[0])['reviewSessions']
+                sid = next(r for r in sessions if r['key'] == 'revisions')['data']['meta']['sessionId']
+                self.assertIn(f'knowledge-demo/generated/review/{sid}/manifest.json', files)
 
     def test_clean_public_copy_runs_core_tests(self):
         with tempfile.TemporaryDirectory(prefix='kb-public-copy-') as temp:

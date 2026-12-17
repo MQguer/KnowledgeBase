@@ -35,9 +35,10 @@ function runPython(target, args, command = pythonCommand()) {
 }
 
 function install(args) {
-  let target = defaultTarget(), update = false, skipSetup = false;
+  let target = defaultTarget(), update = false, skipSetup = false, wheels;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--target' && args[i + 1]) target = path.resolve(args[++i]);
+    else if (args[i] === '--wheelhouse' && args[i+1]) wheels = path.resolve(args[++i]);
     else if (args[i] === '--update') update = true;
     else if (args[i] === '--skip-setup') skipSetup = true;
     else if (args[i] === '--help' || args[i] === '-h') { help(); return 0; }
@@ -52,7 +53,7 @@ function install(args) {
   }
   const python = skipSetup ? null : pythonCommand();
   fs.mkdirSync(target, { recursive: true });
-  for (const name of ['SKILL.md', 'agents', 'references', 'assets', 'scripts']) {
+  for (const name of ['SKILL.md', 'LICENSE', 'agents', 'references', 'assets', 'scripts']) {
     fs.cpSync(path.join(payload, name), path.join(target, name), { recursive: true });
   }
   console.log('Skill 已安装：' + target);
@@ -60,7 +61,7 @@ function install(args) {
     console.log('依赖准备已跳过；需要时执行 kb-skill setup。');
     return 0;
   }
-  const status = runPython(target, ['setup'], python);
+  const status = runPython(target, wheels ? ['setup', '--wheelhouse', wheels] : ['setup'], python);
   if (status !== 0) console.error('Skill 文件已安装；依赖准备未完成，请重试 kb-skill setup。');
   return status;
 }
@@ -73,7 +74,9 @@ function help() {
   kb-skill install --update
 
 使用：
+  kb-skill demo --open
   kb-skill --root ./knowledge init
+  kb-skill --root ./knowledge material import handbook ./handbook.md --draft
   kb-skill --root ./knowledge view --open
   kb-skill --root ./knowledge search "关键词" --full
   kb-skill --root ./knowledge review build --scope draft --no-symbols
@@ -81,9 +84,12 @@ function help() {
   kb-skill --root ./knowledge upgrade
   kb-skill --root ./knowledge context "任务关键词" --format markdown
   kb-skill --root ./knowledge health scan
+  kb-skill --root ./knowledge cases run --preview
+  kb-skill --root ./knowledge wiki
+  kb-skill --root ./knowledge mcp --config
   kb-skill --root ./knowledge report
 
-安装选项：--target <目录>、--update、--skip-setup
+安装选项：--target <目录>、--update、--skip-setup、--wheelhouse <离线依赖目录>
 运行选项：--skill-dir <安装目录>；其余参数转发给知识工具。
 支持 CODEX_HOME、KB_ROOT、KB_SKILL_PYTHON；需要 Node 18+、Python 3.9+。
 不会自动修改 npm registry，npm install 本身不会执行安装脚本。`);

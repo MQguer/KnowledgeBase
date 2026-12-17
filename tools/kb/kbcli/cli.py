@@ -7,7 +7,7 @@ import sys
 
 from . import index as kb_index
 from . import lint as kb_lint
-from . import loader
+from . import loader, __version__
 from . import ops as kb_ops
 from . import overlay as kb_overlay
 from . import review as kb_review
@@ -329,11 +329,21 @@ def build_parser():
 
     from . import workflow
     workflow.register(sub, _root, _symbols)
+    from . import material_cli
+    material_cli.register(sub, _root)
+    def mcp_command(args):
+        from . import mcp
+        return mcp.serve(_root(args), args.project, args.config or bool(args.client), args.client or 'json')
+    p = sub.add_parser('mcp', help='通过标准输入输出提供只读 MCP 工具，不开放网络端口')
+    p.add_argument('--config', action='store_true', help='输出客户端配置示例')
+    p.add_argument('--project')
+    p.add_argument('--client', choices=['json', 'codex'], help='直接输出标准 JSON 或 Codex TOML 配置')
+    p.set_defaults(func=mcp_command)
     from . import prd_cli
     prd_cli.register(sub, _root)
 
     p = sub.add_parser('version')
-    p.set_defaults(func=lambda a: print('kb 0.6.0') or 0)
+    p.set_defaults(func=lambda a: print('kb ' + __version__) or 0)
     for parser in (sub.choices['lint'], sub.choices['index'], pb, sub.choices['view']):
         parser.add_argument('--project', help='显式选择 overlays/<project>')
         parser.add_argument('--legacy-patches', action='store_true', help='兼容旧字段 patch（不支持回写）')

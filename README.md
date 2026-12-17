@@ -1,99 +1,89 @@
-# knowledge-base Skill
+# 知识基座 · Knowledge Base Skill
 
-把确认过的经验、规则和实现知识保存为有来源的 Markdown 卡片，通过对话持续使用。支持需求分析与人工评审，离线工作台无需数据库或常驻服务。
+把手册、决策、代码行为和排障经验整理成可引用的 Markdown 卡片。查答案时回到原文，修订前用真实问题比较新旧结果，正式内容由人评审。
 
-工具与知识分别保存。本仓库提供通用工具、Skill、模板和合成测试，不包含维护者的业务知识、设计稿、工作记录或运行环境。
+**[一页导览](https://mqguer.github.io/KnowledgeBase/) · [使用指南](SKILL-USAGE.md) · [Agent 入口](skills/knowledge-base/SKILL.md) · [产品与验证报告](https://mqguer.github.io/KnowledgeBase/report.html) · [测试与实测数据](tools/bench/README.md) · [版本记录](CHANGELOG.md)**
 
-## 安装并开始使用
+## 先试一件事
 
-需要 Node.js 18+、Python 3.9+（含 venv/pip）和 Codex。
+直接打开[示例工作台](https://mqguer.github.io/KnowledgeBase/demo.html)或本地的 [docs/demo.html](docs/demo.html)，不需要安装。进入「维护与复测」看「数电票」为什么没找到。再点「资料与需求」核对手册变化，在「修订评审」看看改动会影响哪些问题。演示中 3 个问题有 2 个在当前版通过，预演通过 3 个。它们是虚构的教学样例。
 
-```bash
-npx @gagerain/knowledge-base-skill install
-```
+### 用当前源码
 
-然后在 Codex 中说：
-
-```text
-使用 $knowledge-base。
-知识目录：[填写你的知识目录]
-请检查这个知识库，并整理与[当前任务]有关的已有知识和待核实问题。
-```
-
-没有知识库时，可以请 Agent 在指定目录建立空库。更新已有安装使用 `install --update`，再请 Agent 升级知识目录并刷新工作台；原卡片和历史保留。
-
-[安装与更新](npm/README.md) · [完整使用指南](SKILL-USAGE.md) · [一页式说明](https://mqguer.github.io/KnowledgeBase/) · [更新记录](CHANGELOG.md)
-
-## 按任务选择能力
-
-| 当前任务 | 知识基座提供什么 |
-| --- | --- |
-| 查找与沉淀知识 | 检索已有结论，记录范围与未命中；按来源和适用条件起草、评审知识卡 |
-| 组织模块 | 聚合子模块及相关知识，成员卡片各自维护 |
-| 分析需求 | 读取和清洗 PRD，保留长期修正与澄清，对照现有知识和实际实现，拆分可分配需求 |
-| 预评审与开发 | 逐条裁决分析线索，确认目标、范围与验收标准；预评审通过后需求进入开发 |
-| 代码变更影响 | 按分支差异、提交范围或文件查找需复核的卡片与来源 |
-| 变更与交付 | 按条款锚点只重分析受影响部分；交付后更新知识，融合完成并通过提测评审后关闭需求 |
-| 离线查看与分享 | 浏览卡片、评审、处理待办；导出并复制应用提示词，或生成供同事阅读的分析包 |
-| 持续维护与迁移 | 独立修订、来源复核、真实使用反馈，以及保留历史的完整备份 |
-
-页面填写与导出后，需交给 Agent 应用才会更新知识。正式需求只表示预评审通过，不代表功能已实现；需求提测也不自动执行外部测试。
-
-## 可选命令行入口
-
-```bash
-npx @gagerain/knowledge-base-skill --root ./knowledge init
-npx @gagerain/knowledge-base-skill --root ./knowledge doctor
-npx @gagerain/knowledge-base-skill --root ./knowledge view --open
-npx @gagerain/knowledge-base-skill --root ./knowledge search "关键词" --full
-```
-
-详细安装配置见 [npm 说明](npm/README.md)。Agent 所需的参数、载荷和阶段约定由 [Skill 入口](skills/knowledge-base/SKILL.md) 按场景指向对应参考。
-
-## 从源码使用
+需要 Python 3.9+，包含 venv、pip。常规运行只依赖 PyYAML 和 jsonschema。无需模型密钥、向量库或后台服务。
 
 ```bash
 bash tools/install.sh
-./kb --root ./knowledge init
-./kb --root ./knowledge doctor
-./kb --root ./knowledge view --open
+./kb demo --open
 ```
 
-安装只创建本仓库 `.venv`，依赖 PyYAML/jsonschema，不改系统 Python。也可用 `PYTHON=/path/to/python ./kb ...` 指定已有环境。首次安装需要软件源或本地 wheel；Windows 可使用 Python 入口，见 Skill 使用说明。
+也可解压自包含 Skill，使用 `python3 knowledge-base/scripts/kb.py setup`，再运行 `python3 knowledge-base/scripts/kb.py demo --open`。匹配本机的离线包带 wheels，普通包首次准备需能获取依赖。Windows 用 Python 入口。示例位于独立的 `knowledge-demo`。首次在空目录创建，此后重建页面并保留进度。
 
-`repos.example.yaml` 是通用仓库映射模板，复制到知识目录的 `repos.local.yaml` 后填写实际路径。符号和代码变更分析为启发式文件定位，不代表完整调用链或测试执行。
-
-## 开发与分发
-
-构建、安装验证与发布流程见 [npm 分发维护说明](NPM-USAGE.md)。
-
+### 安装公开发行版
 
 ```bash
-python3 tools/package_skill.py
-python3 tools/package_npm.py
-npm pack ./_local/build/npm/package --ignore-scripts --pack-destination ./_local/build/npm
+npx @gagerain/knowledge-base-skill@latest install
 ```
 
-Skill 与 npm 使用同一份工具源码，构建时通过白名单封装。默认生成物放 `_local/build/`，不会进入 Git。发布操作见 [npm 维护说明](NPM-USAGE.md)。可选原生查看器见 [macOS 打包说明](tools/card-viewer/packaging/README.md)。
+[npm 安装器](https://www.npmjs.com/package/@gagerain/knowledge-base-skill)需要 Node.js 18+ 和 Python 3.9+。离线使用可从 [0.8.0 下载页](https://github.com/MQguer/KnowledgeBase/releases/tag/v0.8.0)获取带依赖的 Skill，或选择含体验库、手册和报告的完整包。更新、指定客户端目录及排错见[安装手册](npm/README.md)。
 
-| 目录                          | 用途                           |
-| --------------------------- | ---------------------------- |
-| `skills/knowledge-base/`    | Skill 入口、按需说明和通用模板           |
-| `tools/kb/`                 | CLI、校验、评审、索引、维护及通用测试 fixture |
-| `tools/card-viewer/`        | 离线可视化和可选原生打包源码               |
-| `core/schema/`、`core/lint/` | 通用字段结构与规则目录                  |
-| `npm/`                      | npm 命令入口、元数据与发布 README       |
+```text
+使用 $knowledge-base。请在[独立目录]建立或打开知识库。
+保存我提供的这份手册，对照已有内容，给出可评审的草稿和需要确认的冲突。
+```
 
-## 验证
+## 日常使用
+
+| 目标 | 能得到什么 |
+| --- | --- |
+| 存资料 | 保留文本的版本、指纹、章节与行号。显示具体变化和仍引用旧条款的卡片 |
+| 查知识 | 按标题、别称、摘要和正文检索，区分现状与计划，查看匹配片段、直接引用和反向引用 |
+| 知识整理 | 规则、流程、概念、接口、问题经验、决策可由模块和需求引用。另生成可浏览的 Markdown 目录与变更记录 |
+| 人工评审 | 工作台内直接对照原文、候选改动、关联问题与意见。导出后交助手应用，原正式版在此之前保留 |
+| 需求协作 | 版本清洗、长期修正、澄清待办、现状对照、需求拆分、分析包、预评审、交付融合与提测关闭 |
+| 改正错误 | 保存反馈与原检索记录，用问题集比较候选版本，单独核对实际答案。依据变化后原判断进入待重看 |
+| 工程维护 | 映射实际仓库，检查代码变化、来源、过期与冲突。保留历史，支持独立备份与恢复 |
+
+新建真实知识库时给出与安装目录分离的位置。下面的例子可在源码目录直接执行。
+
+```bash
+./kb --root ./my-library init
+./kb --root ./my-library doctor
+./kb --root ./my-library view --open
+
+./kb --root ./knowledge-demo search "电子发票" --intent current --full --related
+./kb --root ./knowledge-demo search "数电票" --sources
+./kb --root ./knowledge-demo cases run --preview
+./kb --root ./knowledge-demo wiki
+```
+
+工具只使用本地文件。工作台是可交互的离线快照，正式生效需要应用导出的结果。对外分享前核对原文、反馈和附件的可见范围。助手是否远程推理由宿主决定。
+
+已有文档目录可先用 `./kb --root ./my-library material sync handbooks ./handbooks --dry-run` 预览。去掉 `--dry-run` 可保存新增或变化的 Markdown 和 TXT。原目录中的文件移除后，旧快照继续保留。查询 `--sources` 会将普通资料的最新原文线索和正式知识分开返回。
+
+## 多种助手与团队
+
+- 支持技能的助手可使用完整的 `knowledge-base/`。可运行命令的助手或脚本也可直接读写 CLI 的 JSON。
+- `./kb --root ./knowledge-demo mcp --config` 输出只读连接配置。支持目录、查询、正文、关系、原文五种工具。Codex 可用 `mcp --client codex`。
+- 团队可在已有认证系统中挂载只读 WSGI 接口。写入端保留人工评审与版本控制。在线鉴权、并发写入与实时协作由团队系统承担。见 [客户端与团队接入](skills/knowledge-base/references/integrations.md)。
+
+## 验证和维护
 
 ```bash
 .venv/bin/python tools/check.py
+.venv/bin/python tools/bench/journey.py
+.venv/bin/python tools/bench/run.py
 ```
 
-统一入口覆盖核心流程、工作台、重建、备份恢复及 Skill/npm 安装；也可单独运行相应的 `*_test.py`。测试在临时目录生成通用合成数据，不依赖维护者的归档、业务仓库或账号。页面脚本与 npm 测试需要 Node；普通 Python 工具使用不需要。
+验证套件需要 Node.js、Git。安装 Chrome 或 Chromium 时，`tools/check.py --browser` 增加实机布局与导出检查。可选的公开检索实验、第三方对照、SDK 联调与截图检查在 [测试手册](tools/bench/README.md) 中独立说明。公开评测数据无需随安装包分发。
 
-已安装 Chrome/Chromium 时，可用 `.venv/bin/python tools/check.py --browser` 一并验证真实浏览器中的宽/窄屏下拉布局、填写恢复、导出降级与提示关闭；单独运行用 `.venv/bin/python tools/browser_test.py`。浏览器可由 `KB_TEST_BROWSER` 指定，无需启动服务或安装测试框架。此项仅供开发验证，不是使用 Skill 的前置步骤。GitHub Checks 配置 Python 3.9/3.13 回归，并在 3.13 环境执行浏览器检查。
+| 位置 | 内容 |
+| --- | --- |
+| `skills/knowledge-base/` | 技能入口、参考手册与通用模板 |
+| `tools/kb/kbcli/` · `tools/card-viewer/` | 运行逻辑与离线页面 |
+| `core/schema/` · `core/lint/` | 卡片结构与检查规范 |
+| `npm/` · `tools/package_*.py` | 安装器和白名单打包 |
+| `tools/bench/` · `docs/` | 评测工具、示例页面和研究报告 |
+| `_local/` | 本机资料、评测环境与构建结果，Git 忽略 |
 
-维护者的设计稿、历史记录、本地知识及旧构建产物集中放 `_local/`，整个目录由 Git 忽略。`.venv`、`.codegraph` 等运行目录保持标准位置并单独忽略，不属于源码或分发包。
-
-本项目以 [MIT 许可证](LICENSE) 开源；使用或再分发时请保留版权和许可声明。
+仓库映射用 [repos.example.yaml](repos.example.yaml) 在知识目录创建本地文件。代码影响分析用于定位可能受影响的知识，人工确认时仍需检查实际调用与测试。打包、验证及发布见 [维护说明](NPM-USAGE.md)。本项目采用 [MIT 许可](LICENSE)。

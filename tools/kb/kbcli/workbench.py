@@ -36,7 +36,10 @@ def pending_exports(root, cards):
     return pending
 
 
-def review_sessions(root,cards,project=None,legacy_patches=False,include_restricted=False,snapshot=None):
+def review_sessions(root,cards,project=None,legacy_patches=False,include_restricted=False,snapshot=None,report=None):
+    from . import cases, knowledge
+    replay = cases.review_evidence(root, knowledge._visible(cards, include_restricted),
+                                   project, include_restricted, report)
     sessions=[]
     shared_lint = None
     specs=[('draft','知识草稿','draft','knowledge'),('revisions','修订评审','revisions',None),
@@ -55,7 +58,7 @@ def review_sessions(root,cards,project=None,legacy_patches=False,include_restric
                    and (purpose!='requirements' or c.type=='requirement' and c.fm.get('requirementStage')!='proposal' and c.fm.get('workStatus')!='closed' and c.status in ('draft','active','stale')) for c in available):continue
         if scope!='revisions' and shared_lint is None:
             shared_lint = review.kb_lint.run_lint(root,cards,project=project,legacy_patches=legacy_patches)
-        _,directory,data=review.build(root,scope,project=project,legacy_patches=legacy_patches,include_restricted=include_restricted,purpose=purpose,snapshot=snapshot,issues=shared_lint if scope!='revisions' else None)
+        _,directory,data=review.build(root,scope,project=project,legacy_patches=legacy_patches,include_restricted=include_restricted,purpose=purpose,snapshot=snapshot,issues=shared_lint if scope!='revisions' else None, replay=replay)
         visible={c.id for c in cards if include_restricted or c.fm.get('acl')!='restricted'}
         data['lintAll']=[x for x in data['lintAll'] if x['card'] in visible]
         sessions.append({'key':key,'title':title,'directory':directory,'data':data})
@@ -246,25 +249,54 @@ function setScene(scene,render=true){
   for(const name of ['browse','review','todos','documents','maintenance'])document.getElementById('nav-'+name).setAttribute('aria-current',scene===name?'page':'false');
   layout(!['browse','todos'].includes(scene));document.getElementById('q').style.display=['review','maintenance','todos'].includes(scene)?'none':'';document.getElementById('q').setAttribute('placeholder',scene==='documents'?'搜索需求文档':'搜索知识标题、摘要或正文');announce('');
   if(!render)return;
-  location.hash='#/'+scene;
+  if(scene!=='review'&&scene!=='documents'){location.hash='#/'+scene;state.lastHash=location.hash;}
   if(scene==='review')openReviews(state.reviewKey);
   else if(scene==='todos')renderTodos();
   else if(scene==='documents')renderDocuments();
   else if(scene==='maintenance')renderMaintenance();
-  else{browseFilters();renderList();const c=DATA.cards.find(x=>x.id===state.sel&&x.type!=='todo');if(c)renderDetail();else document.getElementById('detail').innerHTML='<div class="empty">选择一张卡片阅读正文、关联知识与来源。需要处理问题时切换“待办处理”。</div>';}
+  else{browseFilters();renderList();if(state.sel)renderDetail();}
 }
 const browseMatch=match;
 match=function(c){return (state.scene!=='browse'||c.type!=='todo')&&(!c.deletedAt||state.statuses.has('archived'))&&browseMatch(c);};
 renderList=function(){if(state.scene==='todos')renderTodoList();else if(state.scene==='documents')renderDocumentsList();else if(state.scene==='browse')browseList();};
-renderDetail=function(){const c=DATA.cards.find(x=>x.id===state.sel);if(c?.type==='todo')renderTodoDetail(c);else{browseDetail();if(c&&(DATA.reviewSessions||[]).some(s=>s.data.items.some(i=>i.cardId===c.id)))document.getElementById('detail-head').appendChild(el('button',{class:'detail-review-action',type:'button',onclick:()=>reviewCard(c.id)},c.type==='requirement'?(c.requirementStage==='proposal'?'需求预评审':'评审需求完成'):'评审此卡'));}};
-select=function(id){const c=DATA.cards.find(x=>x.id===id);if(!c)return;const scene=c.type==='todo'?'todos':'browse';if(state.scene!==scene)setScene(scene,false);if(scene==='todos')renderTodoTools();else browseFilters();oldSelect(id);};
+renderDetail=function(){
+  const c=DATA.cards.find(x=>x.id===state.sel);
+  if(c?.type==='todo'){renderTodoDetail(c);return;}
+  browseDetail();
+  if(!c)return;
+  const head=document.getElementById('detail-head');
+  if((DATA.reviewSessions||[]).some(s=>s.data.items.some(i=>i.cardId===c.id))){
+    head.appendChild(el('button',{class:'detail-review-action',type:'button',onclick:()=>reviewCard(c.id)},
+      c.type==='requirement'?(c.requirementStage==='proposal'?'需求预评审':'评审需求完成'):'评审此卡'));
+  }
+  head.appendChild(el('button',{class:'copy-ref',type:'button',onclick:e=>copyCardReference(c,e.currentTarget)},'复制引用'));
+};
+select=function(id){
+  const c=DATA.cards.find(x=>x.id===id);
+  if(!c){setScene('browse');announce('此卡当前不可用，请检查快照或访问范围。');return;}
+  const scene=c.type==='todo'?'todos':'browse';
+  if(state.scene!==scene)setScene(scene,false);
+  if(scene==='todos'){
+    if(state.todoFilter!=='all'&&state.todoFilter!==c.todoStatus)state.todoFilter=c.todoStatus;
+    if(state.q&&!searchableText(state.q,[c.question,c.title,c.id,c.searchTerms,c.summary]))state.q='';
+    renderTodoTools();
+  }else{
+    if(!match(c)){
+      for(const key of ['types','domains','statuses','workStatuses','confidences'])state[key].clear();
+      if(c.deletedAt)state.statuses.add('archived');
+      if(!match(c)){state.q='';document.getElementById('q').value='';}
+    }
+    browseFilters();
+  }
+  oldSelect(id);state.lastHash=location.hash;document.getElementById('detail').scrollTop=0;
+};
 function downloadObject(data,name){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function importObject(accept){const input=el('input',{type:'file',accept:'.json,application/json'});input.addEventListener('change',async()=>{try{const file=input.files[0];if(file)accept(JSON.parse(await file.text()));}catch(e){alert('无法读取填写文件：'+e.message);}});input.click();}
 function todoExportStatus(){
   const node=document.getElementById('todo-export-state');if(!node)return;
   const count=DATA.cards.filter(c=>c.type==='todo'&&state.todoForm[c.id]?.action).length;
   node.className='todo-export-state'+(count&&(state.todoExportVersion!==state.todoEditVersion)?' pending':state.todoExport?' done':'');
-  node.textContent=count?(state.todoExportVersion===state.todoEditVersion?'已导出 '+count+' 项':'已填写 '+count+' 项，未导出'):'尚未填写结论';
+  node.textContent=count?(state.todoExportVersion===state.todoEditVersion?'已导出 '+count+' 项':'已填写 '+count+' 项，未导出'):'尚未填写';
 }
 function todoChanged(){state.todoEditVersion++;todoExportStatus();}
 function todoExportData(){
@@ -354,22 +386,29 @@ function renderTodoTools(){
 }
 function renderTodoList(){
   const list=document.getElementById('list');list.innerHTML='';const todos=DATA.cards.filter(c=>c.type==='todo'&&(state.todoFilter==='all'||c.todoStatus===state.todoFilter)&&(!state.q||searchableText(state.q,[c.question,c.title,c.id,c.searchTerms,c.summary])));
+  if(!todos.some(t=>t.id===state.sel)){
+    state.sel=todos[0]?.id||null;
+    if(todos.length)renderTodoDetail(todos[0]);
+    else document.getElementById('detail').innerHTML='<div class="empty">当前筛选条件下没有待办。</div>';
+  }
   list.appendChild(el('div',{class:'group-title'},'待办 '+todos.length+' 项'));
   list.appendChild(cardNavigation(todos,'id',c=>el('button',{class:'card'+(state.sel===c.id?' sel':''),type:'button',onclick:()=>select(c.id)},el('div',{class:'t'},c.question||c.title),el('div',{class:'meta todo-list-meta'},badge(c.todoStatus),state.todoForm[c.id]?.action?badge('已填写，待导出'):null,el('span',{class:'hint'},c.prdRef?.document||'')))));
   if(!todos.length)list.appendChild(el('div',{class:'empty'},state.todoFilter==='open'?'当前没有待处理事项。可切换状态查看处理记录。':'没有匹配的待办。'));
 }
 function renderTodos(){renderTodoTools();renderTodoList();const c=DATA.cards.find(c=>c.id===state.sel&&c.type==='todo');if(c)renderTodoDetail(c);else{const d=document.getElementById('detail');d.innerHTML='';d.appendChild(el('div',{class:'empty todo-empty'},'从左侧选择一项待办，阅读问题后填写处理结论。'));}}
 function renderTodoDetail(c){
-  const d=document.getElementById('detail');d.innerHTML='';const form=state.todoForm[c.id];
-  append(d,intro(c.question||c.title,'待澄清问题'),el('div',{class:'todo-detail-meta'},badge(c.todoStatus),el('span',{},'来源需求：'+(c.prdRef?.document||'—')),c.prdRef?el('button',{class:'todo-doc-open',type:'button',onclick:()=>renderDocuments(c.prdRef.document)},'查看完整需求文档'):null),section('问题详情',el('div',{html:c.bodyHtml}),true));
+  const d=document.getElementById('detail');d.innerHTML='';d.scrollTop=0;const form=state.todoForm[c.id];
+  // The generated template repeats the question. Keep custom details open.
+  const details=c.bodyText?.startsWith('## 待澄清问题\n'+c.question+'\n## 处理记录\n')?fold:section;
+  append(d,intro(c.question||c.title,'待澄清问题'),el('div',{class:'todo-detail-meta'},badge(c.todoStatus),el('span',{},'来源需求：'+(c.prdRef?.document||'—')),c.prdRef?el('button',{class:'todo-doc-open',type:'button',onclick:()=>renderDocuments(c.prdRef.document)},'查看完整需求文档'):null),details('问题详情',el('div',{html:c.bodyHtml}),true));
   const context=c.todoContext||[];
   if(context.length)d.appendChild(section('关联原文与影响范围',el('div',{},...context.map(s=>fold(s.title,el('pre',{},s.text))))));
   if(c.answerHistory?.length)d.appendChild(section('历史处理记录',el('ul',{},...c.answerHistory.map(a=>el('li',{},a.by+' · '+label(a.status)+' · '+a.answer)))));
-  if(c.todoStatus!=='open'){d.appendChild(el('div',{class:'callout'},'此项已处理。页面为快照；若来源更新或需重新确认，请让 Agent 更新后重新生成。'));return;}
+  if(c.todoStatus!=='open'){d.appendChild(el('div',{class:'callout'},'此项已处理。若来源更新或需重新确认，请让助手更新并刷新页面。'));return;}
   if(!c.todoBaseline){d.appendChild(el('p',{},'此待办无法确定来源，请让 Agent 核对后再处理。'));return;}
   const action=choicePicker([['','请选择处理方式'],['resolve','已澄清：记录用户确认的答复'],['cancel','取消此项：记录原因']],form.action||'',value=>{form.action=value||null;todoChanged();renderTodoList();},'待办处理结论');
-  const answer=el('textarea',{rows:'5',placeholder:'填写用户确认的答复；取消时说明原因。', 'aria-label':'用户确认的答复或取消原因'});answer.value=form.answer;answer.addEventListener('input',()=>{form.answer=answer.value;todoChanged();renderTodoList();});
-  d.appendChild(section('记录用户确认',el('div',{},el('div',{class:'field'},'处理方式',action),el('label',{class:'field'},'答复或取消原因',answer),el('div',{class:'toolbar'},el('button',{onclick:()=>{state.todoForm[c.id]={action:null,answer:''};todoChanged();renderTodoList();renderTodoDetail(c);}},'清除本项填写')),el('p',{class:'hint'},'填写保留在当前页面；关闭前可保存填写。只有导出后由 Agent 应用，知识目录中的状态才会改变。')),true));
+  const answer=el('textarea',{rows:'5',placeholder:'填写确认的答复，取消时说明原因。', 'aria-label':'用户确认的答复或取消原因'});answer.value=form.answer;answer.addEventListener('input',()=>{form.answer=answer.value;todoChanged();renderTodoList();});
+  d.appendChild(section('记录用户确认',el('div',{},el('div',{class:'field'},'处理方式',action),el('label',{class:'field'},'答复或取消原因',answer),el('div',{class:'toolbar'},el('button',{onclick:()=>{state.todoForm[c.id]={action:null,answer:''};todoChanged();renderTodoList();renderTodoDetail(c);}},'清除本项填写')),el('p',{class:'hint'},'中途离开可保存填写。导出并交给助手应用后，待办状态才会更新。')),true));
 }
 function reviewCard(cid){const sessions=DATA.reviewSessions||[];const session=sessions.find(s=>s.key==='revisions'&&s.data.items.some(i=>i.cardId===cid))||sessions.find(s=>s.data.items.some(i=>i.cardId===cid));if(session)openReviews(session.key,cid);}
 function openReviews(key,cardId=null){
@@ -399,7 +438,14 @@ async function copyPrompt(text,button){
   let copied=false;
   try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch(e){}
   if(!copied){let area;try{area=el('textarea',{});area.value=text;area.style.position='fixed';area.style.left='-9999px';document.body.appendChild(area);area.select();copied=!!document.execCommand('copy');}catch(e){copied=false;}finally{if(area?.parentNode)area.parentNode.removeChild(area);}}
-  if(button){button.textContent=copied?'已复制':'请手动复制上方文字';setTimeout(()=>button.textContent='复制提示词',2500);}
+  if(button){
+    const original=button.copyLabel||button.textContent;
+    button.copyLabel=original;
+    if(button.copyTimer)clearTimeout(button.copyTimer);
+    button.textContent=copied?'已复制':'请手动复制';
+    if(!copied)window.prompt?.('复制以下内容',text);
+    button.copyTimer=setTimeout(()=>button.textContent=original,2200);
+  }
   return copied;
 }
 function receiveReviewDraft(event){
@@ -412,13 +458,28 @@ function receiveReviewDraft(event){
   if(session&&data.draft?.sessionId===session.data.meta.sessionId)state.reviewDrafts[data.draft.sessionId]=data.draft;
 }
 function renderDocumentsList(){
-  const f=document.getElementById('filters');f.innerHTML='';f.appendChild(el('h3',{},'需求文档'));
-  const docs=(DATA.documents||[]).filter(x=>!state.q||x.document.toLowerCase().includes(state.q.toLowerCase()));
-  for(const doc of docs)f.appendChild(el('button',{class:'card',style:'display:block;width:100%;text-align:left',onclick:()=>renderDocuments(doc.document)},doc.document+' · '+doc.version));
-  if(!docs.length)f.appendChild(el('p',{class:'hint'},'没有匹配的文档。'));
+  const f=document.getElementById('filters');f.innerHTML='';
+  document.getElementById('q').setAttribute('placeholder','搜索资料、需求或章节');
+  let count=0;
+  for(const [title,rows] of [['需求文档',DATA.documents||[]],['知识资料',DATA.report?.materials||[]]]){
+    const items=rows.map(doc=>({doc,match:doc.name?matchingSections(doc,state.q)[0]:null})).filter(
+      ({doc,match})=>match||searchableText(state.q,[doc.document,doc.name,doc.origin,...(doc.sections||[]).map(s=>s.title)]));
+    if(!items.length)continue;
+    f.appendChild(el('h3',{},title));
+    for(const {doc,match} of items){
+      count++;
+      const key=doc.document?'documents/'+doc.document:'materials/'+doc.name;
+      f.appendChild(el('button',{class:'resource-link',type:'button','aria-current':key===state.resource?'page':'false',
+        onclick:()=>doc.document?renderDocuments(doc.document):showMaterial(doc.name,doc.version,match?.id)},
+        el('strong',{},doc.document||doc.origin||doc.name),el('small',{},doc.version+' · '+(match?match.path:(doc.sections||[]).length+' 个章节'))));
+    }
+  }
+  if(!count)f.appendChild(el('p',{class:'hint'},'没有匹配的文档或资料。'));
 }
-renderDocuments=function(selected){
-  setScene('documents',false);location.hash='#/documents'+(selected?'/'+encodeURIComponent(selected):'');renderDocumentsList();
+function renderDocuments(selected){
+  if(!(DATA.documents||[]).length && DATA.report?.materials?.length){showMaterial(DATA.report.materials[0].name);return;}
+  state.resource='documents/'+(selected||DATA.documents?.[0]?.document||'');
+  setScene('documents',false);location.hash='#/documents'+(selected?'/'+encodeURIComponent(selected):'');state.lastHash=location.hash;renderDocumentsList();
   const d=document.getElementById('detail');d.innerHTML='';d.appendChild(intro('需求文档工作台','查看清洗稿与历史变更，跟踪澄清、知识对照和开发分工。'));
   const doc=(DATA.documents||[]).find(x=>x.document===selected)||(DATA.documents||[])[0];
   if(!doc){d.appendChild(el('div',{class:'empty'},'尚未导入需求文档。提供 JoySpace 链接、Markdown 或 PDF 后，请 Agent 读取并整理。'));return;}
@@ -450,7 +511,7 @@ function resumeWork(){
   }
   for(const c of DATA.cards){
     if(c.type==='todo'&&c.status!=='archived'&&c.todoStatus==='open')add('待澄清',c,()=>select(c.id));
-    if(c.health?.some(h=>['sourceChanged','sourceUnavailable','cardChanged'].includes(h.reason)))
+    if(c.health?.some(h=>['sourceChanged','materialChanged','sourceUnavailable','cardChanged'].includes(h.reason)))
       add('来源需复核',c,()=>select(c.id));
   }
   for(const session of DATA.reviewSessions||[]){
@@ -490,7 +551,8 @@ function workbenchRoute(){
   if(parts[0]==='card'&&parts[1]){select(decodeURIComponent(parts.slice(1).join('/')));return;}
   if(parts[0]==='review'){openReviews(parts[1],parts[2]?decodeURIComponent(parts.slice(2).join('/')):null);return;}
   if(parts[0]==='documents'){renderDocuments(parts[1]?decodeURIComponent(parts[1]):null);return;}
-  if(['browse','todos','maintenance'].includes(parts[0]))setScene(parts[0]);
+  if(parts[0]==='materials'){showMaterial(...parts.slice(1,4).map(decodeURIComponent));return;}
+  setScene(['browse','todos','maintenance'].includes(parts[0])?parts[0]:'browse');
 }
 function bootWorkbench(){
   renderStats();

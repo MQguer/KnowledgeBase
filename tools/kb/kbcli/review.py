@@ -12,9 +12,9 @@ from pathlib import Path
 from . import events as ev
 from . import index as kb_index
 from . import lint as kb_lint
-from . import loader
+from . import loader, __version__
 from . import aggregate
-from . import revisions, sources, knowledge, rework, preanalysis
+from . import revisions, sources, knowledge, rework, preanalysis, materials
 from . import overlay as kb_overlay
 from . import ops as kb_ops
 from .markdown import render_md
@@ -120,8 +120,8 @@ def _select(cards, scope, root, changed=None, repos=None):
     raise SystemExit('未知 scope: %s（draft/stale/active/all/changed/card:<id>）' % scope)
 
 
-def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None, legacy_patches=False, include_restricted=False, purpose=None, snapshot=None, issues=None):
-    from . import delivery, prd
+def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None, legacy_patches=False, include_restricted=False, purpose=None, snapshot=None, issues=None, replay=None):
+    from . import delivery, prd, cases
     if snapshot is None:
         cards, errors = loader.load_cards(root)
         resolved, ov_meta = kb_overlay.resolve_cards(root, cards, project, legacy_patches)
@@ -149,8 +149,11 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     items = []
     by_id = {c.id: c for c in review_cards}
     visible = {k:v for k,v in by_id.items() if include_restricted or v.fm.get('acl')!='restricted'}
+    if replay is None:
+        replay = cases.review_evidence(root, knowledge._visible(resolved, include_restricted),
+                                       project, include_restricted)
     relations = aggregate.relation_index(visible)
-    all_refs = loader.card_lookup(by_id.values())
+    all_refs = loader.card_lookup(visible.values())
     has_git = bool(git_root(root))
     for c in selected:
         phase='pre' if c.type=='requirement' and c.fm.get('requirementStage')=='proposal' else 'completion'
@@ -172,7 +175,8 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'revisionBase': revisions.baseline(root, c.id) if c.id in revision_by_id else None,
             'sourceState': sources.snapshot(c, symbols),
             'quality': knowledge.evidence_quality(c),
-            'closeout': knowledge.closeout(root, list(by_id.values()), c.id, include_restricted, symbols.repos if symbols else None) if c.type == 'requirement' and phase!='pre' else None,
+            'replay': replay.get(c.id, []),
+            'closeout': knowledge.closeout(root, list(by_id.values()), c.id, include_restricted, symbols.repos if symbols else None, project) if c.type == 'requirement' and phase!='pre' else None,
             'reviewFeedback': c.fm.get('reviewFeedback',[]),
             'rework': rework.get(root,c.id,c.project,c.fm.get('aliases',[])),
             'owner': c.fm.get('owner'),
@@ -195,6 +199,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
             'patchApplied': bool((ov_meta.get('patchedBy') or {}).get(c.id)),
             'refs': c.code_refs,
             'evidence': c.evidence_items,
+            'sourceSections': materials.review_sources(root, c, include_restricted),
             'relations': loader.resolve_relations(c, all_refs),
         })
     export_dir = os.path.join(root, 'generated', 'review', 'exports')
@@ -218,7 +223,7 @@ def build(root, scope, symbols=None, use_index=False, out_dir=None, project=None
     template = {
         'schemaVersion': SCHEMA_VERSION,
         'sessionId': session,
-        'generator': {'name': 'kb', 'version': '0.7.0'},
+        'generator': {'name': 'kb', 'version': __version__},
         'reviewers': [{'erp': '', 'role': 'owner', 'at': ''}],
         'items': [{'cardId': it['cardId'], 'action': None,
                    'baseRevision': it['baseRevision'], 'baseContentHash': it['baseContentHash'],
@@ -627,19 +632,29 @@ function renderStats(){const m=DATA.meta,s=document.getElementById('stats');s.in
   for(const [k,v] of [['待评审',m.cards],['已填写',Object.values(state.form).filter(f=>f.action).length],['检查错误',m.lint.errors],['检查提醒',m.lint.warnings],['生成',m.generatedAt.replace('T',' ')]]) s.appendChild(el('span',{},k+' ',el('b',{},String(v))));
 }
 function renderFilters(){const f=document.getElementById('filters');f.innerHTML='';
+  const total=state.f.type.size+state.f.status.size+state.f.err.size+Number(!!state.progress&&state.progress!=='all');
+  const toggle=el('button',{type:'button',class:'review-filter-toggle','aria-expanded':String(!!state.expanded),
+    onclick:()=>{state.expanded=!state.expanded;renderFilters();document.getElementById('review-filter-toggle')?.focus();},
+    id:'review-filter-toggle'},state.expanded?'收起筛选':'筛选'+(total?' · '+total:''));
+  f.className=state.expanded?'expanded':'';
+  f.appendChild(toggle);
   const mk=(title,vals,set)=>{const box=el('div',{class:'facet'},el('h3',{},title));const cs=el('div',{class:'chips'});
-    for(const v of vals){const on=set.has(v);cs.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?set.delete(v):set.add(v);renderFilters();renderList()}},humanLabel(v)))}box.appendChild(cs);f.appendChild(box)};
+    for(const v of vals){const on=set.has(v);cs.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?set.delete(v):set.add(v);renderFilters();renderList(true)}},humanLabel(v)))}box.appendChild(cs);f.appendChild(box)};
   const types=[...new Set(DATA.items.map(i=>i.type))],st=[...new Set(DATA.items.map(i=>i.status))];
   mk('类型',types,state.f.type);mk('状态',st,state.f.status);
-  f.appendChild(el('div',{class:'facet select-facet'},el('h3',{},'填写进度'),choicePicker([['all','全部进度'],['pending','未填写'],['filled','已填写']],state.progress||'all',value=>{state.progress=value;renderList();},'评审填写进度')));
-  const search=el('input',{placeholder:'搜索标题、正文或标识',value:state.query||'', 'aria-label':'搜索评审卡片'});search.addEventListener('input',()=>{state.query=search.value;renderList();});f.appendChild(el('div',{class:'facet search-facet'},el('h3',{},'搜索'),search));
-  const er=el('div',{class:'chips'});['有错误','无错误'].forEach((lab,idx)=>{const on=state.f.err.has(idx);er.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?state.f.err.delete(idx):state.f.err.add(idx);renderFilters();renderList()}},lab))});
+  f.appendChild(el('div',{class:'facet select-facet'},el('h3',{},'填写进度'),choicePicker([['all','全部进度'],['pending','未填写'],['filled','已填写']],state.progress||'all',value=>{state.progress=value;renderList(true);},'评审填写进度')));
+  const search=el('input',{placeholder:'搜索标题、正文或标识',value:state.query||'', 'aria-label':'搜索评审卡片'});search.addEventListener('input',()=>{state.query=search.value;renderList(true);});f.appendChild(el('div',{class:'facet search-facet'},el('h3',{},'搜索'),search));
+  const er=el('div',{class:'chips'});['有错误','无错误'].forEach((lab,idx)=>{const on=state.f.err.has(idx);er.appendChild(el('button',{class:'chip'+(on?' on':''),onclick:()=>{on?state.f.err.delete(idx):state.f.err.add(idx);renderFilters();renderList(true)}},lab))});
   f.appendChild(el('div',{class:'facet'},el('h3',{},'质量检查'),er));
 }
 function match(i){if(state.query&&!searchableText(state.query,[i.title,i.cardId,i.summary,i.searchTerms,(i.bodyHtml||'').replace(/<[^>]*>/g,' ')]))return false;if(state.progress==='pending'&&state.form[i.cardId]?.action)return false;if(state.progress==='filled'&&!state.form[i.cardId]?.action)return false;if(state.f.type.size&&!state.f.type.has(i.type))return false;if(state.f.status.size&&!state.f.status.has(i.status))return false;
   if(state.f.err.size){const has=i.issues.some(x=>x.severity==='error');if(state.f.err.size===1&&state.f.err.has(0)&&!has)return false;if(state.f.err.size===1&&state.f.err.has(1)&&has)return false}return true}
-function renderList(){const list=document.getElementById('list');list.innerHTML='';
+function renderList(sync=false){const list=document.getElementById('list');list.innerHTML='';
   const items=DATA.items.filter(match);
+  if(sync&&!items.some(i=>i.cardId===state.sel)){
+    if(items.length){select(items[0].cardId);return;}
+    state.sel=null;renderDetail();
+  }
   const makeCard=i=>{const errs=i.issues.filter(x=>x.severity==='error').length;const act=(state.form[i.cardId]&&state.form[i.cardId].action)||'';
     const meta=el('div',{class:'meta'},
       badge(i.type,'type ty-'+i.type),
@@ -652,9 +667,9 @@ function renderList(){const list=document.getElementById('list');list.innerHTML=
   list.appendChild(cardNavigation(items,'cardId',makeCard));
   if(!items.length)list.appendChild(el('p',{class:'muted',style:'padding:12px'},'无匹配项'));
 }
-function select(id){state.sel=id;renderList();renderDetail()}
+function select(id){state.sel=id;renderList();renderDetail();document.getElementById('detail').scrollTop=0}
 function renderDetail(){const d=document.getElementById('detail');const it=DATA.items.find(x=>x.cardId===state.sel);
-  if(!it){d.innerHTML='<p class="muted">从左侧选择一张卡片</p>';return}
+  if(!it){d.innerHTML='<p class="muted">当前没有匹配的评审项</p>';return}
   const form=state.form[it.cardId];d.innerHTML='';
   d.appendChild(el('h2',{},it.title));d.appendChild(el('div',{class:'sub'},it.cardId+'　'+it.path));
   d.appendChild(el('div',{},badge(it.type),badge(it.status),badge('revision '+it.revision),it.workStatus?badge(cardProgressLabel(it)):null));
@@ -673,12 +688,33 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
   const related=members.filter(m=>m.relation!=='contains');
   if(related.length)d.appendChild(reviewSection('关联成员',relatedCards(related)));
   if(it.revisionBase)d.appendChild(el('p',{class:'muted'},'独立修订评审：通过后替换正式版；需修改或拒绝均保留当前正式版。'));
+  if(it.replay?.length){
+    const test=el('div',{class:'review-evidence'});
+    for(const q of it.replay){
+      const stateText=q.live===undefined?'反馈待核对':(q.goal?q.goal+' · ':'')+'正式版'+(q.live?'符合预期':'未达预期')+' → 候选预演'+(q.preview?'符合预期':'未达预期');
+      test.appendChild(el('div',{class:'review-question'},el('strong',{},q.query),
+        el('span',{class:q.change==='regressed'?'regressed':'muted'},stateText),
+        q.note&&q.note!==q.query?el('p',{},q.note):null,q.expected?el('p',{},'参考意见 · '+q.expected):null));
+    }
+    d.appendChild(reviewSection('关联问题与反馈 · '+it.replay.length,test,
+      el('p',{class:'muted'},'预演同时代入可见的候选稿。排名符合预期后，还需核对实际回答。')));
+  }
   if(it.closeout){const blockers=it.closeout.deliveryBlockers||[];d.appendChild(reviewSection('需求收尾与知识整理',el('p',{class:'muted'},blockers.length?'需先处理以下事项，再刷新完成评审：':'请人工确认实际验收、关联知识与交付范围。'),el('ul',{},...blockers.map(x=>el('li',{},x))),reviewFold('查看完整收尾记录',el('pre',{class:'code'},JSON.stringify(it.closeout,null,2)))));}
   if((it.quality||{}).warnings?.length)d.appendChild(reviewSection('证据验证边界',el('ul',{},...it.quality.warnings.map(x=>el('li',{},x)))));
   if(it.acl==='restricted')d.appendChild(el('p',{style:'color:var(--bad)'},'受限内容：仅在本地评审，请勿分发页面'));
   if(it.issues.length){const t=el('table',{},el('thead',{},el('tr',{},el('th',{},'级别'),el('th',{},'规则'),el('th',{},'说明'))),el('tbody',{},...it.issues.map(x=>el('tr',{},el('td',{},({error:'错误',warning:'提醒',info:'提示'}[x.severity]||x.severity)),el('td',{},x.rule),el('td',{},x.message)))));
     d.appendChild(reviewSection('知识质量检查',el('p',{class:'muted'},'检查卡片结构、引用和适用范围等规范。'),t))} else d.appendChild(reviewSection('知识质量检查',el('p',{class:'muted'},'检查卡片结构、引用和适用范围等规范。'),el('p',{},'未发现问题')));
   d.appendChild(reviewSectionPlain('正文',el('div',{html:it.bodyHtml})));
+  for(const src of it.sourceSections||[]){
+    const title='对照原文 · '+src.title+' · '+src.version;
+    if(src.error)d.appendChild(reviewSection(title,el('p',{class:'muted'},src.error)));
+    else{
+      const section=(src.text.length>650&&!src.changed)?reviewFold:reviewSection;
+      d.appendChild(section(title,el('p',{class:'muted'},src.origin+' · '+src.location),
+        src.changed?el('p',{style:'color:var(--warn)'},'资料已更新到 '+src.latest+'，本节已修改或移除，请核对后再评审。'):null,
+        el('pre',{class:'source-reading'},src.text)));
+    }
+  }
   d.appendChild(reviewSection('变更对比',el('pre',{class:'diff'},it.diff.text)));
   if(it.reviewFeedback?.length)d.appendChild(reviewSection('历次评审记录与意见',el('ul',{},...it.reviewFeedback.map(f=>el('li',{},f.by+' · '+f.at+' · '+({approve:'通过',needsChange:'需修改',reject:'不通过'}[f.action]||f.action)+(f.disposition?' · '+(f.disposition==='retain'?'保留':'删除'):'')+' · '+(f.comment||''))))));
   if(it.rework?.response)d.appendChild(reviewSection('本轮修订对意见的处理说明',el('p',{},it.rework.response)));
@@ -722,7 +758,7 @@ function renderDetail(){const d=document.getElementById('detail');const it=DATA.
 }
 function collect(){const erp=document.getElementById('reviewer').value.trim();
   const items=DATA.items.filter(it=>state.form[it.cardId].action).map(it=>{const f=state.form[it.cardId];return {cardId:it.cardId,action:f.action,baseRevision:it.baseRevision,baseContentHash:it.baseContentHash,checks:f.checks,comment:f.comment,findings:f.findings||{},...(f.action==='approve'?{}:{disposition:f.disposition})}});
-  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'0.7.0'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
+  return {dispositionRequired:true,schemaVersion:'__SV__',sessionId:DATA.meta.sessionId,generator:{name:'kb',version:'__KB_VERSION__'},reviewers:[{erp:erp,role:'owner',at:new Date().toISOString()}],items:items}}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
 document.getElementById('export').addEventListener('click',submitExport);
 document.getElementById('download').addEventListener('click',download);
@@ -731,15 +767,15 @@ document.getElementById('copy').addEventListener('click',async()=>{const erp=doc
   const txt='评审人 '+erp+'\n'+lines.join('\n');try{await navigator.clipboard.writeText(txt);toast('已复制')}catch(e){alert(txt)}});
 initForm();renderStats();renderFilters();renderList();
 </script></body></html>
-'''.replace('__SV__', SCHEMA_VERSION)
+'''.replace('__SV__', SCHEMA_VERSION).replace('__KB_VERSION__', __version__)
 
 from . import review_ui
 PAGE=PAGE.replace('</style>',review_ui.CSS+'\n</style>',1)
-PAGE=PAGE.replace('initForm();renderStats();renderFilters();renderList();',review_ui.JS+'\ninitForm();renderStats();renderFilters();renderList();\nif(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);restoreAutosave();updateExportState();showPurposeNotice();')
+PAGE=PAGE.replace('initForm();renderStats();renderFilters();renderList();',review_ui.JS+'\ninitForm();renderStats();renderFilters();renderList();\nif(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);if(!DATA.initialDraft)restoreAutosave();updateExportState();showPurposeNotice();')
 
 PAGE=PAGE.replace('</header>','<div id="review-notice" role="alert" style="width:100%;color:var(--warn)"></div></header><div id="purpose-notice" class="purpose-notice" role="note" hidden></div><div id="export-result" class="export-result" role="status" hidden></div>',1).replace('alert(', 'reviewAlert(')
 
-PAGE=PAGE.replace('if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);','if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);if(DATA.initialCard)select(DATA.initialCard);')
+PAGE=PAGE.replace('if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);','if(DATA.initialDraft)restoreReviewDraft(DATA.initialDraft);if(DATA.initialCard&&DATA.items.some(it=>it.cardId===DATA.initialCard))select(DATA.initialCard);else renderList(true);')
 
 from . import relation_tree
 PAGE=PAGE.replace('</style>',relation_tree.CSS+'\n</style>',1)
